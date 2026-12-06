@@ -188,7 +188,13 @@ MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
                 }
             });
     connect(m_layerList, &LayerList::visibilityToggled, this,
-            [this](int) { refreshLayers(); });
+            [this](int) {
+                // Deferred: refreshLayers() resets the model; doing that
+                // inside the itemChanged/dataChanged emission chain frees the
+                // item Qt is still emitting (segfault in indexFromItem()).
+                QMetaObject::invokeMethod(this, [this] { refreshLayers(); },
+                                          Qt::QueuedConnection);
+            });
     connect(m_layerList, &LayerList::layersReordered, this,
             [this] { m_view->refresh(); });
 
