@@ -459,6 +459,10 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
     emit selectionChanged();
 
     const guint count = selection_length(&m_selection);
+    if (qEnvironmentVariableIsSet("GERBV_SELECTION_TRACE")) {
+        fprintf(stderr, "  find: action=%d post=%d\n", int(action),
+                int(count));
+    }
     emit statusMessage(count == 0
                            ? tr("No object selected. Objects can only be "
                                 "selected in the active layer.")
@@ -648,6 +652,15 @@ void BoardView::mouseReleaseEvent(QMouseEvent *event)
                 // macOS delivers control-click as a secondary (right)
                 // click, so the toggle gesture needs Meta/Cmd there.
                 action = SELECTION_TOGGLE;
+            }
+            if (qEnvironmentVariableIsSet("GERBV_SELECTION_TRACE")) {
+                fprintf(stderr,
+                        "input: pos=%s mods=%d active=%d pre=%d\n",
+                        qUtf8Printable(QString::number(event->position().x())
+                                       + ","
+                                       + QString::number(event->position().y())),
+                        int(event->modifiers()), m_activeLayer,
+                        int(selection_length(&m_selection)));
             }
             if (dx < 5 && dy < 5) {
                 findSelection(action, false, event->position(),
