@@ -17,7 +17,7 @@
 #include <QStandardItemModel>
 #include <QDataStream>
 #include <QHeaderView>
-#include <QDropEvent>
+#include <QMimeData>
 #include <QSettings>
 
 #include <cmath>
@@ -65,10 +65,71 @@ QString modificationChar(const gerbv_user_transformation_t &transform)
 
 } // namespace
 
+QStringList LayerListModel::mimeTypes() const
+{
+    return {QStringLiteral("application/x-gerbv-layer")};
+}
+
+QMimeData *LayerListModel::mimeData(const QModelIndexList &indexes) const
+{
+    QList<int> rows;
+    for (const QModelIndex &index : indexes) {
+        if (index.column() == 0) {
+            rows.append(index.data(Qt::UserRole).toInt());
+        }
+    }
+    if (rows.isEmpty()) {
+        return nullptr;
+    }
+    auto *data = new QMimeData;
+    QByteArray raw;
+    QDataStream stream{&raw, QIODevice::WriteOnly};
+    stream << rows;
+    data->setData(QStringLiteral("application/x-gerbv-layer"), raw);
+    return data;
+}
+
+Qt::DropActions LayerListModel::supportedDragActions() const
+{
+    return Qt::MoveAction;
+}
+
+Qt::DropActions LayerListModel::supportedDropActions() const
+{
+    return Qt::MoveAction;
+}
+
+bool LayerListModel::dropMimeData(const QMimeData *data, Qt::DropAction action,
+                                 int row, int /*column*/,
+                                 const QModelIndex &parent)
+{
+    if (parent.isValid() && parent.parent().isValid()) {
+        return false; // flat model: only top-level rows
+    }
+    if (!data->hasFormat(QStringLiteral("application/x-gerbv-layer"))) {
+        return false;
+    }
+    QList<int> rows;
+    QDataStream stream{data->data(QStringLiteral("application/x-gerbv-layer"))};
+    stream >> rows;
+    if (rows.isEmpty()) {
+        return false;
+    }
+    // The view does not remove the dragged row before the drop, so indices
+    // map 1:1 onto project slots: `row` is the insertion point (Above/Below),
+    // a valid `parent` means "on item" and `row` < 0 means "append".
+    const int target = row >= 0 ? row : parent.isValid() ? parent.row()
+                                                         : rowCount();
+    emit dropRequested(rows.first(), target);
+    // KDAB recipe: false means "handled, view do nothing further".
+    return false;
+}
+
 LayerList::LayerList(QWidget *parent)
     : QTreeView(parent)
 {
-    m_model = new QStandardItemModel(this);
+    m_listModel = new LayerListModel(this);
+    m_model = m_listModel;
     setModel(m_model);
 
     header()->setSectionResizeMode(2, QHeaderView::Stretch);
@@ -85,6 +146,8 @@ LayerList::LayerList(QWidget *parent)
             [this](const QModelIndex &current, const QModelIndex & /*previous*/) {
                 emit activeLayerChanged(current.isValid() ? current.row() : -1);
             });
+    connect(m_listModel, &LayerListModel::dropRequested, this,
+            &LayerList::layerDropRequested);
 }
 
 void LayerList::reload(gerbv_project_t *project)
@@ -113,6 +176,7 @@ void LayerList::reload(gerbv_project_t *project)
             }
 
             auto *visible = new QStandardItem();
+            visible->setData(i, Qt::UserRole);
             visible->setCheckable(true);
             visible->setCheckState(file->isVisible ? Qt::Checked : Qt::Unchecked);
             visible->setEditable(false);
@@ -214,26 +278,14 @@ void LayerList::contextMenuEvent(QContextMenuEvent *event)
     QTreeView::contextMenuEvent(event);
 }
 
-void LayerList::dropEvent(QDropEvent *event)
+void LayerList::layerDropRequested(int from, int target)
 {
-    // QStandardItemModel does not implement moveRows, so the view's
-    // InternalMove drop does nothing by itself (and leaves the view in an
-    // inconsistent state). Apply the reorder to the project directly, using
-    // the row under the cursor as the final position of the dragged (and
-    // hence selected) row.
-    if (m_updating || !m_project) {
-        event->ignore();
+    if (m_updating || !m_project || from < 0
+        || from > m_project->last_loaded) {
         return;
     }
-    // Drops below the last row (indexAt invalid) mean "end of list"; clamp
-    // so the project array is never written past last_loaded.
-    const QModelIndex index = indexAt(event->position().toPoint());
-    const int target = std::min(index.isValid() ? index.row()
-                                                : m_model->rowCount(),
-                                m_model->rowCount() - 1);
-    const int from = activeRow();
-    if (from < 0 || target == from) {
-        event->ignore();
+    target = std::min(target, m_project->last_loaded);
+    if (target == from) {
         return;
     }
     gerbv_change_layer_order(m_project, from, target);
@@ -244,7 +296,6 @@ void LayerList::dropEvent(QDropEvent *event)
             m_model->index(select, 0),
             QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     }
-    event->accept();
 }
 
 void LayerList::saveColumnWidths()

@@ -16,8 +16,30 @@
 
 #include <gerbv.h>
 
-class QStandardItemModel;
-class QDropEvent;
+#include <QStandardItemModel>
+
+class LayerListModel;
+
+/// Flat item model with drag-reorder support for QTreeView: the view never
+/// calls moveRows() for tree views, so (per the KDAB Model/View drag-and-drop
+/// recipe) mimeData()/dropMimeData() encode the moved rows instead.
+class LayerListModel : public QStandardItemModel
+{
+    Q_OBJECT
+public:
+    using QStandardItemModel::QStandardItemModel;
+
+    QStringList mimeTypes() const override;
+    QMimeData *mimeData(const QModelIndexList &indexes) const override;
+    bool dropMimeData(const QMimeData *data, Qt::DropAction action, int row,
+                      int column, const QModelIndex &parent) override;
+    Qt::DropActions supportedDragActions() const override;
+    Qt::DropActions supportedDropActions() const override;
+
+signals:
+    /// Reorder requested: project index `from` moves to final index `target`.
+    void dropRequested(int from, int target);
+};
 
 class LayerList : public QTreeView
 {
@@ -43,10 +65,10 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
-    void dropEvent(QDropEvent *event) override;
 
 private slots:
     void itemCheckChanged(const QModelIndex &index);
+    void layerDropRequested(int from, int target);
 
 private:
     bool restoreColumnWidths();
@@ -55,6 +77,7 @@ private:
     gerbv_project_t *m_project = nullptr;
     bool m_updating = false;
     bool m_columnsRestored = false;
+    LayerListModel *m_listModel = nullptr;
 };
 
 #endif // LAYERLIST_H
