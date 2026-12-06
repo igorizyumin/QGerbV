@@ -189,6 +189,8 @@ MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
             });
     connect(m_layerList, &LayerList::visibilityToggled, this,
             [this](int) { refreshLayers(); });
+    connect(m_layerList, &LayerList::layersReordered, this,
+            [this] { m_view->refresh(); });
 
     s_instance = this;
     gerbv_render_type_changed_hook = &MainWindow::renderTypeHook;

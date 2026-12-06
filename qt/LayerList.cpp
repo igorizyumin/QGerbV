@@ -321,10 +321,9 @@ void LayerList::contextMenuEvent(QContextMenuEvent *event)
 
 void LayerList::layerDropRequested(int from, int target)
 {
-    // Deferred: right after the drop is accepted, the view removes the
-    // dragged row from the model (clearOrRemove() in startDrag()). Rebuilding
-    // from the project afterwards restores it at the new position; doing it
-    // synchronously would let the view delete the row we just rebuilt.
+    // The view removes the dragged row from the model right after an accepted
+    // drop (clearOrRemove() in startDrag()); the rowsRemoved hook schedules a
+    // rebuild from the project, which stays the source of truth for order.
     if (m_updating || !m_project || from < 0
         || from > m_project->last_loaded) {
         return;
@@ -340,6 +339,7 @@ void LayerList::layerDropRequested(int from, int target)
             m_model->index(select, 0),
             QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     }
+    emit layersReordered();
 }
 
 void LayerList::saveColumnWidths()

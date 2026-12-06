@@ -60,6 +60,8 @@ signals:
     void colorRequested(int index);
     void contextMenuRequested(int index, const QPoint &globalPos);
     void visibilityToggled(int index);
+    /// The layer order changed; the canvas must re-render in the new z-order.
+    void layersReordered();
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
