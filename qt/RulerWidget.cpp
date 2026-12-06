@@ -23,6 +23,9 @@ constexpr int kScales[] = {1, 2, 5, 10, 25, 50, 100, 250, 500, 1000};
 constexpr int kSubdivide[] = {1, 5, 10, 50, 100};
 constexpr int kScaleCount = 10;
 constexpr int kSubdivideCount = 5;
+// Vertical ruler labels sit against the left edge, clear of the ticks.
+constexpr int kLabelCenter = 7;
+constexpr int kLabelHalfWidth = 8;
 } // namespace
 
 RulerWidget::RulerWidget(Qt::Orientation orientation, QWidget *parent)
@@ -136,11 +139,11 @@ void RulerWidget::paintEvent(QPaintEvent * /*event*/)
                                  label);
             } else {
                 painter.save();
-                painter.translate(2, pos - 3);
+                painter.translate(kLabelCenter, pos);
                 painter.rotate(-90);
-                painter.drawText(QRect(0, 0, height() - 4, width()),
-                                 Qt::AlignLeft | Qt::AlignVCenter
-                                     | Qt::TextSingleLine,
+                painter.drawText(QRect(-height(), -kLabelHalfWidth,
+                                       2 * height(), 2 * kLabelHalfWidth),
+                                 Qt::AlignCenter | Qt::TextSingleLine,
                                  label);
                 painter.restore();
             }
