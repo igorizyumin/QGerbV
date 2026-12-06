@@ -16,11 +16,8 @@
 #include <QVariant>
 #include <QStandardItemModel>
 #include <QDataStream>
-#include <QHBoxLayout>
 #include <QHeaderView>
-#include <QScrollBar>
 #include <QSettings>
-#include <QToolButton>
 
 #include <cmath>
 namespace {
@@ -65,26 +62,6 @@ QString modificationChar(const gerbv_user_transformation_t &transform)
     return chars;
 }
 
-/// Small drawn glyphs for the per-row action buttons.
-QIcon actionIcon(const QString &kind)
-{
-    QPixmap pixmap(16, 16);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    QPen pen(QColor(70, 70, 70));
-    pen.setWidthF(1.8);
-    painter.setPen(pen);
-    const bool down = kind == QLatin1String("down");
-    if (kind == QLatin1String("remove")) {
-        painter.drawLine(3, 8, 13, 8);
-    } else {
-        painter.drawLine(8, down ? 3 : 13, 8, down ? 13 : 3);
-        painter.drawLine(8, down ? 13 : 3, 4, down ? 9 : 7);
-        painter.drawLine(8, down ? 13 : 3, 12, down ? 9 : 7);
-    }
-    return QIcon(pixmap);
-}
-
 } // namespace
 
 LayerList::LayerList(QWidget *parent)
@@ -100,8 +77,6 @@ LayerList::LayerList(QWidget *parent)
     setDragDropMode(QAbstractItemView::InternalMove);
     setUniformRowHeights(true);
     setRootIsDecorated(false);
-    connect(header(), &QHeaderView::sectionResized, this,
-            &LayerList::positionActionBar);
 
     connect(m_model, &QStandardItemModel::itemChanged, this,
             [this](QStandardItem *item) { itemCheckChanged(item->index()); });
@@ -123,38 +98,7 @@ LayerList::LayerList(QWidget *parent)
     connect(selectionModel(), &QItemSelectionModel::currentRowChanged, this,
             [this](const QModelIndex &current, const QModelIndex & /*previous*/) {
                 emit activeLayerChanged(current.isValid() ? current.row() : -1);
-                positionActionBar();
             });
-
-    // Icon buttons floating at the right edge of the selected row.
-    m_actionBar = new QWidget(viewport());
-    auto *barLayout = new QHBoxLayout(m_actionBar);
-    barLayout->setContentsMargins(0, 0, 2, 0);
-    barLayout->setSpacing(0);
-    struct RowAction {
-        const char *kind;
-        QString tip;
-        void (LayerList::*signal)();
-    };
-    const RowAction rowActions[] = {
-        {"up", tr("Move the active layer one step up"),
-         &LayerList::moveUpRequested},
-        {"down", tr("Move the active layer one step down"),
-         &LayerList::moveDownRequested},
-        {"remove", tr("Remove the active layer"), &LayerList::removeRequested},
-    };
-    for (const RowAction &action : rowActions) {
-        auto *button = new QToolButton(m_actionBar);
-        button->setAutoRaise(true);
-        button->setIconSize(QSize(16, 16));
-        button->setIcon(actionIcon(action.kind));
-        button->setToolTip(action.tip);
-        connect(button, &QToolButton::clicked, this, action.signal);
-        barLayout->addWidget(button);
-    }
-    m_actionBar->hide();
-    connect(verticalScrollBar(), &QScrollBar::valueChanged, this,
-            &LayerList::positionActionBar);
 }
 
 void LayerList::reload(gerbv_project_t *project)
@@ -223,7 +167,6 @@ void LayerList::reload(gerbv_project_t *project)
             m_model->index(row, 0),
             QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     }
-    positionActionBar();
 }
 
 int LayerList::activeRow() const
@@ -278,44 +221,11 @@ void LayerList::contextMenuEvent(QContextMenuEvent *event)
 {
     const QModelIndex index = indexAt(event->pos());
     if (index.isValid() && m_project && m_project->last_loaded >= 0) {
+        setCurrentIndex(index);
         emit contextMenuRequested(index.row(), event->globalPos());
         return;
     }
     QTreeView::contextMenuEvent(event);
-}
-
-void LayerList::resizeEvent(QResizeEvent *event)
-{
-    QTreeView::resizeEvent(event);
-    positionActionBar();
-}
-
-void LayerList::positionActionBar()
-{
-    const QModelIndex current = selectionModel()->currentIndex();
-    if (!current.isValid()) {
-        m_actionBar->hide();
-        return;
-    }
-    QRect row = visualRect(current);
-    for (int column = 1; column < m_model->columnCount(); ++column) {
-        row |= visualRect(current.siblingAtColumn(column));
-    }
-    m_actionBar->adjustSize();
-    // The row can be wider (and scrolled) than the viewport: keep the bar
-    // pinned inside the visible area.
-    const int maxX = viewport()->width() - m_actionBar->width() - 2;
-    const int x = std::min(row.right() + 1 - m_actionBar->width() - 2, maxX);
-    if (row.isEmpty() || row.bottom() < 0
-        || row.top() > viewport()->height() || x < row.left() + 4) {
-        m_actionBar->hide();
-        return;
-    }
-    const int y = std::clamp(
-        row.top() + (row.height() - m_actionBar->height()) / 2, 0,
-        viewport()->height() - m_actionBar->height());
-    m_actionBar->move(x, y);
-    m_actionBar->show();
 }
 
 void LayerList::saveColumnWidths()
