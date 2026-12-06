@@ -378,7 +378,7 @@ void MainWindow::createMenus()
     saveLayerAction->setToolTip(tr("Save the active layer"));
 
     auto *saveLayerAsAction = fileMenu->addAction(
-        tr("Save active layer _as..."), this, &MainWindow::saveLayerAs);
+        tr("Save active layer &as..."), this, &MainWindow::saveLayerAs);
     saveLayerAsAction->setShortcut(
         QKeySequence(QStringLiteral("Ctrl+Shift+A")));
     saveLayerAsAction->setToolTip(tr("Save the active layer to a new file"));
@@ -390,7 +390,7 @@ void MainWindow::createMenus()
 
     fileMenu->addSeparator();
 
-    auto *exportMenu = fileMenu->addMenu(tr("_Export"));
+    auto *exportMenu = fileMenu->addMenu(tr("&Export"));
     exportMenu->setToolTip(tr("Export to a new format"));
     auto addExport = [&](const QString &label, const QString &tip,
                          std::function<void()> action) {
@@ -399,19 +399,19 @@ void MainWindow::createMenus()
         m_layerSensitiveActions.append(item);
         return item;
     };
-    addExport(tr("P_NG..."), tr("Export visible layers to a PNG file"),
+    addExport(tr("P&NG..."), tr("Export visible layers to a PNG file"),
               [this] { exportRender(gerbvExport::Type::Png); });
-    addExport(tr("P_DF..."), tr("Export visible layers to a PDF file"),
+    addExport(tr("P&DF..."), tr("Export visible layers to a PDF file"),
               [this] { exportRender(gerbvExport::Type::Pdf); });
-    addExport(tr("_SVG..."), tr("Export visible layers to a SVG file"),
+    addExport(tr("&SVG..."), tr("Export visible layers to a SVG file"),
               [this] { exportRender(gerbvExport::Type::Svg); });
-    addExport(tr("_PostScript..."),
+    addExport(tr("&PostScript..."),
               tr("Export visible layers to a PostScript file"),
               [this] { exportRender(gerbvExport::Type::Ps); });
-    addExport(tr("D_XF..."), tr("Export active layer to a DXF file"),
+    addExport(tr("D&XF..."), tr("Export active layer to a DXF file"),
               [this] { exportGeometry(gerbvExport::Type::Dxf, false); });
     exportMenu->addSeparator();
-    addExport(tr("RS-274X (_Gerber)..."),
+    addExport(tr("RS-274X (&Gerber)..."),
               tr("Export active layer to a RS-274X (Gerber) file"),
               [this] { exportGeometry(gerbvExport::Type::Rs274x, false); });
     addExport(tr("RS-274X merge (Gerber)..."),
@@ -419,24 +419,24 @@ void MainWindow::createMenus()
                  "file"),
               [this] { exportGeometry(gerbvExport::Type::Rs274x, true); });
     exportMenu->addSeparator();
-    addExport(tr("_Excellon drill..."),
+    addExport(tr("&Excellon drill..."),
               tr("Export active layer to an Excellon drill file"),
               [this] { exportGeometry(gerbvExport::Type::Drill, false); });
     addExport(tr("Excellon drill merge..."),
               tr("Export merged visible drill layers to an Excellon drill "
                  "file"),
               [this] { exportGeometry(gerbvExport::Type::Drill, true); });
-    addExport(tr("_ISEL NCP drill..."),
+    addExport(tr("&ISEL NCP drill..."),
               tr("Export active layer to an ISEL Automation NCP drill file"),
               [this] { exportGeometry(gerbvExport::Type::IdRill, false); });
     exportMenu->addSeparator();
-    addExport(tr("gEDA P_CB (beta)..."),
+    addExport(tr("gEDA P&CB (beta)..."),
               tr("Export active layer to a gEDA PCB file"),
               [this] { exportGedaPcb(); });
 
     fileMenu->addSeparator();
 
-    auto *newAction = fileMenu->addAction(tr("_New project"), this,
+    auto *newAction = fileMenu->addAction(tr("&New project"), this,
                                           &MainWindow::newProject);
     newAction->setToolTip(tr("Close all layers and start a new project"));
 
@@ -468,18 +468,18 @@ void MainWindow::createMenus()
 
     m_editMenu = menuBar()->addMenu(tr("&Edit"));
     auto *propertiesAction = m_editMenu->addAction(
-        tr("Display _properties of selected object(s)"), this,
+        tr("Display &properties of selected object(s)"), this,
         &MainWindow::showObjectProperties);
     propertiesAction->setShortcut(QKeySequence(QStringLiteral("Alt+Return")));
     propertiesAction->setToolTip(
         tr("Examine the properties of the selected object"));
     auto *deleteAction = m_editMenu->addAction(
-        tr("_Delete selected object(s)"), this,
+        tr("&Delete selected object(s)"), this,
         &MainWindow::deleteSelectedObjects);
     deleteAction->setShortcut(QKeySequence::Delete);
     deleteAction->setToolTip(tr("Delete selected objects"));
 
-    auto *alignMenu = m_editMenu->addMenu(tr("_Align layers"));
+    auto *alignMenu = m_editMenu->addMenu(tr("&Align layers"));
     alignMenu->setToolTip(
         tr("Align two layers by two selected objects"));
     m_alignAction1 = new QAction(this);
@@ -494,7 +494,7 @@ void MainWindow::createMenus()
     m_alignAction2->setEnabled(false);
 
     auto *viewMenu = menuBar()->addMenu(tr("&View"));
-    m_fullscreenAction = viewMenu->addAction(tr("Fullscr_een"), this, [this] {
+    m_fullscreenAction = viewMenu->addAction(tr("Fullscr&een"), this, [this] {
         if (isFullScreen()) {
             showNormal();
         } else {
@@ -506,7 +506,7 @@ void MainWindow::createMenus()
     m_fullscreenAction->setToolTip(
         tr("Toggle between fullscreen and normal view"));
 
-    m_showToolbarAction = viewMenu->addAction(tr("Show _Toolbar"), this, [this] {
+    m_showToolbarAction = viewMenu->addAction(tr("Show &Toolbar"), this, [this] {
         m_toolBar->setVisible(m_showToolbarAction->isChecked());
     });
     m_showToolbarAction->setShortcut(QKeySequence(Qt::Key_F7));
@@ -515,7 +515,7 @@ void MainWindow::createMenus()
     m_showToolbarAction->setToolTip(tr("Toggle visibility of the toolbar"));
 
     m_showSidepaneAction =
-        viewMenu->addAction(tr("Show _Sidepane"), this, [this] {
+        viewMenu->addAction(tr("Show &Sidepane"), this, [this] {
             m_sidePane->setVisible(m_showSidepaneAction->isChecked());
         });
     m_showSidepaneAction->setShortcut(QKeySequence(Qt::Key_F9));
@@ -525,7 +525,7 @@ void MainWindow::createMenus()
 
     viewMenu->addSeparator();
 
-    auto *visibilityMenu = viewMenu->addMenu(tr("Toggle layer _visibility"));
+    auto *visibilityMenu = viewMenu->addMenu(tr("Toggle layer &visibility"));
     for (int i = 0; i < 10; ++i) {
         QAction *item = visibilityMenu->addAction(
             tr("Toggle visibility of layer %1").arg(i + 1), this,
@@ -536,7 +536,7 @@ void MainWindow::createMenus()
     }
 
     m_showSelectionAction =
-        viewMenu->addAction(tr("Show all se_lection"), this, [this] {
+        viewMenu->addAction(tr("Show all se&lection"), this, [this] {
             m_project->show_invisible_selection =
                 m_showSelectionAction->isChecked();
             m_view->refresh();
@@ -546,7 +546,7 @@ void MainWindow::createMenus()
     m_showSelectionAction->setToolTip(
         tr("Show selected objects on invisible layers"));
 
-    m_crossAction = viewMenu->addAction(tr("Show _cross on drill holes"), this,
+    m_crossAction = viewMenu->addAction(tr("Show &cross on drill holes"), this,
                                         [this] {
                                             m_view->setCrossOnDrillHoles(
                                                 m_crossAction->isChecked());
@@ -580,9 +580,9 @@ void MainWindow::createMenus()
                             &MainWindow::changeBackgroundColor);
     backgroundAction->setToolTip(tr("Change the background color"));
 
-    auto *renderMenu = viewMenu->addMenu(tr("_Rendering"));
+    auto *renderMenu = viewMenu->addMenu(tr("&Rendering"));
     m_renderGroup = new QActionGroup(this);
-    const QString renderLabels[2] = {tr("_Normal"), tr("High _Quality")};
+    const QString renderLabels[2] = {tr("&Normal"), tr("High &Quality")};
     for (int i = 0; i < 2; ++i) {
         QAction *item = renderMenu->addAction(renderLabels[i]);
         item->setCheckable(true);
@@ -594,9 +594,9 @@ void MainWindow::createMenus()
         });
     }
 
-    auto *unitMenu = viewMenu->addMenu(tr("U_nits"));
+    auto *unitMenu = viewMenu->addMenu(tr("U&nits"));
     m_unitGroup = new QActionGroup(this);
-    const QString unitLabels[3] = {tr("mi_l"), tr("_mm"), tr("_in")};
+    const QString unitLabels[3] = {tr("mi&l"), tr("&mm"), tr("&in")};
     for (int i = 0; i < 3; ++i) {
         QAction *item = unitMenu->addAction(unitLabels[i]);
         item->setCheckable(true);
@@ -620,57 +620,57 @@ void MainWindow::createMenus()
         m_layerSensitiveActions.append(item);
         return item;
     };
-    addLayerAction(tr("Toggle _visibility"),
+    addLayerAction(tr("Toggle &visibility"),
                    tr("Toggles the visibility of the active layer"),
                    [this] { toggleLayerVisibility(-1); });
-    addLayerAction(tr("All o_n"), tr("Turn on visibility of all layers"),
+    addLayerAction(tr("All o&n"), tr("Turn on visibility of all layers"),
                    [this] { toggleLayerVisibility(-2); },
                    QKeySequence(Qt::Key_Asterisk));
-    addLayerAction(tr("All _off"), tr("Turn off visibility of all layers"),
+    addLayerAction(tr("All &off"), tr("Turn off visibility of all layers"),
                    [this] { toggleLayerVisibility(-3); },
                    QKeySequence(Qt::Key_Slash));
-    addLayerAction(tr("_Invert color"),
+    addLayerAction(tr("&Invert color"),
                    tr("Invert the display polarity of the active layer"),
                    [this] { invertLayerColor(); });
-    addLayerAction(tr("_Change color"),
+    addLayerAction(tr("&Change color"),
                    tr("Change the display color of the active layer"),
                    [this] { changeLayerColor(); },
                    QKeySequence(Qt::Key_F6));
     m_layerMenu->addSeparator();
-    addLayerAction(tr("_Reload layer"),
+    addLayerAction(tr("&Reload layer"),
                    tr("Reload the active layer from disk"),
                    [this] { reloadLayer(); });
-    addLayerAction(tr("Edit file _format"),
+    addLayerAction(tr("Edit file &format"),
                    tr("View and edit the numerical format used to parse the "
                       "active layer"),
                    [this] { editFileFormat(); });
     m_layerMenu->addSeparator();
-    addLayerAction(tr("Move u_p"), tr("Move the active layer one step up"),
+    addLayerAction(tr("Move u&p"), tr("Move the active layer one step up"),
                    [this] { moveLayerUp(); },
                    QKeySequence(QStringLiteral("Ctrl+Up")));
-    addLayerAction(tr("Move dow_n"), tr("Move the active layer one step down"),
+    addLayerAction(tr("Move dow&n"), tr("Move the active layer one step down"),
                    [this] { moveLayerDown(); },
                    QKeySequence(QStringLiteral("Ctrl+Down")));
-    addLayerAction(tr("_Delete"), tr("Remove the active layer"),
+    addLayerAction(tr("&Delete"), tr("Remove the active layer"),
                    [this] { removeLayer(); },
                    QKeySequence(QStringLiteral("Ctrl+Delete")));
 
     auto *analyzeMenu = menuBar()->addMenu(tr("Analyze"));
     auto *analyzeGerbersAction =
-        analyzeMenu->addAction(tr("Analyze visible _Gerber layers"), this,
+        analyzeMenu->addAction(tr("Analyze visible &Gerber layers"), this,
                                &MainWindow::analyzeGerbers);
     analyzeGerbersAction->setToolTip(
         tr("Examine a detailed analysis of the contents of all visible "
            "Gerber layers"));
     analyzeGerbersAction->setEnabled(false);
     auto *analyzeDrillsAction =
-        analyzeMenu->addAction(tr("Analyze visible _drill layers"), this,
+        analyzeMenu->addAction(tr("Analyze visible &drill layers"), this,
                                &MainWindow::analyzeDrills);
     analyzeDrillsAction->setToolTip(
         tr("Examine a detailed analysis of the contents of all visible drill "
            "layers"));
     analyzeDrillsAction->setEnabled(false);
-    auto *benchmarkAction = analyzeMenu->addAction(tr("_Benchmark"), this,
+    auto *benchmarkAction = analyzeMenu->addAction(tr("&Benchmark"), this,
                                                    &MainWindow::runBenchmark);
     benchmarkAction->setToolTip(
         tr("Benchmark different rendering methods. Will make the application "
@@ -686,13 +686,13 @@ void MainWindow::createMenus()
         QString shortcut;
     };
     const ToolEntry toolEntries[] = {
-        {tr("_Pointer Tool"), tr("Select objects on the screen"), &::pointer,
+        {tr("&Pointer Tool"), tr("Select objects on the screen"), &::pointer,
          BoardView::Tool::Pointer, QStringLiteral("1")},
-        {tr("Pa_n Tool"), tr("Pan by left clicking and dragging"), &::move,
+        {tr("Pa&n Tool"), tr("Pan by left clicking and dragging"), &::move,
          BoardView::Tool::Pan, QStringLiteral("2")},
-        {tr("_Zoom Tool"), tr("Zoom by left clicking or dragging"), &::lzoom,
+        {tr("&Zoom Tool"), tr("Zoom by left clicking or dragging"), &::lzoom,
          BoardView::Tool::Zoom, QStringLiteral("3")},
-        {tr("_Measure Tool"), tr("Measure distances on the screen"), &::ruler,
+        {tr("&Measure Tool"), tr("Measure distances on the screen"), &::ruler,
          BoardView::Tool::Measure, QStringLiteral("4")},
     };
     for (const ToolEntry &entry : toolEntries) {
@@ -711,10 +711,10 @@ void MainWindow::createMenus()
     }
 
     auto *helpMenu = menuBar()->addMenu(tr("&Help"));
-    auto *aboutAction = helpMenu->addAction(tr("_About Gerbv..."), this,
+    auto *aboutAction = helpMenu->addAction(tr("&About Gerbv..."), this,
                                             &MainWindow::about);
     aboutAction->setToolTip(tr("View information about Gerbv"));
-    auto *bugsAction = helpMenu->addAction(tr("Known _bugs in this version..."),
+    auto *bugsAction = helpMenu->addAction(tr("Known &bugs in this version..."),
                                            this, &MainWindow::showKnownBugs);
     bugsAction->setToolTip(tr("View list of known Gerbv bugs"));
 }
@@ -842,7 +842,7 @@ ReloadChoice askReloadQuestion(QMainWindow *parent,
     }
 
     if (boxes.size() > 1) {
-        auto *selectAll = new QCheckBox(QObject::tr("Select _all"), &dialog);
+        auto *selectAll = new QCheckBox(QObject::tr("Select &all"), &dialog);
         selectAll->setChecked(true);
         QObject::connect(selectAll, &QCheckBox::toggled, &dialog,
                 [&boxes](bool on) {
@@ -856,10 +856,10 @@ ReloadChoice askReloadQuestion(QMainWindow *parent,
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Yes | QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
         &dialog);
-    buttons->button(QDialogButtonBox::Yes)->setText(QObject::tr("_Reload"));
+    buttons->button(QDialogButtonBox::Yes)->setText(QObject::tr("&Reload"));
     buttons->button(QDialogButtonBox::Yes)->setToolTip(
         QObject::tr("Reload layers with selected files"));
-    buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("Add as _new"));
+    buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("Add as &new"));
     buttons->button(QDialogButtonBox::Ok)->setToolTip(
         QObject::tr("Add selected files as new layers"));
     buttons->button(QDialogButtonBox::Cancel)->setText(QObject::tr("Cancel"));
