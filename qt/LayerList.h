@@ -5,8 +5,8 @@
 // (at your option) any later version.
 
 /** \file LayerList.h
-    \brief The layer list widget: visibility toggle, color swatch, name and
-    modification columns; drag-reorderable; single selection = active layer.
+    \brief The layer list widget: visibility toggle, color swatch and name
+    columns; drag-reorderable; single selection = active layer.
     Replaces the GtkTreeView built in interface.c:1615-1680. */
 
 #ifndef LAYERLIST_H

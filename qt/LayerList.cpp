@@ -36,33 +36,6 @@ QIcon swatchIcon(const gerbv_fileinfo_t *file)
     return QIcon(pixmap);
 }
 
-/// Modification marker column: I/M/T/S/R, '*' when several apply.
-QString modificationChar(const gerbv_user_transformation_t &transform)
-{
-    QString chars;
-    if (transform.inverted) {
-        chars += QLatin1Char('I');
-    }
-    if (transform.mirrorAroundX || transform.mirrorAroundY) {
-        chars += QLatin1Char('M');
-    }
-    if (std::fabs(transform.translateX) > GERBV_PRECISION_LINEAR_INCH
-        || std::fabs(transform.translateY) > GERBV_PRECISION_LINEAR_INCH) {
-        chars += QLatin1Char('T');
-    }
-    if (std::fabs(transform.scaleX - 1.0) > GERBV_PRECISION_LINEAR_INCH
-        || std::fabs(transform.scaleY - 1.0) > GERBV_PRECISION_LINEAR_INCH) {
-        chars += QLatin1Char('S');
-    }
-    if (std::fabs(transform.rotation) > GERBV_PRECISION_ANGLE_RAD) {
-        chars += QLatin1Char('R');
-    }
-    if (chars.size() > 1) {
-        return QStringLiteral("*");
-    }
-    return chars;
-}
-
 } // namespace
 
 QStringList LayerListModel::mimeTypes() const
@@ -195,16 +168,16 @@ void LayerList::reload(gerbv_project_t *project)
     // reloads (drag-reorder, visibility toggles) keep the columns.
     header()->blockSignals(true);
     m_model->clear();
-    m_model->setColumnCount(4);
-    m_model->setHorizontalHeaderLabels(
-        {QString(), QString(), tr("Layer"), tr("Mod")});
+    m_model->setColumnCount(3);
+    m_model->setHorizontalHeaderLabels({QString(), QString(), tr("Layer")});
     if (!m_columnsRestored) {
         m_columnsRestored = true;
         if (!restoreColumnWidths()) {
-            m_columnWidths = {24, 26, 100, 26};
+            m_columnWidths = {24, 26, 100};
         }
     }
-    for (int column = 0; column < m_columnWidths.size(); ++column) {
+    const int columns = qMin(m_columnWidths.size(), header()->count());
+    for (int column = 0; column < columns; ++column) {
         header()->resizeSection(column, m_columnWidths.at(column));
     }
     header()->blockSignals(false);
@@ -236,16 +209,7 @@ void LayerList::reload(gerbv_project_t *project)
                 name->setText(QLatin1Char('*') + name->text());
             }
 
-            auto *modified = new QStandardItem(
-                modificationChar(file->transform));
-            modified->setEditable(false);
-            modified->setForeground(QBrush(QColor(Qt::red)));
-            QFont serif = modified->font();
-            serif.setStyleHint(QFont::Serif);
-            serif.setPointSize(12);
-            modified->setFont(serif);
-
-            m_model->appendRow({visible, swatch, name, modified});
+            m_model->appendRow({visible, swatch, name});
         }
     }
 
