@@ -9,41 +9,20 @@
 #include "RulerWidget.h"
 
 #include <QPainter>
+#include <QFontMetrics>
 
 #include <algorithm>
 #include <cmath>
 
 namespace {
-constexpr int kRulerThickness = 18;
-
-/// "Nice" tick step covering the range with ~6-12 ticks.
-double niceStep(double range)
-{
-    if (range <= 0) {
-        return 1.0;
-    }
-    const double raw = range / 8.0;
-    const double exponent = std::floor(std::log10(raw));
-    const double power = std::pow(10.0, exponent);
-    const double mantissa = raw / power;
-    double nice = 10.0;
-    if (mantissa <= 1.0) {
-        nice = 1.0;
-    } else if (mantissa <= 2.0) {
-        nice = 2.0;
-    } else if (mantissa <= 5.0) {
-        nice = 5.0;
-    }
-    return nice * power;
-}
-
-int decimalsForStep(double step)
-{
-    if (step <= 0) {
-        return 2;
-    }
-    return std::max(0, -static_cast<int>(std::floor(std::log10(step))));
-}
+constexpr int kRulerThickness = 24;
+// GtkRuler constants (gtkruler.c): five subdivision levels, levels closer
+// together than MINIMUM_INCR pixels are skipped.
+constexpr int kMinimumIncr = 5;
+constexpr int kScales[] = {1, 2, 5, 10, 25, 50, 100, 250, 500, 1000};
+constexpr int kSubdivide[] = {1, 5, 10, 50, 100};
+constexpr int kScaleCount = 10;
+constexpr int kSubdivideCount = 5;
 } // namespace
 
 RulerWidget::RulerWidget(Qt::Orientation orientation, QWidget *parent)
@@ -96,9 +75,19 @@ void RulerWidget::paintEvent(QPaintEvent * /*event*/)
     font.setPointSizeF(8.0);
     painter.setFont(font);
 
-    const double step = niceStep(range);
-    const int decimals = decimalsForStep(step);
-    const double first = std::ceil(m_minimum / step) * step;
+    // Pixels per ruler unit; the major step is the first entry of the
+    // GtkRuler scale table wide enough for its integer label.
+    const double increment = length / range;
+    QFontMetrics metrics(font);
+    const int textWidth = metrics.height() + 2; // label "0" plus padding
+    int scale = kScaleCount - 1;
+    for (int i = 0; i < kScaleCount; ++i) {
+        if (kScales[i] * increment > 2 * textWidth) {
+            scale = i;
+            break;
+        }
+    }
+    const double majorStep = kScales[scale];
 
     // The vertical ruler runs with the maximum at the top, like the GTK one.
     auto fractionOf = [&](double value) {
@@ -106,27 +95,55 @@ void RulerWidget::paintEvent(QPaintEvent * /*event*/)
         return horizontal ? f : (1.0 - f);
     };
 
-    for (double value = first; value <= m_maximum + step * 1e-9;
-         value += step) {
-        const double fraction = fractionOf(value);
-        const int pos = static_cast<int>(fraction * length);
-        if (horizontal) {
-            painter.drawLine(pos, height() - 1, pos, height() - 6);
-            painter.drawText(QRect(pos + 3, 2, width() - pos - 6,
-                                   height() - 4),
-                             Qt::AlignLeft | Qt::AlignVCenter
-                                 | Qt::TextSingleLine,
-                             QString::number(value, 'f', decimals));
-        } else {
-            painter.drawLine(width() - 6, pos, width() - 1, pos);
-            painter.save();
-            painter.translate(2, pos - 3);
-            painter.rotate(-90);
-            painter.drawText(QRect(0, 0, height() - 4, width()),
-                             Qt::AlignLeft | Qt::AlignVCenter
-                                 | Qt::TextSingleLine,
-                             QString::number(value, 'f', decimals));
-            painter.restore();
+    // Tick levels, finest first: each level subdivides the major step by
+    // kSubdivide[i]; ticks grow longer towards the major level, which is the
+    // only one labelled (GtkRuler labels integers).
+    const double edge = horizontal ? height() - 1 : width() - 1;
+    const double span = (horizontal ? height() : width()) - 4;
+    int tickLength = 0;
+    for (int level = kSubdivideCount - 1; level >= 0; --level) {
+        const double subd = majorStep / kSubdivide[level];
+        if (subd * increment <= kMinimumIncr) {
+            continue;
+        }
+        const int ideal = static_cast<int>(span / (level + 1)) - 1;
+        if (ideal > ++tickLength) {
+            tickLength = ideal;
+        }
+        const double start = std::floor(m_minimum / subd) * subd;
+        const double end = std::ceil(m_maximum / subd) * subd;
+        for (double value = start; value <= end + subd * 1e-9;
+             value += subd) {
+            const double fraction = fractionOf(value);
+            if (fraction < 0 || fraction > 1) {
+                continue;
+            }
+            const int pos = static_cast<int>(fraction * length);
+            if (horizontal) {
+                painter.drawLine(pos, edge, pos, edge - tickLength + 1);
+            } else {
+                painter.drawLine(edge, pos, edge - tickLength + 1, pos);
+            }
+            if (level != 0) {
+                continue;
+            }
+            const QString label = QString::number(std::llround(value));
+            if (horizontal) {
+                painter.drawText(QRect(pos + 3, 1, width() - pos - 6,
+                                       span),
+                                 Qt::AlignLeft | Qt::AlignTop
+                                     | Qt::TextSingleLine,
+                                 label);
+            } else {
+                painter.save();
+                painter.translate(2, pos - 3);
+                painter.rotate(-90);
+                painter.drawText(QRect(0, 0, height() - 4, width()),
+                                 Qt::AlignLeft | Qt::AlignVCenter
+                                     | Qt::TextSingleLine,
+                                 label);
+                painter.restore();
+            }
         }
     }
 
