@@ -316,7 +316,8 @@ QString MainWindow::statusHintForTool(BoardView::Tool tool)
     switch (tool) {
     case BoardView::Tool::Pointer:
         return QObject::tr("Click to select objects in the active layer. "
-                           "Middle click and drag to pan.");
+                           "Shift or Option adds, Ctrl (Cmd on macOS) "
+                           "toggles. Middle click and drag to pan.");
     case BoardView::Tool::Pan:
         return QObject::tr("Click and drag to pan. Right click and drag to "
                            "zoom.");

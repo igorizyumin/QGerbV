@@ -641,9 +641,12 @@ void BoardView::mouseReleaseEvent(QMouseEvent *event)
             const double dx = std::abs(event->position().x() - m_dragStart.x());
             const double dy = std::abs(event->position().y() - m_dragStart.y());
             int action = SELECTION_REPLACE;
-            if (event->modifiers() & Qt::ShiftModifier) {
+            if (event->modifiers() & (Qt::ShiftModifier | Qt::AltModifier)) {
                 action = SELECTION_ADD;
-            } else if (event->modifiers() & Qt::ControlModifier) {
+            } else if (event->modifiers() & (Qt::ControlModifier
+                                             | Qt::MetaModifier)) {
+                // macOS delivers control-click as a secondary (right)
+                // click, so the toggle gesture needs Meta/Cmd there.
                 action = SELECTION_TOGGLE;
             }
             if (dx < 5 && dy < 5) {
