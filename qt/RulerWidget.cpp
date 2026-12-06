@@ -83,6 +83,9 @@ void RulerWidget::paintEvent(QPaintEvent * /*event*/)
     const double increment = length / range;
     QFontMetrics metrics(font);
     const int textWidth = metrics.height() + 2; // label "0" plus padding
+    // Vertical labels sit just below their tick instead of centered on it,
+    // so the tick line never crosses the glyphs.
+    const int labelOffset = 2 + metrics.height() / 2;
     int scale = kScaleCount - 1;
     for (int i = 0; i < kScaleCount; ++i) {
         if (kScales[i] * increment > 2 * textWidth) {
@@ -139,7 +142,7 @@ void RulerWidget::paintEvent(QPaintEvent * /*event*/)
                                  label);
             } else {
                 painter.save();
-                painter.translate(kLabelCenter, pos);
+                painter.translate(kLabelCenter, pos + labelOffset);
                 painter.rotate(-90);
                 painter.drawText(QRect(-height(), -kLabelHalfWidth,
                                        2 * height(), 2 * kLabelHalfWidth),
