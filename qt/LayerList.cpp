@@ -225,8 +225,12 @@ void LayerList::dropEvent(QDropEvent *event)
         event->ignore();
         return;
     }
+    // Drops below the last row (indexAt invalid) mean "end of list"; clamp
+    // so the project array is never written past last_loaded.
     const QModelIndex index = indexAt(event->position().toPoint());
-    const int target = index.isValid() ? index.row() : m_model->rowCount();
+    const int target = std::min(index.isValid() ? index.row()
+                                                : m_model->rowCount(),
+                                m_model->rowCount() - 1);
     const int from = activeRow();
     if (from < 0 || target == from) {
         event->ignore();
