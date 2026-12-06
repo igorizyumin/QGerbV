@@ -100,8 +100,15 @@ void RulerWidget::paintEvent(QPaintEvent * /*event*/)
     const int decimals = decimalsForStep(step);
     const double first = std::ceil(m_minimum / step) * step;
 
-    for (double value = first; value <= m_maximum + step * 1e-9; value += step) {
-        const double fraction = (value - m_minimum) / range;
+    // The vertical ruler runs with the maximum at the top, like the GTK one.
+    auto fractionOf = [&](double value) {
+        const double f = (value - m_minimum) / range;
+        return horizontal ? f : (1.0 - f);
+    };
+
+    for (double value = first; value <= m_maximum + step * 1e-9;
+         value += step) {
+        const double fraction = fractionOf(value);
         const int pos = static_cast<int>(fraction * length);
         if (horizontal) {
             painter.drawLine(pos, height() - 1, pos, height() - 6);
@@ -124,7 +131,7 @@ void RulerWidget::paintEvent(QPaintEvent * /*event*/)
     }
 
     if (!std::isnan(m_pointer)) {
-        const double fraction = (m_pointer - m_minimum) / range;
+        const double fraction = fractionOf(m_pointer);
         if (fraction >= 0 && fraction <= 1) {
             const int pos = static_cast<int>(fraction * length);
             painter.setPen(QColor(200, 40, 40));

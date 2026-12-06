@@ -45,17 +45,15 @@ inline QString formatCoords(double xInches, double yInches, DisplayUnit unit)
 {
     switch (unit) {
     case DisplayUnit::Mils:
-        return QString(QStringLiteral("%8.2f %8.2f"))
-            .arg(toDisplay(xInches, unit), 0, 'f', 2)
-            .arg(toDisplay(yInches, unit), 0, 'f', 2);
+        return QString::asprintf("%8.2f %8.2f",
+                                 toDisplay(xInches, unit),
+                                 toDisplay(yInches, unit));
     case DisplayUnit::Mm:
-        return QString(QStringLiteral("%8.3f %8.3f"))
-            .arg(toDisplay(xInches, unit), 0, 'f', 3)
-            .arg(toDisplay(yInches, unit), 0, 'f', 3);
+        return QString::asprintf("%8.3f %8.3f",
+                                 toDisplay(xInches, unit),
+                                 toDisplay(yInches, unit));
     case DisplayUnit::Inches:
-        return QString(QStringLiteral("%4.5f %4.5f"))
-            .arg(xInches, 0, 'f', 5)
-            .arg(yInches, 0, 'f', 5);
+        return QString::asprintf("%4.5f %4.5f", xInches, yInches);
     }
     return QString();
 }

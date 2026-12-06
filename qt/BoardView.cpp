@@ -472,20 +472,19 @@ QString BoardView::measuredDistanceText() const
     const double distance = std::hypot(dx, dy);
     switch (m_unit) {
     case DisplayUnit::Mils:
-        return tr("Measured distance: %8.2f mils (%8.2f x, %8.2f y)")
-            .arg(toDisplay(distance, m_unit), 0, 'f', 2)
-            .arg(toDisplay(dx, m_unit), 0, 'f', 2)
-            .arg(toDisplay(dy, m_unit), 0, 'f', 2);
+        return QString::asprintf("Measured distance: %8.2f mils "
+                                 "(%8.2f x, %8.2f y)",
+                                 toDisplay(distance, m_unit),
+                                 toDisplay(dx, m_unit), toDisplay(dy, m_unit));
     case DisplayUnit::Mm:
-        return tr("Measured distance: %8.3f mm (%8.3f x, %8.3f y)")
-            .arg(toDisplay(distance, m_unit), 0, 'f', 3)
-            .arg(toDisplay(dx, m_unit), 0, 'f', 3)
-            .arg(toDisplay(dy, m_unit), 0, 'f', 3);
+        return QString::asprintf("Measured distance: %8.3f mm "
+                                 "(%8.3f x, %8.3f y)",
+                                 toDisplay(distance, m_unit),
+                                 toDisplay(dx, m_unit), toDisplay(dy, m_unit));
     case DisplayUnit::Inches:
-        return tr("Measured distance: %4.5f in (%4.5f x, %4.5f y)")
-            .arg(distance, 0, 'f', 5)
-            .arg(dx, 0, 'f', 5)
-            .arg(dy, 0, 'f', 5);
+        return QString::asprintf("Measured distance: %4.5f in "
+                                 "(%4.5f x, %4.5f y)",
+                                 distance, dx, dy);
     }
     return QString();
 }
