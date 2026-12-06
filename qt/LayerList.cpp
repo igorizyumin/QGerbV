@@ -121,8 +121,12 @@ bool LayerListModel::dropMimeData(const QMimeData *data, Qt::DropAction action,
     const int target = row >= 0 ? row : parent.isValid() ? parent.row()
                                                          : rowCount();
     emit dropRequested(rows.first(), target);
-    // KDAB recipe: false means "handled, view do nothing further".
-    return false;
+    // True accepts the drop event: returning false (the KDAB example's
+    // choice) leaves the native drag session rejected, and macOS then
+    // animates the drag shadow back to the start. The view's post-accept
+    // clearOrRemove() is neutralized by the deferred rebuild in
+    // layerDropRequested().
+    return true;
 }
 
 LayerList::LayerList(QWidget *parent)
@@ -280,22 +284,28 @@ void LayerList::contextMenuEvent(QContextMenuEvent *event)
 
 void LayerList::layerDropRequested(int from, int target)
 {
-    if (m_updating || !m_project || from < 0
-        || from > m_project->last_loaded) {
-        return;
-    }
-    target = std::min(target, m_project->last_loaded);
-    if (target == from) {
-        return;
-    }
-    gerbv_change_layer_order(m_project, from, target);
-    reload(m_project);
-    const int select = std::min(target, m_model->rowCount() - 1);
-    if (select >= 0) {
-        selectionModel()->setCurrentIndex(
-            m_model->index(select, 0),
-            QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-    }
+    // Deferred: right after the drop is accepted, the view removes the
+    // dragged row from the model (clearOrRemove() in startDrag()). Rebuilding
+    // from the project afterwards restores it at the new position; doing it
+    // synchronously would let the view delete the row we just rebuilt.
+    QMetaObject::invokeMethod(
+        this, [this, from, target] {
+            if (m_updating || !m_project || from < 0
+                || from > m_project->last_loaded) {
+                return;
+            }
+            const int final = std::min(target, m_project->last_loaded);
+            gerbv_change_layer_order(m_project, from, final);
+            reload(m_project);
+            const int select = std::min(final, m_model->rowCount() - 1);
+            if (select >= 0) {
+                selectionModel()->setCurrentIndex(
+                    m_model->index(select, 0),
+                    QItemSelectionModel::ClearAndSelect
+                        | QItemSelectionModel::Rows);
+            }
+        },
+        Qt::QueuedConnection);
 }
 
 void LayerList::saveColumnWidths()
