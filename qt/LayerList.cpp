@@ -176,6 +176,13 @@ LayerList::LayerList(QWidget *parent)
                     },
                     Qt::QueuedConnection);
             });
+    connect(header(), &QHeaderView::sectionResized, this,
+            [this](int, int, int) {
+                m_columnWidths.resize(header()->count());
+                for (int column = 0; column < header()->count(); ++column) {
+                    m_columnWidths[column] = header()->sectionSize(column);
+                }
+            });
 }
 
 void LayerList::reload(gerbv_project_t *project)
@@ -183,6 +190,10 @@ void LayerList::reload(gerbv_project_t *project)
     m_project = project;
     const int previous = activeRow();
     m_updating = true;
+    // Resetting the model wipes the header sections; block the resulting
+    // sectionResized noise and re-apply the remembered widths afterwards so
+    // reloads (drag-reorder, visibility toggles) keep the columns.
+    header()->blockSignals(true);
     m_model->clear();
     m_model->setColumnCount(4);
     m_model->setHorizontalHeaderLabels(
@@ -190,11 +201,13 @@ void LayerList::reload(gerbv_project_t *project)
     if (!m_columnsRestored) {
         m_columnsRestored = true;
         if (!restoreColumnWidths()) {
-            header()->resizeSection(0, 32);
-            header()->resizeSection(1, 32);
-            header()->resizeSection(3, 40);
+            m_columnWidths = {24, 26, 100, 26};
         }
     }
+    for (int column = 0; column < m_columnWidths.size(); ++column) {
+        header()->resizeSection(column, m_columnWidths.at(column));
+    }
+    header()->blockSignals(false);
 
     if (project) {
         for (int i = 0; i <= project->last_loaded; ++i) {
@@ -348,12 +361,7 @@ bool LayerList::restoreColumnWidths()
     if (raw.isEmpty()) {
         return false;
     }
-    QList<int> widths;
     QDataStream stream{raw};
-    stream >> widths;
-    for (int column = 0; column < widths.size()
-                          && column < header()->count(); ++column) {
-        header()->resizeSection(column, widths.at(column));
-    }
-    return true;
+    stream >> m_columnWidths;
+    return !m_columnWidths.isEmpty();
 }
