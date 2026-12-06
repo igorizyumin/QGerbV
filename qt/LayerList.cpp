@@ -17,6 +17,7 @@
 #include <QStandardItemModel>
 #include <QDataStream>
 #include <QHeaderView>
+#include <QDropEvent>
 #include <QSettings>
 
 #include <cmath>
@@ -80,21 +81,6 @@ LayerList::LayerList(QWidget *parent)
 
     connect(m_model, &QStandardItemModel::itemChanged, this,
             [this](QStandardItem *item) { itemCheckChanged(item->index()); });
-    connect(m_model, &QStandardItemModel::rowsMoved, this,
-            [this](const QModelIndex & /*parent*/, int start, int /*end*/,
-                   const QModelIndex & /*dest*/, int row) {
-                if (m_updating || !m_project) {
-                    return;
-                }
-                gerbv_change_layer_order(m_project, start, row);
-                reload(m_project);
-                if (row >= 0 && row < m_model->rowCount()) {
-                    selectionModel()->select(
-                        m_model->index(row, 0),
-                        QItemSelectionModel::ClearAndSelect
-                            | QItemSelectionModel::Rows);
-                }
-            });
     connect(selectionModel(), &QItemSelectionModel::currentRowChanged, this,
             [this](const QModelIndex &current, const QModelIndex & /*previous*/) {
                 emit activeLayerChanged(current.isValid() ? current.row() : -1);
@@ -226,6 +212,35 @@ void LayerList::contextMenuEvent(QContextMenuEvent *event)
         return;
     }
     QTreeView::contextMenuEvent(event);
+}
+
+void LayerList::dropEvent(QDropEvent *event)
+{
+    // QStandardItemModel does not implement moveRows, so the view's
+    // InternalMove drop does nothing by itself (and leaves the view in an
+    // inconsistent state). Apply the reorder to the project directly, using
+    // the row under the cursor as the final position of the dragged (and
+    // hence selected) row.
+    if (m_updating || !m_project) {
+        event->ignore();
+        return;
+    }
+    const QModelIndex index = indexAt(event->position().toPoint());
+    const int target = index.isValid() ? index.row() : m_model->rowCount();
+    const int from = activeRow();
+    if (from < 0 || target == from) {
+        event->ignore();
+        return;
+    }
+    gerbv_change_layer_order(m_project, from, target);
+    reload(m_project);
+    const int select = std::min(target, m_model->rowCount() - 1);
+    if (select >= 0) {
+        selectionModel()->setCurrentIndex(
+            m_model->index(select, 0),
+            QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    }
+    event->accept();
 }
 
 void LayerList::saveColumnWidths()

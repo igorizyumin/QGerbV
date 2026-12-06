@@ -17,6 +17,7 @@
 #include <gerbv.h>
 
 class QStandardItemModel;
+class QDropEvent;
 
 class LayerList : public QTreeView
 {
@@ -42,6 +43,7 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 
 private slots:
     void itemCheckChanged(const QModelIndex &index);
