@@ -152,6 +152,15 @@ LayerList::LayerList(QWidget *parent)
             });
     connect(m_listModel, &LayerListModel::dropRequested, this,
             &LayerList::layerDropRequested);
+    connect(m_listModel, &QStandardItemModel::rowsRemoved, this,
+            [this](const QModelIndex &, int, int) {
+                if (!m_dragCleanupPending) {
+                    return;
+                }
+                m_dragCleanupPending = false;
+                QMetaObject::invokeMethod(
+                    this, [this] { reload(m_project); }, Qt::QueuedConnection);
+            });
 }
 
 void LayerList::reload(gerbv_project_t *project)
@@ -288,24 +297,20 @@ void LayerList::layerDropRequested(int from, int target)
     // dragged row from the model (clearOrRemove() in startDrag()). Rebuilding
     // from the project afterwards restores it at the new position; doing it
     // synchronously would let the view delete the row we just rebuilt.
-    QMetaObject::invokeMethod(
-        this, [this, from, target] {
-            if (m_updating || !m_project || from < 0
-                || from > m_project->last_loaded) {
-                return;
-            }
-            const int final = std::min(target, m_project->last_loaded);
-            gerbv_change_layer_order(m_project, from, final);
-            reload(m_project);
-            const int select = std::min(final, m_model->rowCount() - 1);
-            if (select >= 0) {
-                selectionModel()->setCurrentIndex(
-                    m_model->index(select, 0),
-                    QItemSelectionModel::ClearAndSelect
-                        | QItemSelectionModel::Rows);
-            }
-        },
-        Qt::QueuedConnection);
+    if (m_updating || !m_project || from < 0
+        || from > m_project->last_loaded) {
+        return;
+    }
+    const int final = std::min(target, m_project->last_loaded);
+    m_dragCleanupPending = true;
+    gerbv_change_layer_order(m_project, from, final);
+    reload(m_project);
+    const int select = std::min(final, m_model->rowCount() - 1);
+    if (select >= 0) {
+        selectionModel()->setCurrentIndex(
+            m_model->index(select, 0),
+            QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    }
 }
 
 void LayerList::saveColumnWidths()

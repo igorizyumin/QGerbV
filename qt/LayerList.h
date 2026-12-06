@@ -77,6 +77,9 @@ private:
     gerbv_project_t *m_project = nullptr;
     bool m_updating = false;
     bool m_columnsRestored = false;
+    /// A drop was accepted; the view will remove the dragged row from the
+    /// model right after (clearOrRemove in startDrag) - repair it when it does.
+    bool m_dragCleanupPending = false;
     LayerListModel *m_listModel = nullptr;
 };
 
