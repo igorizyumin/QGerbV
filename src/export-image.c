@@ -32,11 +32,7 @@
 #include "common.h"
 
 #include <math.h>
-#include <gdk-pixbuf/gdk-pixbuf.h>
-#include <png.h>
-
-#include "render.h"
-
+#include <unistd.h>
 #include "draw.h"
 #include "export-svg.h"
 #include <cairo.h>
@@ -75,7 +71,7 @@ exportimage_extract_svg_inner_content (const gchar *svgText) {
 
 static void
 exportimage_append_svg_background (GString *svgOut, gerbv_project_t *gerbvProject) {
-	GdkColor *bg = &gerbvProject->background;
+	gerbv_color_t *bg = &gerbvProject->background;
 
 	/*
 	 * Keep background behavior aligned with existing vector export: we only emit

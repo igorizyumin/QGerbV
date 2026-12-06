@@ -70,13 +70,7 @@ For help with using the standalone Gerbv software, please refer to the man page
 #endif
 
 #include <glib.h>
-#include <gtk/gtk.h>
-#include <gdk/gdk.h>
-#include <gdk/gdkkeysyms.h>
-
-#ifndef RENDER_USING_GDK
-# include <cairo.h>
-#endif
+#include <cairo.h>
 
 #ifndef M_PI
 # define M_PI		3.14159265358979323846	/* pi */
@@ -365,9 +359,7 @@ enum draw_mode {
 };
 
 /*! The different rendering modes available to libgerbv */
-typedef enum {GERBV_RENDER_TYPE_GDK, /*!< render using normal GDK drawing functions */
-		GERBV_RENDER_TYPE_GDK_XOR, /*!< use the GDK_XOR mask to draw a pseudo-transparent scene */
-		GERBV_RENDER_TYPE_CAIRO_NORMAL, /*!< use the cairo library */
+typedef enum {GERBV_RENDER_TYPE_CAIRO_NORMAL, /*!< use the cairo library */
 		GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY, /*!< use the cairo library with the smoothest edges */
 		GERBV_RENDER_TYPE_MAX /*!< End-of-enum indicator */
 } gerbv_render_types_t;
@@ -743,10 +735,18 @@ typedef struct {
   gerbv_drill_stats_t *drill_stats;  /*!< Excellon drill statistics for the layer */
 } gerbv_image_t;
 
+/*!  An RGB color with 16-bit-per-component values, used throughout libgerbv.
+    Replaces GdkColor so the core library does not depend on GTK/GDK. */
+typedef struct {
+  guint16 red;   /*!< red component (0-65535) */
+  guint16 green; /*!< green component (0-65535) */
+  guint16 blue;  /*!< blue component (0-65535) */
+} gerbv_color_t;
+
 /*!  Holds information related to an individual layer that is part of a project */
 typedef struct {
   gerbv_image_t *image; /*!< the image holding all the geometry of the layer */
-  GdkColor color; /*!< the color to render this layer with */
+  gerbv_color_t color; /*!< the color to render this layer with */
   guint16 alpha; /*!< the transparency to render this layer with */
   gboolean isVisible; /*!< TRUE if this layer should be rendered with the project */
   gpointer privateRenderData; /*!< private data holder for the rendering backend */
@@ -759,7 +759,7 @@ typedef struct {
 /*!  The top-level structure used in libgerbv.  A gerbv_project_t groups together
 any number of layers, while keeping track of other basic paramters needed for rendering */
 typedef struct {
-  GdkColor  background; /*!< the background color used for rendering */
+  gerbv_color_t background; /*!< the background color used for rendering */
   int max_files; /*!< the current number of fileinfos in the file array */
   gerbv_fileinfo_t **file; /*!< the array for holding the child fileinfos */
   int curr_index; /*!< the index of the currently active fileinfo */
@@ -773,6 +773,15 @@ typedef struct {
   gchar *project;     /*!< the default name for the private project file */
   gboolean use_cairo_svg; /*!< TRUE to use Cairo's SVG surface instead of the optimized writer */
 } gerbv_project_t;
+
+/*!  The global "current project", used by the scheme backend and the
+    frontends. Owned by the frontend, NULL until created. */
+extern gerbv_project_t *mainProject;
+
+/*!  Hook invoked when the scheme backend asks for a render type change;
+    the frontend assigns it (NULL when unset). */
+extern void (*gerbv_render_type_changed_hook)(int renderType);
+
 
 /*! Color of layer */
 typedef struct{
@@ -904,12 +913,6 @@ void
 gerbv_render_translate_to_fit_display (gerbv_project_t *gerbvProject, gerbv_render_info_t *renderInfo);
 
 void
-gerbv_render_to_pixmap_using_gdk (gerbv_project_t *gerbvProject, GdkPixmap *pixmap,
-		gerbv_render_info_t *renderInfo, gerbv_selection_info_t *selectionInfo,
-		GdkColor *selectionColor);
-
-#ifndef RENDER_USING_GDK
-void
 gerbv_render_all_layers_to_cairo_target_for_vector_output (gerbv_project_t *gerbvProject,
 		cairo_t *cr, gerbv_render_info_t *renderInfo);
 
@@ -929,7 +932,6 @@ gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *r
 
 void
 gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, gboolean pixelOutput );
-#endif
 
 double
 gerbv_get_tool_diameter(int toolNumber
@@ -1126,6 +1128,12 @@ gerbv_drill_stats_add_layer(gerbv_drill_stats_t *accum_stats,
 /*! Create new struct for holding Gerber stats */
 gerbv_stats_t *
 gerbv_stats_new(void);
+
+/*! Accumulate Gerber statistics of all visible RS-274X layers. */
+gerbv_stats_t *gerbv_stats_analyze_project(gerbv_project_t *project);
+
+/*! Accumulate drill statistics of all visible drill layers. */
+gerbv_drill_stats_t *gerbv_drill_stats_analyze_project(gerbv_project_t *project);
 
 /*! Free the memory for a stats struct */
 void

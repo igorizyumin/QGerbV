@@ -6,12 +6,9 @@ set(GETTEXT_LANGUAGES "ja" "ru")
 get_filename_component(GERBV_BINARY_DIR "${CMAKE_BINARY_DIR}" ABSOLUTE)
 
 set(GETTEXT_SOURCES
-     "../src/attribute.c"
      ${GERBV_BINARY_DIR}/config/authors.c
      ${GERBV_BINARY_DIR}/config/bugs.c
-     ../src/callbacks.c
      ../src/csv.c
-     ../src/draw-gdk.c
      ../src/draw.c
      ../src/drill.c
      ../src/drill_stats.c
@@ -25,12 +22,8 @@ set(GETTEXT_SOURCES
      ../src/gerb_stats.c
      ../src/gerber.c
      ../src/gerbv.c
-     ../src/interface.c
-     ../src/interface.h
-     ../src/main.c
      ../src/pick-and-place.c
      ../src/project.c
-     ../src/render.c
      ../src/tooltable.c
     )
 

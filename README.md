@@ -175,7 +175,7 @@ See a more in depth in [BUILD.md](https://github.com/gerbv/gerbv/blob/develop/BU
 
 You need:
 * gcc
-* gtk+-2.0 (use dev package)
+* qt6-base (use dev package)
 * glib-2.0 (use dev package)
 * cmake (>=3.28)
 * ninja

@@ -51,7 +51,6 @@
 #include <unistd.h>
 #endif
 
-#include "attribute.h"
 #include "common.h"
 #include "drill.h"
 #include "drill_stats.h"

@@ -25,6 +25,20 @@
     \ingroup libgerbv
 */
 
+#ifndef SELECTION_H
+#define SELECTION_H
+
+#include "gerbv.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum selection_action {
+	SELECTION_REPLACE = 0,
+	SELECTION_ADD,
+	SELECTION_TOGGLE,
+};
 GArray *selection_new_array (void);
 guint selection_length (gerbv_selection_info_t *sel_info);
 void selection_add_item (gerbv_selection_info_t *sel_info,
@@ -34,4 +48,14 @@ gerbv_selection_item_t selection_get_item_by_index (
 void selection_clear_item_by_index (
 				gerbv_selection_info_t *sel_info, guint idx);
 void selection_clear (gerbv_selection_info_t *sel_info);
+
+//! Drop all selected items belonging to the given image.
+void selection_remove_items_of_image (gerbv_selection_info_t *sel_info,
+				      gerbv_image_t *image);
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SELECTION_H */
+
 

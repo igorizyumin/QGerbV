@@ -55,6 +55,23 @@ void selection_clear_item_by_index (
 	g_array_remove_index (sel_info->selectedNodeArray, idx);
 }
 
+void
+selection_remove_items_of_image (gerbv_selection_info_t *sel_info,
+				 gerbv_image_t *image)
+{
+	guint i;
+
+	for (i = 0; i < selection_length (sel_info);) {
+		gerbv_selection_item_t sItem =
+			selection_get_item_by_index (sel_info, i);
+
+		if (image == (gerbv_image_t *) sItem.image)
+			selection_clear_item_by_index (sel_info, i);
+		else
+			i++;
+	}
+}
+
 void selection_clear (gerbv_selection_info_t *sel_info)
 {
 	if (selection_length(sel_info))

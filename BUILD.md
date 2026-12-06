@@ -235,7 +235,7 @@ install:
  - pkg-config
 
  # Runtime dependencies
- - libgtk2.0-dev
+ - qt6-base-dev
  - libcairo2-dev
 
  # Test dependencies
@@ -265,7 +265,7 @@ install:
  - gpg
 
  # Runtime dependencies
- - libgtk2.0-dev
+ - qt6-base-dev
  - libcairo2-dev
 
  # Test dependencies
@@ -302,7 +302,7 @@ install:
 
  # Runtime dependencies
  - cairo-devel
- - gtk2-devel
+ - qt6-qtbase-devel
 
  # Test dependencies
  - ImageMagick
@@ -333,7 +333,7 @@ install:
 
  # Runtime dependencies
  - mingw64-cairo-static
- - mingw64-gtk2-static
+ - mingw-w64-ucrt-x86_64-qt6-base
 
  # Test dependencies
  - ImageMagick
@@ -354,7 +354,7 @@ For MacOS, [the packages are defined in the pipeline description directly](https
 Using `brew` you need the following packages
 
 ```
-brew install cmake ninja pkgconf gettext gtk+ gtkmm libffi zlib bzip2 libpng expat imagemagick
+brew install cmake ninja pkgconf gettext qt imagemagick
 ```
 
 ## IDEs

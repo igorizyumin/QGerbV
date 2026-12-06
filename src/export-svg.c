@@ -1534,7 +1534,7 @@ export_svg_render_project (gerbv_project_t *project,
 		gboolean exportLayersAsSvgLayers)
 {
 	svg_writer_ctx_t ctx;
-	GdkColor *bg = &project->background;
+	gerbv_color_t *bg = &project->background;
 	GString *svgOut;
 
 	memset (&ctx, 0, sizeof (ctx));

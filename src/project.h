@@ -30,6 +30,11 @@
 #ifndef PROJECT_H
 #define PROJECT_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+
 typedef struct project_list_t {
     int layerno;
     char *filename;
@@ -61,7 +66,8 @@ int project_is_gerbv_project(const char *filename, gboolean *ret);
 /*
  * Reads a project from a file and returns a linked list describing the project
  */
-project_list_t *read_project_file(char const* filename);
+project_list_t *read_project_file(char const* filename,
+					  gerbv_project_t *gerbvProject);
 
 
 /* Writes a description of a project to a file
@@ -70,4 +76,23 @@ int write_project_file(gerbv_project_t *gerbvProject, char const* filename, proj
 
 void
 project_destroy_project_list (project_list_t *projectList);
+
+//! Load a .gvp project file into the project (layers, colors, transforms).
+void
+gerbv_open_project_from_filename (gerbv_project_t *gerbvProject,
+				  gchar *filename);
+
+//! Write the project (layers, colors, transforms) to its current file.
+void
+gerbv_save_project_from_filename (gerbv_project_t *gerbvProject,
+				  gchar *filename);
+
+//! Set the project file name and write the project to it.
+void
+gerbv_save_as_project_from_filename (gerbv_project_t *gerbvProject,
+				     gchar *filename);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* PROJECT_H */

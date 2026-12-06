@@ -30,14 +30,19 @@
 #ifndef DRAW_H
 #define DRAW_H
 
-#include <gdk/gdk.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <glib.h>
 #include <cairo.h>
 #include <cairo-ps.h>
 #include <cairo-svg.h>
 #include <cairo-pdf.h>
 
 /*
- * Convert a gerber image to a GDK clip mask to be used when creating pixmap
+ * Render a gerber image onto a cairo target (all primitives, with the
+ * given view transform, polarity and user transformation applied).
  */
 int
 draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
@@ -45,5 +50,9 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 		gerbv_selection_info_t *selectionInfo,
 		gerbv_render_info_t *renderInfo, gboolean allowOptimization,
 		gerbv_user_transformation_t transform, gboolean pixelOutput);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* DRAW_H */

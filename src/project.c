@@ -66,9 +66,6 @@
 #include "lrealpath.h"
 #include "project.h"
 #include "scheme-private.h"
-#include "main.h"
-#include "interface.h"
-#include "render.h"
 
 
 /*
@@ -809,7 +806,9 @@ set_render_type(scheme *sc, pointer args)
 
     r = sc->vptr->ivalue (car_el);
     DPRINTF("%s():  Setting render type to %d\n", __FUNCTION__, r);
-    interface_set_render_type (r);
+    if (gerbv_render_type_changed_hook) {
+        gerbv_render_type_changed_hook (r);
+    }
 
     return sc->NIL;
 } /* set_render_type */
@@ -936,7 +935,7 @@ project_is_gerbv_project(const char *filename, gboolean *ret)
   *    layer filename
   */
 project_list_t *
-read_project_file(char const* filename)
+read_project_file(char const* filename, gerbv_project_t *gerbvProject)
 {
     struct stat stat_info;
     scheme *sc;
@@ -949,7 +948,7 @@ read_project_file(char const* filename)
      * where the binary lives and finally the current directory.
      */
     char *initdirs[] = {"$GERBV_SCHEMEINIT","", GERBV_BACKEND_DIR,
-                        mainProject->execpath, ".",
+                        gerbvProject->execpath, ".",
 			NULL};
     char *initfile;
 
@@ -957,7 +956,7 @@ read_project_file(char const* filename)
     /*
      * Figure out some directories so we can find init.scm
      */
-    init_paths(mainProject->execname);
+    init_paths(gerbvProject->execname);
     initdirs[1] = scmdatadir;
 
 #if defined(DEBUG) 
@@ -1199,7 +1198,7 @@ write_project_file(gerbv_project_t *gerbvProject, char const* filename, project_
 	p = p->next;
     }
 
-    fprintf (fd, "(set-render-type! %d)\n", screenRenderInfo.renderType);
+    fprintf (fd, "(set-render-type! %d)\n", gerbvProject->renderType);
 
     setlocale(LC_NUMERIC, "");	/* Default locale */
 
@@ -1207,3 +1206,183 @@ write_project_file(gerbv_project_t *gerbvProject, char const* filename, project_
 
     return 0;
 } /* write_project */
+
+/* ------------------------------------------------------------------ */
+void 
+gerbv_open_project_from_filename(gerbv_project_t *gerbvProject, gchar *filename) 
+{
+	project_list_t *list, *plist;
+	gint i, max_layer_num = -1;
+	gerbv_fileinfo_t *file_info;
+
+	DPRINTF("Opening project = %s\n", (gchar *) filename);
+	list = read_project_file(filename, gerbvProject);
+
+	if (!list) {
+		GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
+				(gchar *) filename, gerbvProject->last_loaded);
+
+		return;
+	}
+
+	/* Get the max layer number in the project list */
+	plist = list;
+	while (plist) {
+		if (plist->layerno > max_layer_num)
+			max_layer_num = plist->layerno;
+
+		plist = plist->next;
+	}
+
+	/* Increase the layer count each time and find (if any) the
+	 * corresponding entry */
+	for (i = -1; i <= max_layer_num; i++) {
+		plist = list;
+		while (plist) {
+			if (plist->layerno != i) {
+				plist = plist->next;
+				continue;
+			}
+
+			gerbv_color_t colorTemplate = {
+				plist->rgb[0], plist->rgb[1], plist->rgb[2]};
+			if (i == -1) {
+					gerbvProject->background = colorTemplate;
+				plist = plist->next;
+				continue;
+			}
+
+			gchar *fullName = NULL;
+			gchar *dirName = NULL;
+			gint fileIndex = gerbvProject->last_loaded + 1;
+
+			if (!g_path_is_absolute (plist->filename)) {
+				/* Build the full pathname to the layer */
+				dirName = g_path_get_dirname (filename);
+				fullName = g_build_filename (dirName,
+					plist->filename, NULL);
+			} else {
+				fullName = g_strdup (plist->filename);
+			}
+
+			if (gerbv_open_image(gerbvProject, fullName,
+					fileIndex, FALSE,
+					plist->attr_list,
+					plist->n_attr, TRUE) == -1) {
+				GERB_MESSAGE(_("could not read file: %s"),
+						fullName);
+				plist = plist->next;
+				continue;
+			}
+
+			g_free (dirName);
+			g_free (fullName);
+
+			/* Change color from default to from the project list */
+			file_info = gerbvProject->file[fileIndex];
+			file_info->color = colorTemplate;
+			file_info->alpha = plist->alpha;
+			file_info->transform.inverted =	plist->inverted;
+			file_info->transform.translateX = plist->translate_x;
+			file_info->transform.translateY = plist->translate_y;
+			file_info->transform.rotation = plist->rotation;
+			file_info->transform.scaleX = plist->scale_x;
+			file_info->transform.scaleY = plist->scale_y;
+			file_info->transform.mirrorAroundX = plist->mirror_x;
+			file_info->transform.mirrorAroundY = plist->mirror_y;
+			file_info->isVisible = plist->visible;
+
+			plist = plist->next;
+		}
+	}
+
+	project_destroy_project_list(list);
+
+	/* Save project filename for later use */
+	if (gerbvProject->project) {
+		g_free(gerbvProject->project);
+		gerbvProject->project = NULL;
+	}
+	gerbvProject->project = g_strdup(filename);
+	if (gerbvProject->project == NULL)
+		GERB_FATAL_ERROR("malloc gerbvProject->project failed in %s()",
+				__FUNCTION__);
+} /* gerbv_open_project_from_filename */
+
+/* ------------------------------------------------------------------ */
+void 
+gerbv_save_project_from_filename(gerbv_project_t *gerbvProject, gchar *filename) 
+{
+    project_list_t *list, *plist;
+    gchar *dirName = g_path_get_dirname (filename);
+    gerbv_fileinfo_t *file_info;
+    int idx;
+    
+    list = g_new0 (project_list_t, 1);
+    list->next = NULL;
+    list->layerno = -1;
+    list->filename = g_strdup(gerbvProject->path);
+    list->rgb[0] = gerbvProject->background.red;
+    list->rgb[1] = gerbvProject->background.green;
+    list->rgb[2] = gerbvProject->background.blue;
+    
+    /* loop over all layer files */
+    for (idx = 0; idx <= gerbvProject->last_loaded; idx++) {
+	if (gerbvProject->file[idx]) {
+	    plist = g_new0 (project_list_t, 1);
+	    plist->next = list;
+	    plist->layerno = idx;
+	    
+	    /* figure out the relative path to the layer from the project
+	       directory */
+	    if (strncmp (dirName, gerbvProject->file[idx]->fullPathname, strlen(dirName)) == 0) {
+		/* skip over the common dirname and the separator */
+		plist->filename = g_strdup(gerbvProject->file[idx]->fullPathname + strlen(dirName) + 1);
+	    } else {
+		/* if we can't figure out a relative path, just save the 
+		 * absolute one */
+		plist->filename = g_strdup(gerbvProject->file[idx]->fullPathname);
+	    }
+	    file_info = gerbvProject->file[idx];
+	    plist->rgb[0] =		file_info->color.red;
+	    plist->rgb[1] =		file_info->color.green;
+	    plist->rgb[2] =		file_info->color.blue;
+	    plist->alpha =		file_info->alpha;
+	    plist->inverted =		file_info->transform.inverted;
+	    plist->visible =		file_info->isVisible;
+	    plist->translate_x =	file_info->transform.translateX;
+	    plist->translate_y =	file_info->transform.translateY;
+	    plist->rotation =		file_info->transform.rotation;
+	    plist->scale_x =		file_info->transform.scaleX;
+	    plist->scale_y =		file_info->transform.scaleY;
+	    plist->mirror_x =		file_info->transform.mirrorAroundX;
+	    plist->mirror_y =		file_info->transform.mirrorAroundY;
+	    list= plist;
+	}
+    }
+    
+    if (write_project_file(gerbvProject, gerbvProject->project, list)) {
+	GERB_MESSAGE(_("Failed to write project"));
+    }
+    project_destroy_project_list(list);
+    g_free (dirName);
+} /* gerbv_save_project_from_filename */
+
+/* ------------------------------------------------------------------ */
+void 
+gerbv_save_as_project_from_filename(gerbv_project_t *gerbvProject, gchar *filename) 
+{
+	
+    /*
+     * Save project filename for later use
+     */
+    if (gerbvProject->project) {
+	g_free(gerbvProject->project);
+	gerbvProject->project = NULL;
+    }
+    gerbvProject->project = g_strdup(filename);
+    if (gerbvProject->project == NULL)
+	GERB_FATAL_ERROR("malloc gerbvProject->project failed in %s()",
+			__FUNCTION__);
+    gerbv_save_project_from_filename (gerbvProject, filename);
+} /* gerbv_save_as_project_from_filename */

@@ -750,15 +750,6 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 					sam->parameter[OUTLINE_ROTATION_IDX(sam->parameter)] +=
 								RAD2DEG(trans->rotation);
 					break;
-#if 0
-{
-/* TODO */
-#include "main.h"
-gerbv_selection_item_t sItem = {sourceImage, currentNet};
-selection_add_item (&screen.selectionInfo, &sItem);
-}
-#endif
-
 				case GERBV_APTYPE_MACRO_POLYGON:
 					if (trans->scaleX == trans->scaleY) {
 						sam->parameter[POLYGON_CENTER_X]

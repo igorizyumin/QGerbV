@@ -1,0 +1,1988 @@
+// Qt6 frontend for gerbv
+// This program is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+
+/** \file MainWindow.cpp
+    \brief Implementation of the main window. */
+
+#include "MainWindow.h"
+
+#include "AnalyzeDialog.h"
+#include "BoardView.h"
+#include "ExportDialog.h"
+#include "FormatDialog.h"
+#include "common.h"
+#include "ObjectReport.h"
+#include "project.h"
+#include "selection.h"
+#include "LayerList.h"
+#include "LogHub.h"
+#include "MessagesPane.h"
+#include "RulerWidget.h"
+
+#include "icons.h"
+
+#include <QAction>
+#include <QActionGroup>
+#include <QCheckBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QCloseEvent>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFontMetrics>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QPainter>
+#include <QPrintDialog>
+#include <QPrinter>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QSettings>
+#include <QSplitter>
+#include <QStatusBar>
+#include <QTabWidget>
+#include <QToolBar>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include <ctime>
+#include <functional>
+#include <glib.h>
+
+namespace {
+
+QIcon iconToQIcon(const icon &raw)
+{
+    const QImage image(raw.data, raw.width, raw.height, raw.rowstride,
+                       QImage::Format_RGBA8888);
+    return QIcon(QPixmap::fromImage(image.copy()));
+}
+
+/// Small drawn glyphs for sidepane layer buttons (GTK used stock images).
+QIcon layerButtonIcon(const QString &kind)
+{
+    QPixmap pixmap(16, 16);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    QPen pen(QColor(70, 70, 70));
+    pen.setWidthF(1.8);
+    painter.setPen(pen);
+    if (kind == QStringLiteral("add") || kind == QStringLiteral("remove")) {
+        painter.drawLine(3, 8, 13, 8);
+        if (kind == QStringLiteral("add")) {
+            painter.drawLine(8, 3, 8, 13);
+        }
+    } else {
+        const bool down = kind == QStringLiteral("down");
+        painter.drawLine(8, down ? 3 : 13, 8, down ? 13 : 3);
+        painter.drawLine(8, down ? 13 : 3, 4, down ? 9 : 7);
+        painter.drawLine(8, down ? 13 : 3, 12, down ? 9 : 7);
+    }
+    return QIcon(pixmap);
+}
+
+/// Small drawn glyphs for the zoom toolbar buttons (GTK used stock images).
+QIcon zoomGlyphIcon(const QString &kind)
+{
+    QPixmap pixmap(22, 22);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    QPen pen(QColor(70, 70, 70));
+    pen.setWidthF(2.0);
+    painter.setPen(pen);
+    if (kind == QStringLiteral("fit")) {
+        painter.drawRoundedRect(3, 4, 16, 14, 2, 2);
+    } else {
+        painter.drawEllipse(3, 3, 12, 12);
+        painter.drawLine(14, 14, 20, 20);
+        if (kind == QStringLiteral("in")) {
+            painter.drawLine(9, 6, 9, 12);
+            painter.drawLine(6, 9, 12, 9);
+        } else {
+            painter.drawLine(6, 9, 12, 9);
+        }
+    }
+    return QIcon(pixmap);
+}
+
+QColor layerColorToQColor(const gerbv_color_t &color, guint16 alpha)
+{
+    return QColor(qBound(0, color.red * 255 / G_MAXUINT16, 255),
+                  qBound(0, color.green * 255 / G_MAXUINT16, 255),
+                  qBound(0, color.blue * 255 / G_MAXUINT16, 255),
+                  qBound(0, alpha * 255 / G_MAXUINT16, 255));
+}
+
+gerbv_color_t qColorToLayerColor(const QColor &color)
+{
+    return gerbv_color_t {static_cast<guint16>(color.red() * 257),
+                          static_cast<guint16>(color.green() * 257),
+                          static_cast<guint16>(color.blue() * 257)};
+}
+
+/// Suggested export name like visible_file_name(): first visible layer name,
+/// or "untitled" when several (or none) are visible.
+QString suggestedExportName(gerbv_project_t *project, const QString &extension)
+{
+    int count = 0;
+    QString name;
+    for (int i = 0; i <= project->last_loaded; ++i) {
+        gerbv_fileinfo_t *file = project->file[i];
+        if (file && file->isVisible) {
+            if (count == 0) {
+                name = file->name ? QString::fromUtf8(file->name) : QString();
+            }
+            ++count;
+        }
+    }
+    if (count != 1) {
+        return QStringLiteral("untitled") + extension;
+    }
+    return name + extension;
+}
+
+} // namespace
+
+MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
+                       const QSize &initialSize)
+    : QMainWindow(parent)
+    , m_project(project)
+    , m_initialSize(initialSize)
+{
+    setAcceptDrops(true);
+
+    createViewArea();
+    createSidePane();
+
+    auto *right = new QWidget(this);
+    auto *rightLayout = new QVBoxLayout(right);
+    rightLayout->setContentsMargins(4, 4, 4, 4);
+    auto *grid = new QGridLayout();
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->addWidget(m_hRuler, 0, 1);
+    grid->addWidget(m_vRuler, 1, 0);
+    grid->addWidget(m_view, 1, 1);
+    grid->addWidget(m_vScroll, 1, 2);
+    grid->addWidget(m_hScroll, 2, 1);
+    rightLayout->addLayout(grid);
+
+    m_splitter = new QSplitter(Qt::Horizontal, this);
+    m_splitter->addWidget(m_sidePane);
+    m_splitter->addWidget(right);
+    m_splitter->setSizes({225, 600});
+    setCentralWidget(m_splitter);
+
+    createStatusBar();
+    createMenus();
+    createToolBar();
+
+    connect(m_view, &BoardView::boardPositionChanged, this,
+            &MainWindow::showBoardPosition);
+    connect(m_view, &BoardView::viewChanged, this, &MainWindow::viewChanged);
+    connect(m_hScroll, &QScrollBar::valueChanged, this,
+            &MainWindow::horizontalScrolled);
+    connect(m_vScroll, &QScrollBar::valueChanged, this,
+            &MainWindow::verticalScrolled);
+    connect(&LogHub::instance(), &LogHub::messageLogged, this,
+            &MainWindow::logMessage);
+    connect(m_layerList, &LayerList::colorRequested, this,
+            &MainWindow::layerColorRequested);
+    connect(m_layerList, &LayerList::contextMenuRequested, this,
+            &MainWindow::layerContextMenu);
+    connect(m_layerList, &LayerList::activeLayerChanged, this,
+            &MainWindow::activeLayerChanged);
+    connect(m_view, &BoardView::statusMessage, this, [this](const QString &text) {
+        m_statusRight->setText(text);
+    });
+    connect(m_view, &BoardView::selectionChanged, this,
+            &MainWindow::updateAlignPossibility);
+    connect(m_view, &BoardView::contextMenuRequested, this,
+            [this](const QPoint &pos) {
+                if (m_editMenu) {
+                    m_editMenu->exec(pos);
+                }
+            });
+    connect(m_layerList, &LayerList::visibilityToggled, this,
+            [this](int) { refreshLayers(); });
+
+    s_instance = this;
+    gerbv_render_type_changed_hook = &MainWindow::renderTypeHook;
+
+    restoreSettings();
+    if (m_initialSize.isValid()) {
+        resize(m_initialSize);
+    }
+    refreshLayers();
+    updateTitle();
+    setStatusRight(statusHintForTool(BoardView::Tool::Pointer));
+}
+
+MainWindow *MainWindow::s_instance = nullptr;
+
+void MainWindow::renderTypeHook(int renderType)
+{
+    if (s_instance) {
+        s_instance->m_view->setRenderType(renderType);
+        s_instance->m_renderCombo->setCurrentIndex(
+            renderType == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1);
+    }
+}
+
+MainWindow::~MainWindow() = default;
+
+void MainWindow::createViewArea()
+{
+    m_view = new BoardView(this);
+    m_view->setProject(m_project);
+    m_hRuler = new RulerWidget(Qt::Horizontal, this);
+    m_vRuler = new RulerWidget(Qt::Vertical, this);
+    m_hScroll = new QScrollBar(Qt::Horizontal, this);
+    m_vScroll = new QScrollBar(Qt::Vertical, this);
+    m_hScroll->setSingleStep(10);
+    m_vScroll->setSingleStep(10);
+
+    // The view fills the grid cell; rulers and scrollbars keep fixed
+    // thickness on their cross axis.
+    m_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_hRuler->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_vRuler->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    m_hScroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_vScroll->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+}
+
+void MainWindow::createSidePane()
+{
+    m_sidePane = new QTabWidget(this);
+    m_sidePane->setMinimumWidth(150);
+
+    auto *layersPage = new QWidget(m_sidePane);
+    auto *layersLayout = new QVBoxLayout(layersPage);
+    m_renderCombo = new QComboBox(layersPage);
+    m_renderCombo->addItem(tr("Normal"));
+    m_renderCombo->addItem(tr("High quality"));
+    m_renderCombo->setToolTip(tr("Rendering type"));
+    connect(m_renderCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::renderComboChanged);
+    layersLayout->addWidget(m_renderCombo);
+
+    m_layerList = new LayerList(layersPage);
+    layersLayout->addWidget(m_layerList, 1);
+
+    auto *buttons = new QHBoxLayout();
+    struct LayerButton {
+        QString icon;
+        QString tip;
+        void (MainWindow::*slot)();
+    };
+    const LayerButton layerButtons[] = {
+        {QStringLiteral("add"),
+         tr("Open Gerbv project, Gerber, drill, or pick&place files"),
+         &MainWindow::openFilesDialog},
+        {QStringLiteral("down"), tr("Move the active layer one step down"),
+         &MainWindow::moveLayerDown},
+        {QStringLiteral("up"), tr("Move the active layer one step up"),
+         &MainWindow::moveLayerUp},
+        {QStringLiteral("remove"), tr("Remove the active layer"),
+         &MainWindow::removeLayer},
+    };
+    for (const LayerButton &entry : layerButtons) {
+        auto *button = new QToolButton(layersPage);
+        button->setIcon(layerButtonIcon(entry.icon));
+        button->setToolTip(entry.tip);
+        connect(button, &QToolButton::clicked, this, entry.slot);
+        buttons->addWidget(button);
+    }
+    layersLayout->addLayout(buttons);
+
+    m_messagesPage = new QWidget(m_sidePane);
+    auto *messagesLayout = new QVBoxLayout(m_messagesPage);
+    m_messages = new MessagesPane(m_messagesPage);
+    messagesLayout->addWidget(m_messages, 1);
+    auto *clearButton = new QPushButton(tr("Clear"), m_messagesPage);
+    clearButton->setToolTip(tr("Clear all messages and accumulated sum"));
+    connect(clearButton, &QPushButton::clicked, this,
+            &MainWindow::clearMessages);
+    messagesLayout->addWidget(clearButton);
+
+    m_sidePane->addTab(layersPage, tr("Layers"));
+    m_sidePane->addTab(m_messagesPage, tr("Messages"));
+}
+
+void MainWindow::createStatusBar()
+{
+    m_statusCoords = new QLabel(this);
+    // Pin the width to the widest possible mils string, like the GTK app.
+    QFontMetrics metrics(m_statusCoords->font());
+    m_statusCoords->setMinimumWidth(
+        metrics.horizontalAdvance(QStringLiteral("    -999999.99     -999999.99")));
+
+    m_unitCombo = new QComboBox(this);
+    m_unitCombo->addItem(tr("mil"));
+    m_unitCombo->addItem(tr("mm"));
+    m_unitCombo->addItem(tr("in"));
+    connect(m_unitCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::unitComboChanged);
+
+    m_statusRight = new QLabel(this);
+    m_statusRight->setTextFormat(Qt::RichText);
+
+    statusBar()->addWidget(m_statusCoords);
+    statusBar()->addWidget(m_unitCombo);
+    statusBar()->addWidget(m_statusRight, 1);
+}
+
+QString MainWindow::statusHintForTool(BoardView::Tool tool)
+{
+    switch (tool) {
+    case BoardView::Tool::Pointer:
+        return QObject::tr("Click to select objects in the active layer. "
+                           "Middle click and drag to pan.");
+    case BoardView::Tool::Pan:
+        return QObject::tr("Click and drag to pan. Right click and drag to "
+                           "zoom.");
+    case BoardView::Tool::Zoom:
+        return QObject::tr("Click and drag to zoom in. Shift+click to zoom "
+                           "out.");
+    case BoardView::Tool::Measure:
+        return QObject::tr("Click and drag to measure a distance or select "
+                           "two apertures.");
+    }
+    return QString();
+}
+
+void MainWindow::createMenus()
+{
+    auto *fileMenu = menuBar()->addMenu(tr("&File"));
+
+    auto *openAction = fileMenu->addAction(tr("&Open"), this,
+                                           &MainWindow::openFilesDialog);
+    openAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+O")));
+    openAction->setToolTip(tr("Open Gerbv project, Gerber, drill, or "
+                              "pick&place files"));
+
+    auto *saveLayerAction = fileMenu->addAction(
+        tr("&Save active layer"), this, &MainWindow::saveLayer);
+    saveLayerAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+S")));
+    saveLayerAction->setToolTip(tr("Save the active layer"));
+
+    auto *saveLayerAsAction = fileMenu->addAction(
+        tr("Save active layer _as..."), this, &MainWindow::saveLayerAs);
+    saveLayerAsAction->setShortcut(
+        QKeySequence(QStringLiteral("Ctrl+Shift+A")));
+    saveLayerAsAction->setToolTip(tr("Save the active layer to a new file"));
+
+    auto *revertAction = fileMenu->addAction(tr("Revert all"), this,
+                                             &MainWindow::revertAll);
+    revertAction->setShortcut(QKeySequence(Qt::Key_F5));
+    revertAction->setToolTip(tr("Reload all layers"));
+
+    fileMenu->addSeparator();
+
+    auto *exportMenu = fileMenu->addMenu(tr("_Export"));
+    exportMenu->setToolTip(tr("Export to a new format"));
+    auto addExport = [&](const QString &label, const QString &tip,
+                         std::function<void()> action) {
+        QAction *item = exportMenu->addAction(label, this, action);
+        item->setToolTip(tip);
+        m_layerSensitiveActions.append(item);
+        return item;
+    };
+    addExport(tr("P_NG..."), tr("Export visible layers to a PNG file"),
+              [this] { exportRender(gerbvExport::Type::Png); });
+    addExport(tr("P_DF..."), tr("Export visible layers to a PDF file"),
+              [this] { exportRender(gerbvExport::Type::Pdf); });
+    addExport(tr("_SVG..."), tr("Export visible layers to a SVG file"),
+              [this] { exportRender(gerbvExport::Type::Svg); });
+    addExport(tr("_PostScript..."),
+              tr("Export visible layers to a PostScript file"),
+              [this] { exportRender(gerbvExport::Type::Ps); });
+    addExport(tr("D_XF..."), tr("Export active layer to a DXF file"),
+              [this] { exportGeometry(gerbvExport::Type::Dxf, false); });
+    exportMenu->addSeparator();
+    addExport(tr("RS-274X (_Gerber)..."),
+              tr("Export active layer to a RS-274X (Gerber) file"),
+              [this] { exportGeometry(gerbvExport::Type::Rs274x, false); });
+    addExport(tr("RS-274X merge (Gerber)..."),
+              tr("Export merged visible Gerber layers to a RS-274X (Gerber) "
+                 "file"),
+              [this] { exportGeometry(gerbvExport::Type::Rs274x, true); });
+    exportMenu->addSeparator();
+    addExport(tr("_Excellon drill..."),
+              tr("Export active layer to an Excellon drill file"),
+              [this] { exportGeometry(gerbvExport::Type::Drill, false); });
+    addExport(tr("Excellon drill merge..."),
+              tr("Export merged visible drill layers to an Excellon drill "
+                 "file"),
+              [this] { exportGeometry(gerbvExport::Type::Drill, true); });
+    addExport(tr("_ISEL NCP drill..."),
+              tr("Export active layer to an ISEL Automation NCP drill file"),
+              [this] { exportGeometry(gerbvExport::Type::IdRill, false); });
+    exportMenu->addSeparator();
+    addExport(tr("gEDA P_CB (beta)..."),
+              tr("Export active layer to a gEDA PCB file"),
+              [this] { exportGedaPcb(); });
+
+    fileMenu->addSeparator();
+
+    auto *newAction = fileMenu->addAction(tr("_New project"), this,
+                                          &MainWindow::newProject);
+    newAction->setToolTip(tr("Close all layers and start a new project"));
+
+    auto *saveProjectAction =
+        fileMenu->addAction(tr("Save project"), this, &MainWindow::saveProject);
+    saveProjectAction->setToolTip(tr("Save the current project"));
+    auto *saveProjectAsAction = fileMenu->addAction(
+        tr("Save project as..."), this, &MainWindow::saveProjectAs);
+    saveProjectAsAction->setToolTip(
+        tr("Save the current project to a new file"));
+    m_layerSensitiveActions.append(saveProjectAction);
+    m_layerSensitiveActions.append(saveProjectAsAction);
+
+    fileMenu->addSeparator();
+    auto *printAction = fileMenu->addAction(tr("Print..."), this,
+                                            &MainWindow::printPage);
+    printAction->setShortcut(QKeySequence::Print);
+    printAction->setToolTip(tr("Print the visible layers"));
+
+    fileMenu->addSeparator();
+    auto *quitAction = fileMenu->addAction(tr("&Quit"), this,
+                                           &QWidget::close);
+    quitAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Q")));
+    quitAction->setToolTip(tr("Quit Gerbv"));
+
+    m_layerSensitiveActions.append(saveLayerAction);
+    m_layerSensitiveActions.append(saveLayerAsAction);
+    m_layerSensitiveActions.append(revertAction);
+
+    m_editMenu = menuBar()->addMenu(tr("&Edit"));
+    auto *propertiesAction = m_editMenu->addAction(
+        tr("Display _properties of selected object(s)"), this,
+        &MainWindow::showObjectProperties);
+    propertiesAction->setShortcut(QKeySequence(QStringLiteral("Alt+Return")));
+    propertiesAction->setToolTip(
+        tr("Examine the properties of the selected object"));
+    auto *deleteAction = m_editMenu->addAction(
+        tr("_Delete selected object(s)"), this,
+        &MainWindow::deleteSelectedObjects);
+    deleteAction->setShortcut(QKeySequence::Delete);
+    deleteAction->setToolTip(tr("Delete selected objects"));
+
+    auto *alignMenu = m_editMenu->addMenu(tr("_Align layers"));
+    alignMenu->setToolTip(
+        tr("Align two layers by two selected objects"));
+    m_alignAction1 = new QAction(this);
+    connect(m_alignAction1, &QAction::triggered, this,
+            [this] { alignLayers(0); });
+    alignMenu->addAction(m_alignAction1);
+    m_alignAction2 = new QAction(this);
+    connect(m_alignAction2, &QAction::triggered, this,
+            [this] { alignLayers(1); });
+    alignMenu->addAction(m_alignAction2);
+    m_alignAction1->setEnabled(false);
+    m_alignAction2->setEnabled(false);
+
+    auto *viewMenu = menuBar()->addMenu(tr("&View"));
+    m_fullscreenAction = viewMenu->addAction(tr("Fullscr_een"), this, [this] {
+        if (isFullScreen()) {
+            showNormal();
+        } else {
+            showFullScreen();
+        }
+    });
+    m_fullscreenAction->setShortcut(QKeySequence(Qt::Key_F11));
+    m_fullscreenAction->setCheckable(true);
+    m_fullscreenAction->setToolTip(
+        tr("Toggle between fullscreen and normal view"));
+
+    m_showToolbarAction = viewMenu->addAction(tr("Show _Toolbar"), this, [this] {
+        m_toolBar->setVisible(m_showToolbarAction->isChecked());
+    });
+    m_showToolbarAction->setShortcut(QKeySequence(Qt::Key_F7));
+    m_showToolbarAction->setCheckable(true);
+    m_showToolbarAction->setChecked(true);
+    m_showToolbarAction->setToolTip(tr("Toggle visibility of the toolbar"));
+
+    m_showSidepaneAction =
+        viewMenu->addAction(tr("Show _Sidepane"), this, [this] {
+            m_sidePane->setVisible(m_showSidepaneAction->isChecked());
+        });
+    m_showSidepaneAction->setShortcut(QKeySequence(Qt::Key_F9));
+    m_showSidepaneAction->setCheckable(true);
+    m_showSidepaneAction->setChecked(true);
+    m_showSidepaneAction->setToolTip(tr("Toggle visibility of the sidepane"));
+
+    viewMenu->addSeparator();
+
+    auto *visibilityMenu = viewMenu->addMenu(tr("Toggle layer _visibility"));
+    for (int i = 0; i < 10; ++i) {
+        QAction *item = visibilityMenu->addAction(
+            tr("Toggle visibility of layer %1").arg(i + 1), this,
+            [this, i] { toggleLayerVisibility(i); });
+        item->setShortcut(QKeySequence(QStringLiteral("Ctrl+")
+                                       + QString::number((i + 1) % 10)));
+        m_layerVisibilityActions.append(item);
+    }
+
+    m_showSelectionAction =
+        viewMenu->addAction(tr("Show all se_lection"), this, [this] {
+            m_project->show_invisible_selection =
+                m_showSelectionAction->isChecked();
+            m_view->refresh();
+        });
+    m_showSelectionAction->setShortcut(QKeySequence(Qt::Key_L));
+    m_showSelectionAction->setCheckable(true);
+    m_showSelectionAction->setToolTip(
+        tr("Show selected objects on invisible layers"));
+
+    m_crossAction = viewMenu->addAction(tr("Show _cross on drill holes"), this,
+                                        [this] {
+                                            m_view->setCrossOnDrillHoles(
+                                                m_crossAction->isChecked());
+                                        });
+    m_crossAction->setShortcut(QKeySequence(Qt::Key_X));
+    m_crossAction->setCheckable(true);
+    m_crossAction->setToolTip(tr("Show cross on drill holes"));
+
+    viewMenu->addSeparator();
+
+    m_zoomInAction = viewMenu->addAction(tr("Zoom in"), m_view,
+                                         &BoardView::zoomIn);
+    m_zoomInAction->setShortcut(QKeySequence(Qt::Key_Z));
+    m_zoomInAction->setToolTip(tr("Zoom in"));
+    m_zoomInAction->setIcon(zoomGlyphIcon(QStringLiteral("in")));
+    m_zoomOutAction = viewMenu->addAction(tr("Zoom out"), m_view,
+                                          &BoardView::zoomOut);
+    m_zoomOutAction->setShortcut(QKeySequence(QStringLiteral("Shift+Z")));
+    m_zoomOutAction->setToolTip(tr("Zoom out"));
+    m_zoomOutAction->setIcon(zoomGlyphIcon(QStringLiteral("out")));
+    m_fitAction = viewMenu->addAction(tr("Best fit"), m_view,
+                                      &BoardView::zoomToFit);
+    m_fitAction->setShortcut(QKeySequence(Qt::Key_F));
+    m_fitAction->setToolTip(tr("Zoom to fit all visible layers in the window"));
+    m_fitAction->setIcon(zoomGlyphIcon(QStringLiteral("fit")));
+
+    viewMenu->addSeparator();
+
+    auto *backgroundAction =
+        viewMenu->addAction(tr("Background color"), this,
+                            &MainWindow::changeBackgroundColor);
+    backgroundAction->setToolTip(tr("Change the background color"));
+
+    auto *renderMenu = viewMenu->addMenu(tr("_Rendering"));
+    m_renderGroup = new QActionGroup(this);
+    const QString renderLabels[2] = {tr("_Normal"), tr("High _Quality")};
+    for (int i = 0; i < 2; ++i) {
+        QAction *item = renderMenu->addAction(renderLabels[i]);
+        item->setCheckable(true);
+        item->setChecked(i == 1);
+        m_renderGroup->addAction(item);
+        connect(item, &QAction::triggered, this, [this, i] {
+            m_renderCombo->setCurrentIndex(i);
+            renderComboChanged(i);
+        });
+    }
+
+    auto *unitMenu = viewMenu->addMenu(tr("U_nits"));
+    m_unitGroup = new QActionGroup(this);
+    const QString unitLabels[3] = {tr("mi_l"), tr("_mm"), tr("_in")};
+    for (int i = 0; i < 3; ++i) {
+        QAction *item = unitMenu->addAction(unitLabels[i]);
+        item->setCheckable(true);
+        item->setChecked(i == 0);
+        m_unitGroup->addAction(item);
+        connect(item, &QAction::triggered, this, [this, i] {
+            m_unitCombo->setCurrentIndex(i);
+            unitComboChanged(i);
+        });
+    }
+
+    m_layerMenu = menuBar()->addMenu(tr("&Layer"));
+    auto addLayerAction = [&](const QString &label, const QString &tip,
+                              std::function<void()> slot,
+                              const QKeySequence &shortcut = QKeySequence()) {
+        QAction *item = m_layerMenu->addAction(label, this, slot);
+        item->setToolTip(tip);
+        if (!shortcut.isEmpty()) {
+            item->setShortcut(shortcut);
+        }
+        m_layerSensitiveActions.append(item);
+        return item;
+    };
+    addLayerAction(tr("Toggle _visibility"),
+                   tr("Toggles the visibility of the active layer"),
+                   [this] { toggleLayerVisibility(-1); });
+    addLayerAction(tr("All o_n"), tr("Turn on visibility of all layers"),
+                   [this] { toggleLayerVisibility(-2); },
+                   QKeySequence(Qt::Key_Asterisk));
+    addLayerAction(tr("All _off"), tr("Turn off visibility of all layers"),
+                   [this] { toggleLayerVisibility(-3); },
+                   QKeySequence(Qt::Key_Slash));
+    addLayerAction(tr("_Invert color"),
+                   tr("Invert the display polarity of the active layer"),
+                   [this] { invertLayerColor(); });
+    addLayerAction(tr("_Change color"),
+                   tr("Change the display color of the active layer"),
+                   [this] { changeLayerColor(); },
+                   QKeySequence(Qt::Key_F6));
+    m_layerMenu->addSeparator();
+    addLayerAction(tr("_Reload layer"),
+                   tr("Reload the active layer from disk"),
+                   [this] { reloadLayer(); });
+    addLayerAction(tr("Edit file _format"),
+                   tr("View and edit the numerical format used to parse the "
+                      "active layer"),
+                   [this] { editFileFormat(); });
+    m_layerMenu->addSeparator();
+    addLayerAction(tr("Move u_p"), tr("Move the active layer one step up"),
+                   [this] { moveLayerUp(); },
+                   QKeySequence(QStringLiteral("Ctrl+Up")));
+    addLayerAction(tr("Move dow_n"), tr("Move the active layer one step down"),
+                   [this] { moveLayerDown(); },
+                   QKeySequence(QStringLiteral("Ctrl+Down")));
+    addLayerAction(tr("_Delete"), tr("Remove the active layer"),
+                   [this] { removeLayer(); },
+                   QKeySequence(QStringLiteral("Ctrl+Delete")));
+
+    auto *analyzeMenu = menuBar()->addMenu(tr("Analyze"));
+    auto *analyzeGerbersAction =
+        analyzeMenu->addAction(tr("Analyze visible _Gerber layers"), this,
+                               &MainWindow::analyzeGerbers);
+    analyzeGerbersAction->setToolTip(
+        tr("Examine a detailed analysis of the contents of all visible "
+           "Gerber layers"));
+    analyzeGerbersAction->setEnabled(false);
+    auto *analyzeDrillsAction =
+        analyzeMenu->addAction(tr("Analyze visible _drill layers"), this,
+                               &MainWindow::analyzeDrills);
+    analyzeDrillsAction->setToolTip(
+        tr("Examine a detailed analysis of the contents of all visible drill "
+           "layers"));
+    analyzeDrillsAction->setEnabled(false);
+    auto *benchmarkAction = analyzeMenu->addAction(tr("_Benchmark"), this,
+                                                   &MainWindow::runBenchmark);
+    benchmarkAction->setToolTip(
+        tr("Benchmark different rendering methods. Will make the application "
+           "unresponsive for 1 minute!"));
+
+    auto *toolsMenu = menuBar()->addMenu(tr("&Tools"));
+    m_toolGroup = new QActionGroup(this);
+    struct ToolEntry {
+        QString label;
+        QString tip;
+        const icon *glyph;
+        BoardView::Tool tool;
+        QString shortcut;
+    };
+    const ToolEntry toolEntries[] = {
+        {tr("_Pointer Tool"), tr("Select objects on the screen"), &::pointer,
+         BoardView::Tool::Pointer, QStringLiteral("1")},
+        {tr("Pa_n Tool"), tr("Pan by left clicking and dragging"), &::move,
+         BoardView::Tool::Pan, QStringLiteral("2")},
+        {tr("_Zoom Tool"), tr("Zoom by left clicking or dragging"), &::lzoom,
+         BoardView::Tool::Zoom, QStringLiteral("3")},
+        {tr("_Measure Tool"), tr("Measure distances on the screen"), &::ruler,
+         BoardView::Tool::Measure, QStringLiteral("4")},
+    };
+    for (const ToolEntry &entry : toolEntries) {
+        QAction *item = toolsMenu->addAction(entry.label);
+        item->setIcon(iconToQIcon(*entry.glyph));
+        item->setToolTip(entry.tip);
+        item->setShortcut(QKeySequence(entry.shortcut));
+        item->setCheckable(true);
+        item->setChecked(entry.tool == BoardView::Tool::Pointer);
+        m_toolGroup->addAction(item);
+        connect(item, &QAction::triggered, this, [this, entry] {
+            m_view->setTool(entry.tool);
+            setStatusRight(statusHintForTool(entry.tool));
+        });
+        m_toolActions.append(item);
+    }
+
+    auto *helpMenu = menuBar()->addMenu(tr("&Help"));
+    auto *aboutAction = helpMenu->addAction(tr("_About Gerbv..."), this,
+                                            &MainWindow::about);
+    aboutAction->setToolTip(tr("View information about Gerbv"));
+    auto *bugsAction = helpMenu->addAction(tr("Known _bugs in this version..."),
+                                           this, &MainWindow::showKnownBugs);
+    bugsAction->setToolTip(tr("View list of known Gerbv bugs"));
+}
+
+void MainWindow::createToolBar()
+{
+    m_toolBar = addToolBar(tr("Main Toolbar"));
+    m_toolBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
+    auto *newAction = m_toolBar->addAction(tr("New"), this,
+                                           &MainWindow::newProject);
+    newAction->setToolTip(tr("Close all layers and start a new project"));
+    auto *openAction = m_toolBar->addAction(tr("Open"), this,
+                                            &MainWindow::openFilesDialog);
+    openAction->setToolTip(tr("Open Gerbv project, Gerber, drill, or "
+                              "pick&place files"));
+    auto *revertAction = m_toolBar->addAction(tr("Revert"), this,
+                                              &MainWindow::revertAll);
+    revertAction->setToolTip(tr("Reload all layers in project"));
+
+    m_toolBar->addSeparator();
+    // Share the menu actions so tool/zoom check states stay in sync.
+    m_toolBar->addAction(m_zoomInAction);
+    m_toolBar->addAction(m_zoomOutAction);
+    m_toolBar->addAction(m_fitAction);
+
+    m_toolBar->addSeparator();
+    for (QAction *action : m_toolActions) {
+        m_toolBar->addAction(action);
+    }
+}
+
+void MainWindow::updateTitle()
+{
+    if (m_project->project && m_project->project[0] != '\0') {
+        setWindowTitle(QFileInfo(m_project->project).fileName()
+                       + QStringLiteral(" — Gerbv"));
+    } else {
+        setWindowTitle(tr("Gerbv — gEDA's Gerber Viewer"));
+    }
+}
+
+void MainWindow::updateLayerDependentState()
+{
+    const bool hasLayers = m_project->last_loaded >= 0;
+    for (QAction *action : m_layerSensitiveActions) {
+        action->setEnabled(hasLayers);
+    }
+    for (int i = 0; i < m_layerVisibilityActions.size(); ++i) {
+        m_layerVisibilityActions[i]->setEnabled(i <= m_project->last_loaded);
+    }
+}
+
+void MainWindow::refreshLayers()
+{
+    m_layerList->reload(m_project);
+    updateLayerDependentState();
+    m_view->refresh();
+    syncRulers();
+    syncScrollbars();
+}
+
+int MainWindow::activeLayer() const
+{
+    return m_layerList->activeRow();
+}
+
+void MainWindow::setStatusRight(const QString &text)
+{
+    m_statusRight->setText(text);
+}
+
+void MainWindow::openFilesDialog()
+{
+    const QString directory = m_project->path
+                                  ? QString::fromUtf8(m_project->path)
+                                  : QString();
+    const QStringList files = QFileDialog::getOpenFileNames(
+        this, tr("Open Gerbv project, Gerber, drill, or pick&place files"),
+        directory);
+    if (!files.isEmpty()) {
+        openFiles(files);
+    }
+}
+
+namespace {
+
+/// User decision for files that are already loaded.
+struct ReloadChoice {
+    bool cancelled = true;
+    bool reload = false; ///< true: revert checked; false: add checked as new
+    QSet<int> indices;   ///< chosen existing layer indices
+};
+
+/// Ask what to do with already-loaded files, mirroring
+/// interface_reopen_question(): warning icon, per-file checkboxes,
+/// "Select all" and Reload / Add as new / Cancel buttons.
+ReloadChoice askReloadQuestion(QMainWindow *parent,
+                               const QVector<int> &existingIndices,
+                               const QStringList &names,
+                               const QString &directory)
+{
+    ReloadChoice choice;
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QObject::tr("Gerbv — Reload Files"));
+    auto *layout = new QVBoxLayout(&dialog);
+
+    auto *header = new QLabel(&dialog);
+    header->setTextFormat(Qt::RichText);
+    header->setText(QObject::tr(
+        "<b>%1</b> files are already loaded from directory<br>\"%2\"")
+                        .arg(existingIndices.size())
+                        .arg(directory.toHtmlEscaped()));
+    layout->addWidget(header);
+
+    QVector<QCheckBox *> boxes;
+    for (int i = 0; i < existingIndices.size(); ++i) {
+        auto *box = new QCheckBox(&dialog);
+        box->setText(QStringLiteral("%1. %2")
+                         .arg(i + 1)
+                         .arg(names.value(i)));
+        box->setChecked(true);
+        boxes.append(box);
+        layout->addWidget(box);
+    }
+
+    if (boxes.size() > 1) {
+        auto *selectAll = new QCheckBox(QObject::tr("Select _all"), &dialog);
+        selectAll->setChecked(true);
+        QObject::connect(selectAll, &QCheckBox::toggled, &dialog,
+                [&boxes](bool on) {
+                    for (QCheckBox *box : boxes) {
+                        box->setChecked(on);
+                    }
+                });
+        layout->addWidget(selectAll);
+    }
+
+    auto *buttons = new QDialogButtonBox(
+        QDialogButtonBox::Yes | QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
+        &dialog);
+    buttons->button(QDialogButtonBox::Yes)->setText(QObject::tr("_Reload"));
+    buttons->button(QDialogButtonBox::Yes)->setToolTip(
+        QObject::tr("Reload layers with selected files"));
+    buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("Add as _new"));
+    buttons->button(QDialogButtonBox::Ok)->setToolTip(
+        QObject::tr("Add selected files as new layers"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(QObject::tr("Cancel"));
+    layout->addWidget(buttons);
+
+    QAbstractButton *clickedButton = nullptr;
+    QObject::connect(buttons, &QDialogButtonBox::clicked, &dialog,
+            [&dialog, &clickedButton, buttons](QAbstractButton *button) {
+                clickedButton = button;
+                dialog.done(button ==
+                                    buttons->button(QDialogButtonBox::Cancel)
+                                ? QDialog::Rejected
+                                : QDialog::Accepted);
+            });
+
+    if (dialog.exec() != QDialog::Accepted || !clickedButton) {
+        return choice;
+    }
+    choice.cancelled = false;
+    choice.reload = clickedButton == buttons->button(QDialogButtonBox::Yes);
+    for (int i = 0; i < boxes.size(); ++i) {
+        if (boxes[i]->isChecked()) {
+            choice.indices.insert(existingIndices[i]);
+        }
+    }
+    return choice;
+}
+
+} // namespace
+
+void MainWindow::openFiles(const QStringList &filenames)
+{
+    // Files that are already loaded trigger the reload question.
+    QVector<int> existing;
+    QStringList existingNames;
+    for (const QString &filename : filenames) {
+        const QByteArray path = filename.toUtf8();
+        for (int i = 0; i <= m_project->last_loaded; ++i) {
+            gerbv_fileinfo_t *file = m_project->file[i];
+            if (file && file->fullPathname
+                && qstrcmp(file->fullPathname, path.constData()) == 0) {
+                existing.append(i);
+                existingNames.append(
+                    file->name ? QString::fromUtf8(file->name) : QString());
+            }
+        }
+    }
+
+    ReloadChoice choice;
+    if (!existing.isEmpty()) {
+        const QString directory =
+            m_project->file[existing.first()]->fullPathname
+                ? QString::fromUtf8(
+                      g_path_get_dirname(m_project->file[existing.first()]
+                                             ->fullPathname))
+                : QString();
+        choice = askReloadQuestion(this, existing, existingNames, directory);
+        if (choice.cancelled) {
+            return;
+        }
+        if (choice.reload) {
+            for (int index : choice.indices) {
+                gerbv_revert_file(m_project, index);
+            }
+        }
+    }
+
+    for (const QString &filename : filenames) {
+        QByteArray path = filename.toUtf8();
+        gboolean isProject = FALSE;
+        project_is_gerbv_project(path.constData(), &isProject);
+        if (isProject) {
+            gerbv_open_project_from_filename(m_project, path.data());
+            g_free(m_project->path);
+            m_project->path = g_path_get_dirname(path.constData());
+            continue;
+        }
+
+        int existingIndex = -1;
+        for (int i = 0; i < existing.size(); ++i) {
+            if (qstrcmp(m_project->file[existing[i]]->fullPathname,
+                        path.constData())
+                == 0) {
+                existingIndex = existing[i];
+                break;
+            }
+        }
+        if (existingIndex >= 0) {
+            // Already loaded: reload reverted it, "add as new" adds a copy,
+            // unchecked entries are skipped entirely.
+            if (!choice.reload && !choice.indices.contains(existingIndex)) {
+                continue;
+            }
+            if (choice.reload) {
+                continue;
+            }
+        }
+        gerbv_open_layer_from_filename(m_project, path.constData());
+        g_free(m_project->path);
+        m_project->path = g_path_get_dirname(path.constData());
+    }
+    if (m_project->last_loaded >= 0) {
+        m_view->zoomToFit();
+    }
+    refreshLayers();
+}
+
+void MainWindow::newProject()
+{
+    if (m_project->last_loaded >= 0) {
+        const auto answer = QMessageBox::question(
+            this, tr("Gerbv Alert"),
+            tr("Close all layers and start a new project?"));
+        if (answer != QMessageBox::Yes) {
+            return;
+        }
+    }
+    gerbv_unload_all_layers(m_project);
+    refreshLayers();
+}
+
+void MainWindow::saveLayer()
+{
+    const int index = activeLayer();
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    gerbv_fileinfo_t *file = m_project->file[index];
+    if (!file->fullPathname) {
+        return;
+    }
+    if (!gerbv_save_layer_from_index(m_project, index, file->fullPathname)) {
+        QMessageBox::warning(this, tr("Gerbv Alert"),
+                             tr("Gerbv cannot export this file type"));
+    }
+    refreshLayers();
+}
+
+void MainWindow::saveLayerAs()
+{
+    const int index = activeLayer();
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    gerbv_fileinfo_t *file = m_project->file[index];
+    const QString suggested =
+        (file->name ? QString::fromUtf8(file->name) : QString())
+        + QStringLiteral(".gbr");
+    const QString filename = QFileDialog::getSaveFileName(
+        this, tr("Save layer as..."), suggested);
+    if (filename.isEmpty()) {
+        return;
+    }
+    const QString suffix = QFileInfo(filename).suffix().toLower();
+    gerbvExport::Type type = gerbvExport::Type::Png;
+    bool geometry = false;
+    if (suffix == QStringLiteral("pdf")) {
+        type = gerbvExport::Type::Pdf;
+    } else if (suffix == QStringLiteral("svg")) {
+        type = gerbvExport::Type::Svg;
+    } else if (suffix == QStringLiteral("ps")) {
+        type = gerbvExport::Type::Ps;
+    } else if (suffix == QStringLiteral("dxf")) {
+        type = gerbvExport::Type::Dxf;
+        geometry = true;
+    } else if (suffix == QStringLiteral("cnc")
+               || suffix == QStringLiteral("exc")
+               || suffix == QStringLiteral("drl")
+               || suffix == QStringLiteral("drill")
+               || suffix == QStringLiteral("xln")) {
+        type = gerbvExport::Type::Drill;
+        geometry = true;
+    } else if (suffix == QStringLiteral("ncp")) {
+        type = gerbvExport::Type::IdRill;
+        geometry = true;
+    } else if (suffix == QStringLiteral("gbr")
+               || suffix == QStringLiteral("gbx")
+               || suffix == QStringLiteral("ger")) {
+        type = gerbvExport::Type::Rs274x;
+        geometry = true;
+    }
+
+    if (geometry) {
+        exportGeometryForLayer(type, index, filename);
+    } else {
+        gerbvExport::Options options;
+        if (gerbvExport::exportProject(m_project, type, filename, options)
+            != 0) {
+            QMessageBox::warning(this, tr("Gerbv Alert"), tr("Export failed."));
+        }
+    }
+}
+
+void MainWindow::saveProject()
+{
+    if (!m_project->project || m_project->project[0] == '\0') {
+        saveProjectAs();
+        return;
+    }
+    gerbv_save_project_from_filename(m_project, m_project->project);
+}
+
+void MainWindow::saveProjectAs()
+{
+    const QString suggested =
+        m_project->project && m_project->project[0] != '\0'
+            ? QString::fromUtf8(m_project->project)
+            : QStringLiteral("untitled.gvp");
+    const QString filename = QFileDialog::getSaveFileName(
+        this, tr("Save project as..."), suggested,
+        tr("Gerbv Project (*.gvp);;All files (*)"));
+    if (filename.isEmpty()) {
+        return;
+    }
+    gerbv_save_as_project_from_filename(m_project,
+                                        filename.toUtf8().data());
+    updateTitle();
+}
+
+void MainWindow::revertAll()
+{
+    for (int i = 0; i <= m_project->last_loaded; ++i) {
+        gerbv_revert_file(m_project, i);
+    }
+    refreshLayers();
+}
+
+void MainWindow::exportRender(gerbvExport::Type type)
+{
+    const QString extension =
+        QStringLiteral(".") + QString::fromLatin1(gerbvExport::typeName(type));
+    ExportDialog dialog(type, suggestedExportName(m_project, extension), this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    gerbvExport::Options options = dialog.options();
+    if (type == gerbvExport::Type::Svg) {
+        m_project->use_cairo_svg = dialog.useCairoSvg();
+    }
+    if (gerbvExport::exportProject(m_project, type, dialog.fileName(), options)
+        != 0) {
+        QMessageBox::warning(this, tr("Gerbv Alert"), tr("Export failed."));
+    }
+}
+
+void MainWindow::exportGeometry(gerbvExport::Type type, bool merge)
+{
+    const int index = activeLayer();
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    const QString suggested =
+        (m_project->file[index]->name
+             ? QString::fromUtf8(m_project->file[index]->name)
+             : QString())
+        + QStringLiteral(".")
+        + QString::fromLatin1(gerbvExport::typeName(type));
+    const QString filename = QFileDialog::getSaveFileName(
+        this, tr("Export layer as..."), suggested);
+    if (filename.isEmpty()) {
+        return;
+    }
+    if (merge) {
+        exportMergedGeometry(type, filename);
+    } else {
+        exportGeometryForLayer(type, index, filename);
+    }
+}
+
+void MainWindow::exportGeometryForLayer(gerbvExport::Type type, int index,
+                                        const QString &filename)
+{
+    gerbv_fileinfo_t *file = m_project->file[index];
+    if (!file || !file->image) {
+        return;
+    }
+    const QByteArray name = filename.toUtf8();
+    gerbv_image_t *image =
+        gerbv_image_duplicate_image(file->image, &file->transform);
+    switch (type) {
+    case gerbvExport::Type::Rs274x:
+        gerbv_export_rs274x_file_from_image(name.constData(), image,
+                                            &file->transform);
+        break;
+    case gerbvExport::Type::Drill:
+        gerbv_export_drill_file_from_image(name.constData(), image,
+                                           &file->transform);
+        break;
+    case gerbvExport::Type::IdRill:
+        gerbv_export_isel_drill_file_from_image(name.constData(), image,
+                                                &file->transform);
+        break;
+    case gerbvExport::Type::Dxf:
+        gerbv_export_dxf_file_from_image(name.constData(), image,
+                                         &file->transform);
+        break;
+    default:
+        break;
+    }
+    gerbv_destroy_image(image);
+}
+
+void MainWindow::exportGedaPcb()
+{
+    const int index = activeLayer();
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    gerbv_fileinfo_t *file = m_project->file[index];
+    if (!file || !file->image) {
+        return;
+    }
+    const QString filename = QFileDialog::getSaveFileName(
+        this, tr("Export active layer to a gEDA PCB file"),
+        (file->name ? QString::fromUtf8(file->name) : QString())
+            + QStringLiteral(".pcb"));
+    if (filename.isEmpty()) {
+        return;
+    }
+    const QByteArray name = filename.toUtf8();
+    gerbv_export_geda_pcb_file_from_image(name.constData(), file->image,
+                                          &file->transform);
+}
+
+void MainWindow::exportMergedGeometry(gerbvExport::Type type,
+                                      const QString &filename)
+{
+    const gerbv_layertype_t wanted = type == gerbvExport::Type::Drill
+                                         ? GERBV_LAYERTYPE_DRILL
+                                         : GERBV_LAYERTYPE_RS274X;
+    gerbv_image_t *merged = nullptr;
+    for (int i = 0; i <= m_project->last_loaded; ++i) {
+        gerbv_fileinfo_t *file = m_project->file[i];
+        if (!file || !file->isVisible || !file->image
+            || file->image->layertype != wanted) {
+            continue;
+        }
+        if (!merged) {
+            merged = gerbv_image_duplicate_image(file->image,
+                                                 &file->transform);
+        } else {
+            gerbv_image_copy_image(file->image, &file->transform, merged);
+        }
+    }
+    if (!merged) {
+        QMessageBox::warning(this, tr("Gerbv Alert"),
+                             tr("No visible layers of this type."));
+        return;
+    }
+    gerbv_user_transformation_t identity = {0, 0, 1, 1, 0, FALSE, FALSE,
+                                            FALSE};
+    const QByteArray name = filename.toUtf8();
+    switch (type) {
+    case gerbvExport::Type::Rs274x:
+        gerbv_export_rs274x_file_from_image(name.constData(), merged,
+                                            &identity);
+        break;
+    case gerbvExport::Type::Drill:
+        gerbv_export_drill_file_from_image(name.constData(), merged,
+                                           &identity);
+        break;
+    default:
+        break;
+    }
+    gerbv_destroy_image(merged);
+}
+
+void MainWindow::toggleLayerVisibility(int index)
+{
+    if (index == -2) {
+        for (int i = 0; i <= m_project->last_loaded; ++i) {
+            m_project->file[i]->isVisible = TRUE;
+        }
+    } else if (index == -3) {
+        for (int i = 0; i <= m_project->last_loaded; ++i) {
+            m_project->file[i]->isVisible = FALSE;
+        }
+    } else {
+        const int row = index == -1 ? activeLayer() : index;
+        if (row < 0 || row > m_project->last_loaded) {
+            return;
+        }
+        m_project->file[row]->isVisible = !m_project->file[row]->isVisible;
+    }
+    refreshLayers();
+}
+
+void MainWindow::moveLayerUp()
+{
+    const int index = activeLayer();
+    if (index < 0 || index >= m_project->last_loaded) {
+        return;
+    }
+    gerbv_change_layer_order(m_project, index, index + 1);
+    refreshLayers();
+    m_layerList->setCurrentIndex(m_layerList->model()->index(index + 1, 0));
+}
+
+void MainWindow::moveLayerDown()
+{
+    const int index = activeLayer();
+    if (index <= 0) {
+        return;
+    }
+    gerbv_change_layer_order(m_project, index, index - 1);
+    refreshLayers();
+    m_layerList->setCurrentIndex(m_layerList->model()->index(index - 1, 0));
+}
+
+void MainWindow::removeLayer()
+{
+    const int index = activeLayer();
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    if (m_project->file[index]) {
+        m_view->removeSelectionOf(m_project->file[index]->image);
+    }
+    gerbv_unload_layer(m_project, index);
+    refreshLayers();
+    m_layerList->setCurrentIndex(
+        m_layerList->model()->index(qMax(0, index - 1), 0));
+}
+
+void MainWindow::editFileFormat()
+{
+    const int index = activeLayer();
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    gerbv_fileinfo_t *file = m_project->file[index];
+    gerbv_image_info_t *info = file && file->image ? file->image->info : nullptr;
+    if (!info || !info->attr_list || info->n_attr == 0) {
+        QMessageBox::warning(
+            this, tr("Gerbv Alert"),
+            tr("Format editing is currently only supported for Excellon "
+               "drill file formats."));
+        return;
+    }
+    const QString type = info->type ? QString::fromUtf8(info->type)
+                                    : tr("Unknown type");
+    if (file->layer_dirty) {
+        const auto answer = QMessageBox::question(
+            this, tr("This layer has changed!"),
+            tr("Editing the file type will reload the layer, destroying your "
+               "changes.  Click OK to edit the file type and destroy your "
+               "changes, or Cancel to leave."));
+        if (answer != QMessageBox::Yes) {
+            return;
+        }
+    }
+    FormatDialog dialog(info->attr_list, info->n_attr,
+                        tr("Edit file format"), type, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    gerbv_revert_file(m_project, index);
+    m_view->refresh();
+    refreshLayers();
+}
+
+void MainWindow::invertLayerColor()
+{
+    const int index = activeLayer();
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    gerbv_user_transformation_t *transform =
+        &m_project->file[index]->transform;
+    transform->inverted = !transform->inverted;
+    refreshLayers();
+}
+
+void MainWindow::changeLayerColor()
+{
+    layerColorRequested(activeLayer());
+}
+
+void MainWindow::layerColorRequested(int index)
+{
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    gerbv_fileinfo_t *file = m_project->file[index];
+    QColorDialog dialog(this);
+    dialog.setOption(QColorDialog::ShowAlphaChannel);
+    dialog.setOption(QColorDialog::DontUseNativeDialog);
+    dialog.setWindowTitle(tr("Select a color"));
+    dialog.setCurrentColor(layerColorToQColor(file->color, file->alpha));
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const QColor color = dialog.selectedColor();
+    file->color = qColorToLayerColor(color);
+    file->alpha = static_cast<guint16>(color.alpha() * 257);
+    refreshLayers();
+}
+
+void MainWindow::changeBackgroundColor()
+{
+    QColorDialog dialog(this);
+    dialog.setWindowTitle(tr("Select a color"));
+    dialog.setCurrentColor(layerColorToQColor(m_project->background,
+                                              G_MAXUINT16));
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    m_project->background = qColorToLayerColor(dialog.selectedColor());
+    m_view->refresh();
+}
+
+void MainWindow::reloadLayer()
+{
+    const int index = activeLayer();
+    if (index < 0 || index > m_project->last_loaded) {
+        return;
+    }
+    gerbv_revert_file(m_project, index);
+    refreshLayers();
+}
+
+void MainWindow::layerContextMenu(int index, const QPoint &globalPos)
+{
+    // The Layer menu doubles as the layer tree popup, like the GTK app.
+    Q_UNUSED(index);
+    if (m_layerMenu && m_project->last_loaded >= 0) {
+        m_layerMenu->exec(globalPos);
+    }
+}
+
+void MainWindow::activeLayerChanged(int index)
+{
+    // The pointer tools act on the selected ("active") layer.
+    m_view->setActiveLayer(index);
+}
+
+void MainWindow::unitComboChanged(int index)
+{
+    m_unit = static_cast<DisplayUnit>(index);
+    m_view->setDisplayUnit(m_unit);
+    if (m_unitGroup && m_unitGroup->actions().value(index)) {
+        m_unitGroup->actions()[index]->setChecked(true);
+    }
+    syncRulers();
+    updateStatusCoords();
+}
+
+void MainWindow::renderComboChanged(int index)
+{
+    m_view->setRenderType(index == 0 ? GERBV_RENDER_TYPE_CAIRO_NORMAL
+                                     : GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY);
+    if (m_renderGroup && m_renderGroup->actions().value(index)) {
+        m_renderGroup->actions()[index]->setChecked(true);
+    }
+}
+
+void MainWindow::showBoardPosition(double x, double y)
+{
+    if (std::isnan(x) || std::isnan(y)) {
+        m_statusCoords->clear();
+        m_hRuler->setPointer(std::nan(""));
+        m_vRuler->setPointer(std::nan(""));
+        return;
+    }
+    m_statusCoords->setText(formatCoords(x, y, m_unit));
+    syncRulersPointer(x, y);
+}
+
+void MainWindow::updateStatusCoords()
+{
+    showBoardPosition(m_lastBoardX, m_lastBoardY);
+}
+
+void MainWindow::viewChanged()
+{
+    syncRulers();
+    syncScrollbars();
+}
+
+void MainWindow::syncRulers()
+{
+    if (!m_project || m_project->last_loaded < 0) {
+        m_hRuler->setRange(0, 1);
+        m_vRuler->setRange(0, 1);
+        return;
+    }
+    const gerbv_render_info_t &view = m_view->renderInfo();
+    // Old ruler rule: mils below 80 px/inch would be unreadable, use inches.
+    DisplayUnit rulerUnit = m_unit;
+    if (m_unit == DisplayUnit::Mils && view.scaleFactorX < 80) {
+        rulerUnit = DisplayUnit::Inches;
+    }
+    m_rulerUnit = rulerUnit;
+    const double width = view.displayWidth / view.scaleFactorX;
+    const double height = view.displayHeight / view.scaleFactorY;
+    m_hRuler->setRange(toDisplay(view.lowerLeftX, rulerUnit),
+                       toDisplay(view.lowerLeftX + width, rulerUnit));
+    m_vRuler->setRange(toDisplay(view.lowerLeftY, rulerUnit),
+                       toDisplay(view.lowerLeftY + height, rulerUnit));
+}
+
+void MainWindow::syncRulersPointer(double x, double y)
+{
+    m_lastBoardX = x;
+    m_lastBoardY = y;
+    m_hRuler->setPointer(toDisplay(x, m_rulerUnit));
+    m_vRuler->setPointer(toDisplay(y, m_rulerUnit));
+}
+
+void MainWindow::syncScrollbars()
+{
+    if (m_syncingScrollbars || !m_project || m_project->last_loaded < 0) {
+        return;
+    }
+    const double dpr = m_view->devicePixelRatioF();
+    gerbv_render_info_t fit {};
+    fit.displayWidth = qRound(m_view->width() * dpr);
+    fit.displayHeight = qRound(m_view->height() * dpr);
+    if (fit.displayWidth <= 0 || fit.displayHeight <= 0) {
+        return;
+    }
+    gerbv_render_zoom_to_fit_display(m_project, &fit);
+
+    const gerbv_render_info_t &view = m_view->renderInfo();
+    const double fitWidth = fit.displayWidth / fit.scaleFactorX;
+    const double fitHeight = fit.displayHeight / fit.scaleFactorY;
+    const double viewWidth = view.displayWidth / view.scaleFactorX;
+    const double viewHeight = view.displayHeight / view.scaleFactorY;
+
+    m_fitMinX = fit.lowerLeftX;
+    m_fitMinY = fit.lowerLeftY;
+    m_fitMaxY = fit.lowerLeftY + fitHeight;
+
+    m_syncingScrollbars = true;
+    if (viewWidth >= fitWidth) {
+        m_hScroll->setRange(0, 0);
+    } else {
+        m_hScroll->setRange(0, static_cast<int>((fitWidth - viewWidth) * 100));
+        m_hScroll->setPageStep(static_cast<int>(viewWidth * 100));
+        m_hScroll->setValue(
+            static_cast<int>((view.lowerLeftX - fit.lowerLeftX) * 100));
+    }
+    if (viewHeight >= fitHeight) {
+        m_vScroll->setRange(0, 0);
+    } else {
+        m_vScroll->setRange(0, static_cast<int>((fitHeight - viewHeight) * 100));
+        m_vScroll->setPageStep(static_cast<int>(viewHeight * 100));
+        m_vScroll->setValue(
+            static_cast<int>((m_fitMaxY - (view.lowerLeftY + viewHeight)) * 100));
+    }
+    m_syncingScrollbars = false;
+}
+
+void MainWindow::horizontalScrolled(int value)
+{
+    if (m_syncingScrollbars) {
+        return;
+    }
+    m_view->setLowerLeft(m_fitMinX + value / 100.0,
+                         m_view->renderInfo().lowerLeftY);
+}
+
+void MainWindow::verticalScrolled(int value)
+{
+    if (m_syncingScrollbars) {
+        return;
+    }
+    const gerbv_render_info_t &view = m_view->renderInfo();
+    const double viewHeight = view.displayHeight / view.scaleFactorY;
+    m_view->setLowerLeft(view.lowerLeftX,
+                         m_fitMaxY - value / 100.0 - viewHeight);
+}
+
+void MainWindow::logMessage(int level, const QString & /*text*/)
+{
+    if (level & (G_LOG_LEVEL_ERROR | G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_WARNING
+                 | G_LOG_LEVEL_MESSAGE)) {
+        m_sidePane->setCurrentWidget(m_messagesPage);
+    }
+}
+
+void MainWindow::clearMessages()
+{
+    m_messages->clearLog();
+}
+
+namespace {
+
+/// 30-second render loop, port of callbacks_support_benchmark() (the GDK
+/// mode is gone with the GTK backend; both cairo modes are timed).
+void benchmarkMode(gerbv_project_t *project, gerbv_render_info_t &renderInfo,
+                   const QString &label,
+                   const std::function<void(const QString &)> &log)
+{
+    int iterations = 0;
+    const time_t start = std::time(nullptr);
+    time_t now = start;
+    while (now - 30 < start) {
+        cairo_surface_t *surface = cairo_image_surface_create(
+            CAIRO_FORMAT_ARGB32, renderInfo.displayWidth,
+            renderInfo.displayHeight);
+        cairo_t *cr = cairo_create(surface);
+        gerbv_render_all_layers_to_cairo_target(project, cr, &renderInfo);
+        cairo_destroy(cr);
+        cairo_surface_destroy(surface);
+        ++iterations;
+        now = std::time(nullptr);
+    }
+    log(QString::fromLatin1("%1 mode benchmark: %2 redraws in %3 seconds "
+                            "(%4 redraws/second)")
+            .arg(label)
+            .arg(iterations)
+            .arg(static_cast<long>(now - start))
+            .arg(static_cast<double>(iterations) /
+                 std::max<long>(1, static_cast<long>(now - start))));
+}
+
+} // namespace
+
+void MainWindow::updateAlignPossibility()
+{
+    gerbv_selection_info_t &sel = m_view->selection();
+    const guint count = selection_length(&sel);
+    int ids[2] = {-1, -1};
+    if (count == 2) {
+        gerbv_selection_item_t si[2] = {
+            selection_get_item_by_index(&sel, 0),
+            selection_get_item_by_index(&sel, 1)};
+        for (int i = 0; i <= m_project->last_loaded; ++i) {
+            if (m_project->file[i]->image == si[0].image) {
+                ids[0] = i;
+            }
+            if (m_project->file[i]->image == si[1].image) {
+                ids[1] = i;
+            }
+        }
+    }
+    const bool possible = ids[0] >= 0 && ids[1] >= 0 && ids[0] != ids[1];
+    m_alignAction1->setEnabled(possible);
+    m_alignAction2->setEnabled(possible);
+    if (possible) {
+        const QString n0 = QString::fromUtf8(m_project->file[ids[0]]->name);
+        const QString n1 = QString::fromUtf8(m_project->file[ids[1]]->name);
+        m_alignAction1->setText(tr("#%1 %2  >  #%3 %4")
+                                    .arg(ids[0] + 1)
+                                    .arg(n0)
+                                    .arg(ids[1] + 1)
+                                    .arg(n1));
+        m_alignAction2->setText(tr("#%1 %2  >  #%3 %4")
+                                    .arg(ids[1] + 1)
+                                    .arg(n1)
+                                    .arg(ids[0] + 1)
+                                    .arg(n0));
+    } else {
+        m_alignAction1->setText(QString());
+        m_alignAction2->setText(QString());
+    }
+}
+
+void MainWindow::alignLayers(int secondToFirst)
+{
+    gerbv_selection_info_t &sel = m_view->selection();
+    if (selection_length(&sel) != 2) {
+        return;
+    }
+    const gerbv_selection_item_t item[2] = {
+        selection_get_item_by_index(&sel, 0),
+        selection_get_item_by_index(&sel, 1)};
+    gerbv_fileinfo_t *fi[2] = {
+        gerbv_get_fileinfo_for_image(
+            static_cast<gerbv_image_t *>(item[0].image), m_project),
+        gerbv_get_fileinfo_for_image(
+            static_cast<gerbv_image_t *>(item[1].image), m_project)};
+    if (!fi[0] || !fi[1] || fi[0] == fi[1]) {
+        return;
+    }
+
+    double x[2] = {0, 0};
+    double y[2] = {0, 0};
+    for (int i = 0; i < 2; ++i) {
+        gerbv_net_t *net = static_cast<gerbv_net_t *>(item[i].net);
+        switch (net->aperture_state) {
+        case GERBV_APERTURE_STATE_FLASH:
+            x[i] = net->stop_x;
+            y[i] = net->stop_y;
+            break;
+        case GERBV_APERTURE_STATE_ON:
+            switch (net->interpolation) {
+            case GERBV_INTERPOLATION_LINEARx1:
+            case GERBV_INTERPOLATION_LINEARx10:
+            case GERBV_INTERPOLATION_LINEARx01:
+            case GERBV_INTERPOLATION_LINEARx001:
+                x[i] = (net->stop_x + net->start_x) / 2;
+                y[i] = (net->stop_y + net->start_y) / 2;
+                break;
+            case GERBV_INTERPOLATION_CW_CIRCULAR:
+            case GERBV_INTERPOLATION_CCW_CIRCULAR:
+                x[i] = net->cirseg->cp_x;
+                y[i] = net->cirseg->cp_y;
+                break;
+            default:
+                GERB_COMPILE_ERROR("Can't align by this type of object");
+                return;
+            }
+            break;
+        default:
+            GERB_COMPILE_ERROR("Can't align by this type of object");
+            return;
+        }
+        gerbv_transform_coord_for_image(x + i, y + i,
+                                        static_cast<gerbv_image_t *>(item[i].image),
+                                        m_project);
+    }
+
+    if (secondToFirst) {
+        fi[1]->transform.translateX += x[0] - x[1];
+        fi[1]->transform.translateY += y[0] - y[1];
+    } else {
+        fi[0]->transform.translateX += x[1] - x[0];
+        fi[0]->transform.translateY += y[1] - y[0];
+    }
+    m_view->refresh();
+    refreshLayers();
+}
+
+void MainWindow::analyzeGerbers()
+{
+    AnalyzeDialog dialog(AnalyzeDialog::Kind::Gerber, m_project, m_unit, this);
+    dialog.exec();
+}
+
+void MainWindow::analyzeDrills()
+{
+    AnalyzeDialog dialog(AnalyzeDialog::Kind::Drill, m_project, m_unit, this);
+    dialog.exec();
+}
+
+void MainWindow::runBenchmark()
+{
+    const auto answer = QMessageBox::question(
+        this, tr("Performance benchmark"),
+        tr("Application will be unresponsive for 1 minute! Run performance "
+           "benchmark?"));
+    if (answer != QMessageBox::Yes) {
+        return;
+    }
+
+    auto log = [this](const QString &text) {
+        m_messages->appendMessage(G_LOG_LEVEL_MESSAGE, text);
+        m_sidePane->setCurrentWidget(m_messagesPage);
+    };
+
+    gerbv_render_info_t renderInfo {};
+    renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_NORMAL;
+    renderInfo.displayWidth = 640;
+    renderInfo.displayHeight = 480;
+    gerbv_render_zoom_to_fit_display(m_project, &renderInfo);
+
+    log(tr("Running full zoom benchmark..."));
+    benchmarkMode(m_project, renderInfo, tr("NORMAL (=Cairo)"), log);
+
+    log(tr("Running x5 zoom benchmark..."));
+    renderInfo.lowerLeftX +=
+        (renderInfo.displayWidth / renderInfo.scaleFactorX) / 3.0;
+    renderInfo.lowerLeftY +=
+        (renderInfo.displayHeight / renderInfo.scaleFactorY) / 3.0;
+    renderInfo.scaleFactorX *= 5;
+    renderInfo.scaleFactorY *= 5;
+    renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
+    benchmarkMode(m_project, renderInfo, tr("HIGH QUALITY (=Cairo)"), log);
+}
+
+void MainWindow::printPage()
+{
+    if (m_project->last_loaded < 0) {
+        return;
+    }
+    QPrinter printer(QPrinter::HighResolution);
+    QPrintDialog dialog(&printer, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    QPainter painter(&printer);
+    const QRectF page = painter.viewport();
+    if (page.width() <= 0 || page.height() <= 0) {
+        return;
+    }
+
+    // Same construction as the GTK print handler: 100% scale at the
+    // device resolution, then translate-to-fit; the vector render is
+    // rasterized into the page rectangle.
+    gerbv_render_info_t renderInfo {};
+    const double dpi = printer.resolution() > 0 ? printer.resolution() : 72.0;
+    renderInfo.scaleFactorX = dpi;
+    renderInfo.scaleFactorY = dpi;
+    renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
+    renderInfo.displayWidth = static_cast<int>(page.width());
+    renderInfo.displayHeight = static_cast<int>(page.height());
+    gerbv_render_translate_to_fit_display(m_project, &renderInfo);
+
+    QImage image(static_cast<int>(page.width()),
+                 static_cast<int>(page.height()),
+                 QImage::Format_ARGB32_Premultiplied);
+    cairo_surface_t *surface = cairo_image_surface_create_for_data(
+        image.bits(), CAIRO_FORMAT_ARGB32, image.width(), image.height(),
+        image.bytesPerLine());
+    cairo_t *cr = cairo_create(surface);
+    gerbv_render_all_layers_to_cairo_target_for_vector_output(m_project, cr,
+                                                              &renderInfo);
+    cairo_destroy(cr);
+    cairo_surface_destroy(surface);
+
+    painter.drawImage(page, image);
+}
+
+void MainWindow::showObjectProperties()
+{
+    const int index = activeLayer();
+    gerbv_selection_info_t &sel = m_view->selection();
+    if (index < 0 || selection_length(&sel) == 0) {
+        QMessageBox::warning(
+            this, tr("Gerbv Alert"),
+            tr("Objects must be selected using the pointer tool before you "
+               "can view the object properties."));
+        return;
+    }
+
+    m_sidePane->setCurrentWidget(m_messagesPage);
+    for (guint i = 0; i < selection_length(&sel); ++i) {
+        const gerbv_selection_item_t item =
+            selection_get_item_by_index(&sel, i);
+        const auto *net = static_cast<gerbv_net_t *>(item.net);
+        const bool spaced =
+            net->interpolation == GERBV_INTERPOLATION_PAREA_START
+            || net->aperture_state == GERBV_APERTURE_STATE_ON
+            || net->aperture_state == GERBV_APERTURE_STATE_FLASH;
+        if (i != 0 && spaced) {
+            m_messages->appendMessage(G_LOG_LEVEL_MESSAGE, QString());
+        }
+        const QStringList lines =
+            objectReport::build(static_cast<gerbv_net_t *>(item.net),
+                               static_cast<gerbv_image_t *>(item.image),
+                               m_project, m_unit);
+        for (const QString &line : lines) {
+            m_messages->appendMessage(G_LOG_LEVEL_MESSAGE, line);
+        }
+    }
+    m_messages->appendMessage(
+        G_LOG_LEVEL_MESSAGE,
+        QStringLiteral("---------------------------------------"));
+}
+
+bool MainWindow::confirmDeleteObjects()
+{
+    if (!m_project->check_before_delete) {
+        return true;
+    }
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Gerbv Alert"));
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *label = new QLabel(&dialog);
+    label->setTextFormat(Qt::RichText);
+    label->setWordWrap(true);
+    label->setText(
+        tr("<b>Do you want to permanently delete the selected objects from "
+           "<i>visible</i> layers?</b><br><br>Gerbv currently has no undo "
+           "function, so this action cannot be undone. This action will not "
+           "change the saved file unless you save the file afterwards."));
+    layout->addWidget(label);
+    auto *dontAsk =
+        new QCheckBox(tr("Do not show this dialog again."), &dialog);
+    layout->addWidget(dontAsk);
+    auto *buttons = new QDialogButtonBox(
+        QDialogButtonBox::Yes | QDialogButtonBox::No, &dialog);
+    buttons->button(QDialogButtonBox::No)->setDefault(true);
+    buttons->button(QDialogButtonBox::No)->setFocus();
+    connect(buttons, &QDialogButtonBox::clicked, &dialog,
+            [&dialog, buttons](QAbstractButton *button) {
+                dialog.done(button == buttons->button(QDialogButtonBox::Yes)
+                                ? QDialog::Accepted
+                                : QDialog::Rejected);
+            });
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        return false;
+    }
+    if (dontAsk->isChecked()) {
+        m_project->check_before_delete = FALSE;
+    }
+    return true;
+}
+
+void MainWindow::deleteSelectedObjects()
+{
+    gerbv_selection_info_t &sel = m_view->selection();
+    if (selection_length(&sel) == 0) {
+        QMessageBox::warning(
+            this, tr("Gerbv Alert"),
+            tr("Objects must be selected using the pointer tool before they "
+               "can be deleted."));
+        return;
+    }
+    if (!confirmDeleteObjects()) {
+        return;
+    }
+    m_view->deleteSelectedObjects();
+    m_statusRight->setText(tr("No object selected. Objects can only be "
+                              "selected in the active layer."));
+    refreshLayers();
+}
+
+void MainWindow::showKnownBugs()
+{
+    QString text;
+#include "bugs.c"
+    for (int i = 0; bugs_string_array[i] != nullptr; ++i) {
+        const QString line = QString::fromUtf8(bugs_string_array[i]);
+        text += (line.isEmpty() ? QString() : line) + QLatin1Char('\n');
+    }
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Known bugs in Gerbv"));
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *label = new QLabel(text, &dialog);
+    label->setWordWrap(true);
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(label);
+    auto *buttons =
+        new QDialogButtonBox(QDialogButtonBox::Ok, &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    layout->addWidget(buttons);
+    dialog.exec();
+}
+
+void MainWindow::about()
+{
+    QMessageBox::about(
+        this, tr("About Gerbv"),
+        tr("<h3>gerbv %1</h3>"
+           "<p>A Gerber file viewer (Qt port).</p>"
+           "<p>See the GNU General Public License for details.</p>")
+            .arg(QString::fromUtf8(GERBV_VERSION_STRING)));
+}
+
+void MainWindow::restoreSettings()
+{
+    QSettings settings;
+    if (!m_initialSize.isValid()) {
+        restoreGeometry(settings.value(QStringLiteral("window/geometry"))
+                            .toByteArray());
+    }
+    if (settings.value(QStringLiteral("window/maximized"), false).toBool()) {
+        showMaximized();
+    }
+    m_unit = static_cast<DisplayUnit>(
+        settings.value(QStringLiteral("visual/unit"), 0).toInt());
+    m_unitCombo->setCurrentIndex(static_cast<int>(m_unit));
+    m_renderCombo->setCurrentIndex(
+        settings.value(QStringLiteral("visual/rendering/type"), 1).toInt());
+    renderComboChanged(m_renderCombo->currentIndex());
+    m_crossAction->setChecked(
+        settings.value(QStringLiteral("cross/on/drill/hole"), false).toBool());
+    m_view->setCrossOnDrillHoles(m_crossAction->isChecked());
+    if (settings.contains(QStringLiteral("background/color"))) {
+        m_project->background = qColorToLayerColor(
+            QColor(settings.value(QStringLiteral("background/color")).toUInt()));
+    }
+}
+
+void MainWindow::storeSettings()
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
+    settings.setValue(QStringLiteral("window/maximized"), isMaximized());
+    settings.setValue(QStringLiteral("visual/unit"), static_cast<int>(m_unit));
+    settings.setValue(QStringLiteral("visual/rendering/type"),
+                      m_renderCombo->currentIndex());
+    settings.setValue(QStringLiteral("cross/on/drill/hole"),
+                      m_crossAction->isChecked());
+    settings.setValue(
+        QStringLiteral("background/color"),
+        (m_project->background.red >> 8) << 16
+            | ((m_project->background.green >> 8) << 8)
+            | (m_project->background.blue >> 8));
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    for (int i = 0; i <= m_project->last_loaded; ++i) {
+        if (m_project->file[i] && m_project->file[i]->layer_dirty) {
+            const auto answer = QMessageBox::question(
+                this, tr("Gerbv Alert"),
+                tr("There are unsaved changes. Quit anyway?"));
+            if (answer != QMessageBox::Yes) {
+                event->ignore();
+                return;
+            }
+            break;
+        }
+    }
+    storeSettings();
+    event->accept();
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasUrls()) {
+        event->acceptProposedAction();
+    }
+}
+
+void MainWindow::dropEvent(QDropEvent *event)
+{
+    QStringList files;
+    for (const QUrl &url : event->mimeData()->urls()) {
+        if (url.isLocalFile()) {
+            files.append(url.toLocalFile());
+        }
+    }
+    if (!files.isEmpty()) {
+        openFiles(files);
+    }
+    event->acceptProposedAction();
+}

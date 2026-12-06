@@ -61,7 +61,7 @@ install(CODE "
     set(_objdump  \"${MINGW_OBJDUMP}\")
 
     set(_queue \"\")
-    list(APPEND _queue \"$<TARGET_FILE:gerbv-app>\")
+    list(APPEND _queue \"$<TARGET_FILE:gerbv-qt>\")
     list(APPEND _queue \"$<TARGET_FILE:gerbv-shared>\")
     set(_seen      \"\")
     set(_to_install \"\")

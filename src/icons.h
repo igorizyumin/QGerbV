@@ -1,7 +1,7 @@
-#include <gdk-pixbuf/gdk-pixbuf.h>
+#include <glib.h>
 
+/* Raw RGBA icon data. Kept free of GTK/GDK so any frontend can use it. */
 typedef struct icon {
-  GdkColorspace colorspace;
   gboolean has_alpha;
   int bits_per_sample;
   int width;
@@ -106,7 +106,6 @@ static const guchar lzoom_data[] =
   "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"};
 
 static const icon lzoom = {
-  .colorspace = GDK_COLORSPACE_RGB,
   .has_alpha = 1,
   .bits_per_sample = 8,
   .width = 24,
@@ -233,7 +232,6 @@ static const guchar ruler_data[] =
   "\377\377\0\377\377\377\0"};
 
 static const icon ruler = {
-  .colorspace = GDK_COLORSPACE_RGB,
   .has_alpha = 1,
   .bits_per_sample = 8,
   .width = 24,
@@ -316,7 +314,6 @@ static const guchar move_data[] =
   "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"};
 
 static const icon move = {
-  .colorspace = GDK_COLORSPACE_RGB,
   .has_alpha = 1,
   .bits_per_sample = 8,
   .width = 22,
@@ -445,7 +442,6 @@ static const guchar pointer_data[] =
   "\377\377\0\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377\0"};
 
 static const icon pointer = {
-  .colorspace = GDK_COLORSPACE_RGB,
   .has_alpha = 1,
   .bits_per_sample = 8,
   .width = 24,

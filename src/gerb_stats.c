@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <stdio.h>
 
 #include "common.h"
 #include "gerb_stats.h"
@@ -532,3 +533,40 @@ gerbv_stats_increment_D_list_count(gerbv_aperture_list_t *D_list_in,
     return -1;  /* Return -1 for failure */
 }
 
+
+/* ------------------------------------------------------------------ */
+/*! Accumulate the Gerber statistics of all visible RS-274X layers. */
+gerbv_stats_t *
+gerbv_stats_analyze_project (gerbv_project_t *project)
+{
+    gerbv_stats_t *stats = gerbv_stats_new ();
+
+    for (int i = 0; i <= project->last_loaded; i++) {
+        if (project->file[i] && project->file[i]->isVisible
+            && project->file[i]->image
+            && project->file[i]->image->layertype == GERBV_LAYERTYPE_RS274X) {
+            gerbv_stats_add_layer (stats, project->file[i]->image->gerbv_stats,
+                                   i + 1);
+        }
+    }
+    return stats;
+}
+
+/* ------------------------------------------------------------------ */
+/*! Accumulate the drill statistics of all visible drill layers. */
+gerbv_drill_stats_t *
+gerbv_drill_stats_analyze_project (gerbv_project_t *project)
+{
+    gerbv_drill_stats_t *stats = gerbv_drill_stats_new ();
+
+    for (int i = project->last_loaded; i >= 0; i--) {
+        if (project->file[i] && project->file[i]->isVisible
+            && project->file[i]->image
+            && project->file[i]->image->layertype == GERBV_LAYERTYPE_DRILL) {
+            gerbv_drill_stats_add_layer (stats,
+                                         project->file[i]->image->drill_stats,
+                                         i + 1);
+        }
+    }
+    return stats;
+}

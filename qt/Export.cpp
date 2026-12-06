@@ -1,0 +1,163 @@
+// Qt6 frontend for gerbv
+// This program is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+
+/** \file Export.cpp */
+
+#include "Export.h"
+
+#include "config.h"
+
+#include <QByteArray>
+
+#include <cstdio>
+
+namespace gerbvExport {
+namespace {
+
+const char *const kTypeNames[] = {"png",    "pdf",   "svg",  "ps",
+                                  "rs274x", "drill", "idrill", "dxf"};
+const char *const kDefaultFileNames[] = {"output.png", "output.pdf",
+                                         "output.svg", "output.ps",
+                                         "output.gbx", "output.cnc",
+                                         "output.ncp", "output.dxf"};
+constexpr int kNumTypes =
+    int(sizeof(kTypeNames) / sizeof(const char *));
+
+} // namespace
+
+/// The core API takes a non-const transformation pointer.
+gerbv_user_transformation_t kIdentityTransform = {0, 0, 1, 1, 0, FALSE,
+                                                 FALSE, FALSE};
+
+const char *typeName(Type type)
+{
+    return kTypeNames[static_cast<int>(type)];
+}
+
+QString defaultFileName(Type type)
+{
+    return QString::fromLatin1(kDefaultFileNames[static_cast<int>(type)]);
+}
+
+int exportProject(gerbv_project_t *project, Type type,
+                  const QString &filename, const Options &options)
+{
+    const QByteArray fileNameUtf8 = filename.toUtf8();
+
+    if (type <= Type::Ps) {
+        // Render export: renderInfo construction ported from the old main.c.
+        const double dpi = options.dpi > 0 ? options.dpi : 72.0;
+        double originX;
+        double originY;
+        double width;
+        double height;
+        if (options.renderWidth > 0 && options.renderHeight > 0) {
+            originX = options.originX;
+            originY = options.originY;
+            width = options.renderWidth;
+            height = options.renderHeight;
+        } else {
+            gerbv_render_size_t boundingBox;
+            gerbv_render_get_boundingbox(project, &boundingBox);
+            originX = boundingBox.left;
+            originY = boundingBox.top;
+            width = boundingBox.right - originX + 0.001;
+            height = boundingBox.bottom - originY + 0.001;
+            const double border = GERBV_DEFAULT_BORDER_COEFF;
+            originX -= (width * border) / 2.0;
+            originY -= (height * border) / 2.0;
+            width += width * border;
+            height += height * border;
+            width *= dpi;
+            height *= dpi;
+            if (width <= 0) {
+                width = 1;
+            }
+            if (height <= 0) {
+                height = 1;
+            }
+        }
+
+        gerbv_render_info_t renderInfo {};
+        renderInfo.scaleFactorX = dpi;
+        renderInfo.scaleFactorY = dpi;
+        renderInfo.lowerLeftX = originX;
+        renderInfo.lowerLeftY = originY;
+        renderInfo.renderType = options.antialias
+                                    ? GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY
+                                    : GERBV_RENDER_TYPE_CAIRO_NORMAL;
+        renderInfo.displayWidth = static_cast<int>(width);
+        renderInfo.displayHeight = static_cast<int>(height);
+
+        switch (type) {
+        case Type::Png:
+            gerbv_export_png_file_from_project(project, &renderInfo,
+                                                fileNameUtf8.constData());
+            break;
+        case Type::Pdf:
+            gerbv_export_pdf_file_from_project(project, &renderInfo,
+                                                fileNameUtf8.constData());
+            break;
+        case Type::Svg:
+            gerbv_export_svg_file_from_project_with_options(
+                project, &renderInfo, fileNameUtf8.constData(),
+                options.svgLayers);
+            break;
+        case Type::Ps:
+            gerbv_export_postscript_file_from_project(project, &renderInfo,
+                                                      fileNameUtf8.constData());
+            break;
+        default:
+            break;
+        }
+    } else {
+        // Geometry export (rs274x/drill/idrill/dxf): merge all layers into
+        // one image first, like the old main.c.
+        if (project->last_loaded < 0 || !project->file[0]
+            || !project->file[0]->image) {
+            std::fprintf(stderr, "A valid file was not loaded.\n");
+            return 1;
+        }
+
+        gerbv_image_t *exportImage = gerbv_image_duplicate_image(
+            project->file[0]->image, &kIdentityTransform);
+        for (int i = project->last_loaded; i > 0; i--) {
+            if (project->file[i]) {
+                gerbv_image_copy_image(project->file[i]->image,
+                                       &kIdentityTransform, exportImage);
+            }
+        }
+
+        switch (type) {
+        case Type::Rs274x:
+            gerbv_export_rs274x_file_from_image(
+                fileNameUtf8.constData(), exportImage,
+                &project->file[0]->transform);
+            break;
+        case Type::Drill:
+            gerbv_export_drill_file_from_image(
+                fileNameUtf8.constData(), exportImage,
+                &project->file[0]->transform);
+            break;
+        case Type::IdRill:
+            gerbv_export_isel_drill_file_from_image(
+                fileNameUtf8.constData(), exportImage,
+                &project->file[0]->transform);
+            break;
+        case Type::Dxf:
+            gerbv_export_dxf_file_from_image(
+                fileNameUtf8.constData(), exportImage,
+                &project->file[0]->transform);
+            break;
+        default:
+            break;
+        }
+        gerbv_destroy_image(exportImage);
+    }
+    return 0;
+}
+
+} // namespace gerbvExport
