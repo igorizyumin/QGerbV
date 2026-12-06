@@ -80,6 +80,8 @@ private:
     /// A drop was accepted; the view will remove the dragged row from the
     /// model right after (clearOrRemove in startDrag) - repair it when it does.
     bool m_dragCleanupPending = false;
+    /// Row index to re-select after the view's post-drop row removal.
+    int m_pendingSelect = -1;
     LayerListModel *m_listModel = nullptr;
 };
 

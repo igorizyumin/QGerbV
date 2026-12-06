@@ -159,7 +159,22 @@ LayerList::LayerList(QWidget *parent)
                 }
                 m_dragCleanupPending = false;
                 QMetaObject::invokeMethod(
-                    this, [this] { reload(m_project); }, Qt::QueuedConnection);
+                    this,
+                    [this] {
+                        reload(m_project);
+                        if (m_pendingSelect >= 0) {
+                            const int select = std::min(
+                                m_pendingSelect, m_model->rowCount() - 1);
+                            if (select >= 0) {
+                                selectionModel()->setCurrentIndex(
+                                    m_model->index(select, 0),
+                                    QItemSelectionModel::ClearAndSelect
+                                        | QItemSelectionModel::Rows);
+                            }
+                            m_pendingSelect = -1;
+                        }
+                    },
+                    Qt::QueuedConnection);
             });
 }
 
@@ -303,6 +318,7 @@ void LayerList::layerDropRequested(int from, int target)
     }
     const int final = std::min(target, m_project->last_loaded);
     m_dragCleanupPending = true;
+    m_pendingSelect = final;
     gerbv_change_layer_order(m_project, from, final);
     reload(m_project);
     const int select = std::min(final, m_model->rowCount() - 1);
