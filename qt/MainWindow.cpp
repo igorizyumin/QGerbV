@@ -32,6 +32,7 @@
 #include <QCloseEvent>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QDockWidget>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
@@ -51,9 +52,7 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSettings>
-#include <QSplitter>
 #include <QStatusBar>
-#include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -69,29 +68,6 @@ QIcon iconToQIcon(const icon &raw)
     const QImage image(raw.data, raw.width, raw.height, raw.rowstride,
                        QImage::Format_RGBA8888);
     return QIcon(QPixmap::fromImage(image.copy()));
-}
-
-/// Small drawn glyphs for sidepane layer buttons (GTK used stock images).
-QIcon layerButtonIcon(const QString &kind)
-{
-    QPixmap pixmap(16, 16);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    QPen pen(QColor(70, 70, 70));
-    pen.setWidthF(1.8);
-    painter.setPen(pen);
-    if (kind == QStringLiteral("add") || kind == QStringLiteral("remove")) {
-        painter.drawLine(3, 8, 13, 8);
-        if (kind == QStringLiteral("add")) {
-            painter.drawLine(8, 3, 8, 13);
-        }
-    } else {
-        const bool down = kind == QStringLiteral("down");
-        painter.drawLine(8, down ? 3 : 13, 8, down ? 13 : 3);
-        painter.drawLine(8, down ? 13 : 3, 4, down ? 9 : 7);
-        painter.drawLine(8, down ? 13 : 3, 12, down ? 9 : 7);
-    }
-    return QIcon(pixmap);
 }
 
 /// Small drawn glyphs for the zoom toolbar buttons (GTK used stock images).
@@ -165,7 +141,7 @@ MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
     setAcceptDrops(true);
 
     createViewArea();
-    createSidePane();
+    createDocks();
 
     auto *right = new QWidget(this);
     auto *rightLayout = new QVBoxLayout(right);
@@ -179,11 +155,7 @@ MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
     grid->addWidget(m_hScroll, 2, 1);
     rightLayout->addLayout(grid);
 
-    m_splitter = new QSplitter(Qt::Horizontal, this);
-    m_splitter->addWidget(m_sidePane);
-    m_splitter->addWidget(right);
-    m_splitter->setSizes({225, 600});
-    setCentralWidget(m_splitter);
+    setCentralWidget(right);
 
     createStatusBar();
     createMenus();
@@ -217,6 +189,12 @@ MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
             });
     connect(m_layerList, &LayerList::visibilityToggled, this,
             [this](int) { refreshLayers(); });
+    connect(m_layerList, &LayerList::moveUpRequested, this,
+            &MainWindow::moveLayerUp);
+    connect(m_layerList, &LayerList::moveDownRequested, this,
+            &MainWindow::moveLayerDown);
+    connect(m_layerList, &LayerList::removeRequested, this,
+            &MainWindow::removeLayer);
 
     s_instance = this;
     gerbv_render_type_changed_hook = &MainWindow::renderTypeHook;
@@ -263,13 +241,11 @@ void MainWindow::createViewArea()
     m_vScroll->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 }
 
-void MainWindow::createSidePane()
+void MainWindow::createDocks()
 {
-    m_sidePane = new QTabWidget(this);
-    m_sidePane->setMinimumWidth(150);
-
-    auto *layersPage = new QWidget(m_sidePane);
+    auto *layersPage = new QWidget(this);
     auto *layersLayout = new QVBoxLayout(layersPage);
+    layersLayout->setContentsMargins(2, 2, 2, 2);
     m_renderCombo = new QComboBox(layersPage);
     m_renderCombo->addItem(tr("Normal"));
     m_renderCombo->addItem(tr("High quality"));
@@ -281,44 +257,29 @@ void MainWindow::createSidePane()
     m_layerList = new LayerList(layersPage);
     layersLayout->addWidget(m_layerList, 1);
 
-    auto *buttons = new QHBoxLayout();
-    struct LayerButton {
-        QString icon;
-        QString tip;
-        void (MainWindow::*slot)();
-    };
-    const LayerButton layerButtons[] = {
-        {QStringLiteral("add"),
-         tr("Open Gerbv project, Gerber, drill, or pick&place files"),
-         &MainWindow::openFilesDialog},
-        {QStringLiteral("down"), tr("Move the active layer one step down"),
-         &MainWindow::moveLayerDown},
-        {QStringLiteral("up"), tr("Move the active layer one step up"),
-         &MainWindow::moveLayerUp},
-        {QStringLiteral("remove"), tr("Remove the active layer"),
-         &MainWindow::removeLayer},
-    };
-    for (const LayerButton &entry : layerButtons) {
-        auto *button = new QToolButton(layersPage);
-        button->setIcon(layerButtonIcon(entry.icon));
-        button->setToolTip(entry.tip);
-        connect(button, &QToolButton::clicked, this, entry.slot);
-        buttons->addWidget(button);
-    }
-    layersLayout->addLayout(buttons);
+    m_layersDock = new QDockWidget(tr("Layers"), this);
+    m_layersDock->setObjectName(QStringLiteral("layersDock"));
+    m_layersDock->setWidget(layersPage);
+    addDockWidget(Qt::LeftDockWidgetArea, m_layersDock);
 
-    m_messagesPage = new QWidget(m_sidePane);
-    auto *messagesLayout = new QVBoxLayout(m_messagesPage);
-    m_messages = new MessagesPane(m_messagesPage);
+    auto *messagesPage = new QWidget(this);
+    auto *messagesLayout = new QVBoxLayout(messagesPage);
+    messagesLayout->setContentsMargins(2, 2, 2, 2);
+    m_messages = new MessagesPane(messagesPage);
     messagesLayout->addWidget(m_messages, 1);
-    auto *clearButton = new QPushButton(tr("Clear"), m_messagesPage);
+    auto *clearButton = new QPushButton(tr("Clear"), messagesPage);
     clearButton->setToolTip(tr("Clear all messages and accumulated sum"));
     connect(clearButton, &QPushButton::clicked, this,
             &MainWindow::clearMessages);
     messagesLayout->addWidget(clearButton);
 
-    m_sidePane->addTab(layersPage, tr("Layers"));
-    m_sidePane->addTab(m_messagesPage, tr("Messages"));
+    m_messagesDock = new QDockWidget(tr("Messages"), this);
+    m_messagesDock->setObjectName(QStringLiteral("messagesDock"));
+    m_messagesDock->setWidget(messagesPage);
+    addDockWidget(Qt::LeftDockWidgetArea, m_messagesDock);
+
+    resizeDocks({m_layersDock}, {225}, Qt::Horizontal);
+    resizeDocks({m_layersDock, m_messagesDock}, {240, 200}, Qt::Vertical);
 }
 
 void MainWindow::createStatusBar()
@@ -519,14 +480,17 @@ void MainWindow::createMenus()
     m_showToolbarAction->setChecked(true);
     m_showToolbarAction->setToolTip(tr("Toggle visibility of the toolbar"));
 
-    m_showSidepaneAction =
-        viewMenu->addAction(tr("Show &Sidepane"), this, [this] {
-            m_sidePane->setVisible(m_showSidepaneAction->isChecked());
-        });
-    m_showSidepaneAction->setShortcut(QKeySequence(Qt::Key_F9));
-    m_showSidepaneAction->setCheckable(true);
-    m_showSidepaneAction->setChecked(true);
-    m_showSidepaneAction->setToolTip(tr("Toggle visibility of the sidepane"));
+    QAction *layersPanelAction = m_layersDock->toggleViewAction();
+    layersPanelAction->setText(tr("Show &Layers"));
+    layersPanelAction->setShortcut(QKeySequence(Qt::Key_F9));
+    layersPanelAction->setToolTip(tr("Toggle visibility of the layers panel"));
+    viewMenu->addAction(layersPanelAction);
+
+    QAction *messagesPanelAction = m_messagesDock->toggleViewAction();
+    messagesPanelAction->setText(tr("Show &Messages"));
+    messagesPanelAction->setToolTip(
+        tr("Toggle visibility of the messages panel"));
+    viewMenu->addAction(messagesPanelAction);
 
     viewMenu->addSeparator();
 
@@ -1542,8 +1506,14 @@ void MainWindow::logMessage(int level, const QString & /*text*/)
 {
     if (level & (G_LOG_LEVEL_ERROR | G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_WARNING
                  | G_LOG_LEVEL_MESSAGE)) {
-        m_sidePane->setCurrentWidget(m_messagesPage);
+        showMessagesPanel();
     }
+}
+
+void MainWindow::showMessagesPanel()
+{
+    m_messagesDock->show();
+    m_messagesDock->raise();
 }
 
 void MainWindow::clearMessages()
@@ -1714,7 +1684,7 @@ void MainWindow::runBenchmark()
 
     auto log = [this](const QString &text) {
         m_messages->appendMessage(G_LOG_LEVEL_MESSAGE, text);
-        m_sidePane->setCurrentWidget(m_messagesPage);
+        showMessagesPanel();
     };
 
     gerbv_render_info_t renderInfo {};
@@ -1793,7 +1763,7 @@ void MainWindow::showObjectProperties()
         return;
     }
 
-    m_sidePane->setCurrentWidget(m_messagesPage);
+    showMessagesPanel();
     for (guint i = 0; i < selection_length(&sel); ++i) {
         const gerbv_selection_item_t item =
             selection_get_item_by_index(&sel, i);
@@ -1938,6 +1908,7 @@ void MainWindow::restoreSettings()
 
 void MainWindow::storeSettings()
 {
+    m_layerList->saveColumnWidths();
     QSettings settings;
     settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
     settings.setValue(QStringLiteral("window/maximized"), isMaximized());

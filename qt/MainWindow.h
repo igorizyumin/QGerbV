@@ -5,9 +5,9 @@
 // (at your option) any later version.
 
 /** \file MainWindow.h
-    \brief Main application window: menus, toolbar, sidepane, view area with
-    rulers/scrollbars and status bar. Replaces the GTK window tree built in
-    interface.c. */
+    \brief Main application window: menus, toolbar, dock panels, view area
+    with rulers/scrollbars and status bar. Replaces the GTK window tree built
+    in interface.c. */
 
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
@@ -30,8 +30,7 @@ class QComboBox;
 class QLabel;
 class QMenu;
 class QScrollBar;
-class QSplitter;
-class QTabWidget;
+class QDockWidget;
 class QToolBar;
 class QWidget;
 class LayerList;
@@ -100,7 +99,8 @@ private slots:
 private:
     void createMenus();
     void createToolBar();
-    void createSidePane();
+    void createDocks();
+    void showMessagesPanel();
     void createViewArea();
     void createStatusBar();
     void restoreSettings();
@@ -128,9 +128,8 @@ private:
     BoardView *m_view = nullptr;
     LayerList *m_layerList = nullptr;
     MessagesPane *m_messages = nullptr;
-    QWidget *m_messagesPage = nullptr;
-    QTabWidget *m_sidePane = nullptr;
-    QSplitter *m_splitter = nullptr;
+    QDockWidget *m_layersDock = nullptr;
+    QDockWidget *m_messagesDock = nullptr;
     QComboBox *m_renderCombo = nullptr;
     QComboBox *m_unitCombo = nullptr;
     QToolBar *m_toolBar = nullptr;
@@ -142,7 +141,6 @@ private:
     QLabel *m_statusRight = nullptr;
 
     QAction *m_showToolbarAction = nullptr;
-    QAction *m_showSidepaneAction = nullptr;
     QAction *m_fullscreenAction = nullptr;
     QAction *m_showSelectionAction = nullptr;
     QAction *m_crossAction = nullptr;

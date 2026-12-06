@@ -29,24 +29,36 @@ public:
 
     [[nodiscard]] int activeRow() const;
 
+    /// Persist the current column widths; called from MainWindow::storeSettings.
+    void saveColumnWidths();
+
 signals:
     void activeLayerChanged(int index);
     void colorRequested(int index);
     void contextMenuRequested(int index, const QPoint &globalPos);
     void visibilityToggled(int index);
+    void moveUpRequested();
+    void moveDownRequested();
+    void removeRequested();
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void itemCheckChanged(const QModelIndex &index);
 
 private:
+    void positionActionBar();
+    bool restoreColumnWidths();
+
     QStandardItemModel *m_model = nullptr;
     gerbv_project_t *m_project = nullptr;
     bool m_updating = false;
+    QWidget *m_actionBar = nullptr;
+    bool m_columnsRestored = false;
 };
 
 #endif // LAYERLIST_H
