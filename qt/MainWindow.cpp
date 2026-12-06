@@ -37,6 +37,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontMetrics>
+#include <QFontDatabase>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -323,6 +324,10 @@ void MainWindow::createSidePane()
 void MainWindow::createStatusBar()
 {
     m_statusCoords = new QLabel(this);
+    // Monospaced digits: with a proportional font the Y coordinate jumps
+    // around whenever the X coordinate changes digit width.
+    m_statusCoords->setFont(
+        QFontDatabase::systemFont(QFontDatabase::FixedFont));
     // Pin the width to the widest possible mils string, like the GTK app.
     QFontMetrics metrics(m_statusCoords->font());
     m_statusCoords->setMinimumWidth(
