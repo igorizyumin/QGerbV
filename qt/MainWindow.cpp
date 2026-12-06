@@ -447,17 +447,17 @@ void MainWindow::createMenus()
     deleteAction->setShortcut(QKeySequence::Delete);
     deleteAction->setToolTip(tr("Delete selected objects"));
 
-    auto *alignMenu = m_editMenu->addMenu(tr("&Align layers"));
-    alignMenu->setToolTip(
+    m_alignMenu = m_editMenu->addMenu(tr("&Align layers"));
+    m_alignMenu->setToolTip(
         tr("Align two layers by two selected objects"));
     m_alignAction1 = new QAction(this);
     connect(m_alignAction1, &QAction::triggered, this,
             [this] { alignLayers(0); });
-    alignMenu->addAction(m_alignAction1);
+    m_alignMenu->addAction(m_alignAction1);
     m_alignAction2 = new QAction(this);
     connect(m_alignAction2, &QAction::triggered, this,
             [this] { alignLayers(1); });
-    alignMenu->addAction(m_alignAction2);
+    m_alignMenu->addAction(m_alignAction2);
     m_alignAction1->setEnabled(false);
     m_alignAction2->setEnabled(false);
 
@@ -1575,6 +1575,9 @@ void MainWindow::updateAlignPossibility()
         }
     }
     const bool possible = ids[0] >= 0 && ids[1] >= 0 && ids[0] != ids[1];
+    // GTK greyed the whole menu item out without a valid selection; opening
+    // an empty submenu confused users, so gate the menu itself.
+    m_alignMenu->setEnabled(possible);
     m_alignAction1->setEnabled(possible);
     m_alignAction2->setEnabled(possible);
     if (possible) {

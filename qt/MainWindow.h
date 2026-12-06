@@ -155,6 +155,7 @@ private:
     QActionGroup *m_toolGroup = nullptr;
     QMenu *m_layerMenu = nullptr;
     QMenu *m_editMenu = nullptr;
+    QMenu *m_alignMenu = nullptr;
     QAction *m_alignAction1 = nullptr;
     QAction *m_alignAction2 = nullptr;
 
