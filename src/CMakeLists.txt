@@ -10,12 +10,12 @@ target_sources(gerbv-lib INTERFACE
                 draw.c draw.h
                 drill.c drill.h
                 drill_stats.c drill_stats.h
-                export-drill.c
-                export-geda-pcb.c
+                export-drill.cpp
+                export-geda-pcb.cpp
                 export-image.c
                 export-svg.c export-svg.h
-                export-isel-drill.c
-                export-rs274x.c
+                export-isel-drill.cpp
+                export-rs274x.cpp
                 gerb_file.c gerb_file.h
                 gerb_image.c gerb_image.h
                 gerb_stats.c gerb_stats.h

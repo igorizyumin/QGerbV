@@ -12,10 +12,10 @@ set(GETTEXT_SOURCES
      ../src/draw.c
      ../src/drill.c
      ../src/drill_stats.c
-     ../src/export-drill.c
+     ../src/export-drill.cpp
      ../src/export-image.c
-     ../src/export-isel-drill.c
-     ../src/export-rs274x.c
+     ../src/export-isel-drill.cpp
+     ../src/export-rs274x.cpp
      ../src/gerb_file.c
      ../src/gerb_image.c
      ../src/gerb_stats.c
