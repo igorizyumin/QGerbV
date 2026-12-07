@@ -5,8 +5,8 @@
 
 add_library(gerbv-lib INTERFACE)
 target_sources(gerbv-lib INTERFACE
-                amacro.c amacro.h
-                csv.c csv.h csv_defines.h
+                amacro.cpp amacro.h
+                csv.cpp csv.h csv_defines.h
                 draw.c draw.h
                 drill.c drill.h
                 drill_stats.c drill_stats.h
@@ -23,7 +23,7 @@ target_sources(gerbv-lib INTERFACE
                 gerbv.c gerbv.h
                 pick-and-place.c pick-and-place.h
                 selection.c selection.h
-                tooltable.c)
+                tooltable.cpp)
 target_link_libraries(gerbv-lib INTERFACE compilation-flags config gettext_support)
 
 # DXF support, always using the bundled one

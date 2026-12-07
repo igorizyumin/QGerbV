@@ -70,6 +70,9 @@ For help with using the standalone Gerbv software, please refer to the man page
 
 #include <glib.h>
 #include <cairo.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #ifndef M_PI
 # define M_PI		3.14159265358979323846	/* pi */
@@ -1196,4 +1199,7 @@ static inline double max_double(double x, double y) { return x > y ? x : y; }
 }
 #endif
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* __GERBV_H__ */

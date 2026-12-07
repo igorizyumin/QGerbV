@@ -49,6 +49,9 @@ extern "C" {
 
 #include <stdio.h>
 /*#include "text.h"*/
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #if defined(USE_WCHAR)
 #define csv_row_parse csv_row_parse_wcs
@@ -67,4 +70,7 @@ LIBMBA_API int csv_row_fread(FILE *in, char *buf, size_t bn, char *row[], int nu
 }
 #endif
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* CSV_H */

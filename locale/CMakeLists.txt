@@ -8,7 +8,7 @@ get_filename_component(GERBV_BINARY_DIR "${CMAKE_BINARY_DIR}" ABSOLUTE)
 set(GETTEXT_SOURCES
      ${GERBV_BINARY_DIR}/config/authors.c
      ${GERBV_BINARY_DIR}/config/bugs.c
-     ../src/csv.c
+     ../src/csv.cpp
      ../src/draw.c
      ../src/drill.c
      ../src/drill_stats.c
@@ -22,7 +22,7 @@ set(GETTEXT_SOURCES
      ../src/gerber.c
      ../src/gerbv.c
      ../src/pick-and-place.c
-     ../src/tooltable.c
+     ../src/tooltable.cpp
     )
 
 # When we run the CMake gettext script it assumes the .po files are located at

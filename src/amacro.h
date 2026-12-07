@@ -28,6 +28,9 @@
 
 #ifndef AMACRO_H
 #define AMACRO_H
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -53,4 +56,7 @@ void print_program(gerbv_amacro_t *amacro);
 }
 #endif
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* AMACRO_H */

@@ -30,6 +30,9 @@
 #define GERB_FILE_H
 
 #include <stdio.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef struct file {
     FILE *fd;     /* File descriptor */
@@ -57,4 +60,7 @@ void gerb_fclose(gerb_file_t *fd);
  */
 char *gerb_find_file(char const * filename, char **paths);
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* GERB_FILE_H */
