@@ -13,7 +13,7 @@ target_sources(gerbv-lib INTERFACE
                 export-drill.cpp
                 export-geda-pcb.cpp
                 export-image.cpp
-                export-svg.c export-svg.h
+                export-svg.cpp export-svg.h
                 export-isel-drill.cpp
                 export-rs274x.cpp
                 gerb_file.cpp gerb_file.h
