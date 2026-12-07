@@ -1,0 +1,25 @@
+#
+# Characterization tests for the non-PNG export formats.
+#
+# Format:
+#
+# test_name | format | layout file(s) | [optional arguments to gerbv]
+#
+# test_name       - a single string with no spaces that identifies the test
+# format          - one of the -x/--export type names (svg, ps, pdf, dxf,
+#                   rs274x, drill, idrill, png)
+# layout file(s)  - list of files relative to the inputs directory; may be
+#                   empty when the extra arguments carry all inputs
+# extra arguments - passed through to gerbv; "inputs/" is rewritten to the
+#                   inputs directory
+#
+# The golden file for each test is golden_export/<test_name>.<format>.
+#
+export-svg-gerber     | svg    | test-aperture-polygon-flash-1.gbx |
+export-ps-gerber      | ps     | test-aperture-polygon-flash-1.gbx |
+export-pdf-gerber     | pdf    | test-aperture-polygon-flash-1.gbx |
+export-dxf-gerber     | dxf    | test-aperture-polygon-flash-1.gbx |
+export-rs274x-gerber  | rs274x | test-aperture-polygon-flash-1.gbx |
+export-drill-excellon | drill  | test-drill-spaces.exc |
+export-idrill         | idrill | test-drill-spaces.exc |
+export-svg-project    | svg    | | -p inputs/test-drill-trailing-zero-suppression.gvp

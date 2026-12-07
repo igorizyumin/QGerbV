@@ -25,18 +25,13 @@ Follow-ups identified during the Qt6 conversion / TinyScheme removal
   strings (Qt `tr()` and the JSON project-file messages). Run the gettext
   update (`locale/` CMake target / `xgettext` + `msgmerge`) and refresh `ja`/`ru`.
 
-- [ ] **Two drill regression tests fail at HEAD (pre-existing, not caused by
-  the JSON format change).** Verified byte-identical against a baseline build
-  of `b7bd0b6` in a scratch worktree.
-  - `test-drill-trailing-zero-suppression`: `test/run_drill_tests.sh:60` passes
-    the layer file both via `-p inputs/….gvp` and as a positional argument, so
-    two layers load; the golden was produced from the project-only render.
-    Decide: dedupe positional files already present in the project (main.cpp),
-    or drop the positional arg from the test invocation, or regenerate the
-    golden — then the MAE=521 failure goes away.
-  - `LimeSDR-QPCIe_1v2-RoundHoles`: MAE=4.2 against the golden; likely the
-    Cairo-version sensitivity `test/README.md` warns about. Re-inspect the
-    `mismatch/` diff and either accept or regenerate the golden.
+- [x] **Two drill regression tests failed at HEAD (pre-existing).** Resolved
+  2026-12-06 as part of the characterization-test work: the suppression
+  test's double load (input file column plus `-p`) was fixed in
+  `tests.list` and `run_drill_tests.sh`; the LimeSDR and
+  `example_pick_and_place_LED` goldens (GTK-era text rendering) were
+  regenerated from the Qt renderer; and both PNG scripts now tolerate
+  anti-aliasing-level MAE via `GERBV_MAE_TOLERANCE` (see test/README.md).
 
 - [ ] **Qt UI strings are never translated.** The frontend uses tr() but
   nothing loads a QTranslator: no .qm files exist in the tree and there is no

@@ -1,0 +1,33 @@
+IMF_PBL_V1.0
+
+; Please change this parameters to your needs
+; Don't forget to change the drill depth to
+; your PCB thickness
+
+; The normal movement velocity in 1/1000 mm/s
+VEL 5000
+
+; The fast movement velocity in 1/1000 mm/s
+FASTVEL 10000
+; The safety height in mm over the PCB for movement
+
+DRILLDEF S2000
+
+; Drill velocity of downwards movement in 1/1000 mm/s
+
+DRILLDEF V1000
+
+; The drill depth in 1/1000 mm
+
+DRILLDEF D1800 ; 1.5mm material + 0.3mm break through
+
+; DO NOT CHANGE THESE PARAMETERS!!
+
+DRILLDEF C1 P0
+
+; TOOL 11 - Diameter 1.270 mm
+GETTOOL 11
+DRILL X-02540 Y076200
+DRILL X000000 Y076200
+DRILL X002540 Y076200
+PROGEND

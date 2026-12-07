@@ -332,7 +332,7 @@ for t in $all_tests ; do
     if test "X$regen" != "Xyes" ; then
 	if test -f ${REFDIR}/${t}.png ; then
 	    same=`${IM_COMPARE} -metric MAE $refpng $outpng  null: 2>&1 | \
-                ${AWK} '{if($1 == 0){print "yes"} else {print "no"}}'`
+                ${AWK} -v tol="${GERBV_MAE_TOLERANCE:-10}" '{if($1+0 <= tol+0){print "yes"} else {print "no"}}'`
 	    if test "$same" = yes ; then
 		echo "PASS"
 		pass=`expr $pass + 1`

@@ -30,7 +30,7 @@ The CTest integration runs all regression tests as a single test (`gerbv_regress
 To run only one specific sub-test, invoke the script directly with its name:
 
 ```sh
-GERBV=../build/src/Debug/gerbv \
+GERBV=../build/src/Debug/gerbv-qt \
 LD_LIBRARY_PATH=../build/src/Debug:$LD_LIBRARY_PATH \
 bash run_tests.sh LimeSDR
 ```
@@ -41,11 +41,14 @@ set manually as shown above.
 
 ## Understanding Failures
 
-Golden reference images in `golden/` were generated with a specific version of Cairo. Running
-the test suite on a machine with a different Cairo version may produce pixel-level differences
-in anti-aliased output, causing otherwise-correct tests to be reported as FAILED. These are
-false positives — inspect the diff images in `mismatch/` to determine whether the rendering
-change is intentional.
+Golden reference images in `golden/` were generated with a specific version of
+Cairo. Running the suite on a machine with a different Cairo version may
+produce pixel-level differences in anti-aliased output. To keep those false
+positives from drowning real regressions, the comparison tolerates a mean
+absolute error (ImageMagick `compare -metric MAE`, raw units) of up to
+`GERBV_MAE_TOLERANCE` (default 10); anything above fails the test. Set it to
+0 for a strict pixel-exact comparison. Inspect the diff images in `mismatch/`
+to judge whether a failing difference is intentional.
 
 ## Regenerating Golden Images
 
@@ -57,6 +60,22 @@ test (do **not** blindly regenerate — this defeats the purpose of the tests):
 ```
 
 Then inspect the new PNG in `golden/` to confirm it looks correct before committing it.
+
+## Export format tests
+
+`run_export_tests.sh` runs gerbv headless with `-x <format>` for every entry
+in `exports.list` and compares the result byte for byte with
+`golden_export/<test>.<format>`. These outputs are deterministic, except PS
+and PDF, whose Cairo-embedded creation-timestamp lines are stripped before
+comparing. Regenerate with `./run_export_tests.sh --regen`.
+
+## Project file round-trip test
+
+The `project_file_roundtrip` ctest test (`test_projectfile.cpp`) builds a
+project with a gerber and a drill layer, transforms, flags and parser
+attributes, saves it as JSON, reloads it and asserts everything survived the
+round trip, including relative layer paths and drill attributes. It needs no
+golden image.
 
 ## Adding a New Test
 

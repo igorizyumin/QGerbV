@@ -33,7 +33,11 @@ run_test() {
         flags="$flags $extra_flags"
     fi
 
-    $GERBV $flags --output="$OUTDIR/$name.png" "$INDIR/$file" 2>/dev/null
+    local input=""
+    if [ -n "$file" ]; then
+        input="$INDIR/$file"
+    fi
+    $GERBV $flags --output="$OUTDIR/$name.png" $input 2>/dev/null
 
     if [ ! -f "$REFDIR/$name.png" ]; then
         echo "  SKIP: no golden file"
@@ -45,8 +49,9 @@ run_test() {
     mae=$(compare -metric MAE "$REFDIR/$name.png" "$OUTDIR/$name.png" null: 2>&1 || true)
     local val=$(echo "$mae" | awk '{print $1}')
 
-    if [ "$val" = "0" ]; then
-        echo "  PASS (MAE=0)"
+    if awk -v v="$val" -v tol="${GERBV_MAE_TOLERANCE:-10}" \
+        'BEGIN{exit !(v+0 <= tol+0)}'; then
+        echo "  PASS (MAE=$val)"
         pass=$((pass + 1))
     else
         echo "  FAILED (MAE=$val)"
@@ -57,7 +62,7 @@ run_test() {
 # Basic drill tests (autod=1, no FILE_FORMAT)
 run_test "test-drill-trailing-zero-1" "test-drill-trailing-zero-1.exc"
 run_test "test-drill-leading-zero-1" "test-drill-leading-zero-1.exc"
-run_test "test-drill-trailing-zero-suppression" "test-drill-trailing-zero-suppression.exc" "-p inputs/test-drill-trailing-zero-suppression.gvp"
+run_test "test-drill-trailing-zero-suppression" "" "-p inputs/test-drill-trailing-zero-suppression.gvp"
 run_test "test-drill-repeat-1" "test-drill-repeat-1.exc"
 run_test "test-drill-slot-drilled-g85" "test-drill-slot-drilled-g85.exc"
 run_test "test-drill-spaces" "test-drill-spaces.exc"

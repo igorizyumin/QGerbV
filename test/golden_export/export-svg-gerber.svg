@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="11" height="12" viewBox="0 0 11 12">
+<defs>
+  <style>
+    .c0{fill:rgb(115,115,222);}
+    .c1{fill:rgb(0,0,0);}
+  </style>
+</defs>
+<g transform="translate(2.072,9.91) scale(72,-72)">
+  <g fill-rule="evenodd">
+    <g>
+      <g>
+      </g>
+      <g>
+        <polygon class="c0" points="0.025,0 -0.012,0.022 -0.013,-0.022"/>
+        <polygon class="c0" points="0.118,-0.018 0.124,0.006 0.106,0.024 0.082,0.018 0.076,-0.006 0.094,-0.024"/>
+        <circle class="c1" cx="0.1" cy="0" r="0.018"/>
+        <polygon class="c0" points="0.018,0.108 0.01,0.117 -0.002,0.12 -0.014,0.115 -0.02,0.104 -0.018,0.092 -0.01,0.083 0.002,0.08 0.014,0.085 0.02,0.096"/>
+        <rect class="c1" x="-0.013" y="0.088" width="0.025" height="0.025"/>
+        <polygon class="c0" points="0.118,0.072 0.124,0.096 0.106,0.114 0.082,0.108 0.076,0.084 0.094,0.066"/>
+        <circle class="c1" cx="0.1" cy="0.09" r="0.018"/>
+        <polygon class="c0" points="0.118,0.092 0.124,0.116 0.106,0.134 0.082,0.128 0.076,0.104 0.094,0.086"/>
+        <circle class="c1" cx="0.1" cy="0.11" r="0.018"/>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>
