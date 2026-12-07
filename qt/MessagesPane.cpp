@@ -11,7 +11,7 @@
 #include "LogHub.h"
 #include <QTextCursor>
 
-#include <glib.h>
+#include "gerbv_log.h"
 
 MessagesPane::MessagesPane(QWidget *parent)
     : QTextEdit(parent)
@@ -31,19 +31,19 @@ MessagesPane::MessagesPane(QWidget *parent)
 
 QColor MessagesPane::colorForLevel(int level)
 {
-    if (level & (G_LOG_LEVEL_ERROR | G_LOG_LEVEL_CRITICAL)) {
+    if (level & (GERBV_LOG_ERROR | GERBV_LOG_CRITICAL)) {
         return QColor(Qt::red);
     }
-    if (level & G_LOG_LEVEL_WARNING) {
+    if (level & GERBV_LOG_WARNING) {
         return QColor(QStringLiteral("darkred"));
     }
-    if (level & G_LOG_LEVEL_MESSAGE) {
+    if (level & GERBV_LOG_MESSAGE) {
         return QColor(QStringLiteral("darkblue"));
     }
-    if (level & G_LOG_LEVEL_INFO) {
+    if (level & GERBV_LOG_INFO) {
         return QColor(QStringLiteral("darkgreen"));
     }
-    if (level & G_LOG_LEVEL_DEBUG) {
+    if (level & GERBV_LOG_DEBUG) {
         return QColor(QStringLiteral("saddlebrown"));
     }
     return QColor(Qt::black);

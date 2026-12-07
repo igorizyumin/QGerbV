@@ -1517,8 +1517,8 @@ void MainWindow::verticalScrolled(int value)
 
 void MainWindow::logMessage(int level, const QString & /*text*/)
 {
-    if (level & (G_LOG_LEVEL_ERROR | G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_WARNING
-                 | G_LOG_LEVEL_MESSAGE)) {
+    if (level & (GERBV_LOG_ERROR | GERBV_LOG_CRITICAL | GERBV_LOG_WARNING
+                 | GERBV_LOG_MESSAGE)) {
         showMessagesPanel();
     }
 }
@@ -1699,7 +1699,7 @@ void MainWindow::runBenchmark()
     }
 
     auto log = [this](const QString &text) {
-        m_messages->appendMessage(G_LOG_LEVEL_MESSAGE, text);
+        m_messages->appendMessage(GERBV_LOG_MESSAGE, text);
         showMessagesPanel();
     };
 
@@ -1789,18 +1789,18 @@ void MainWindow::showObjectProperties()
             || net->aperture_state == GERBV_APERTURE_STATE_ON
             || net->aperture_state == GERBV_APERTURE_STATE_FLASH;
         if (i != 0 && spaced) {
-            m_messages->appendMessage(G_LOG_LEVEL_MESSAGE, QString());
+            m_messages->appendMessage(GERBV_LOG_MESSAGE, QString());
         }
         const QStringList lines =
             objectReport::build(static_cast<gerbv_net_t *>(item.net),
                                static_cast<gerbv_image_t *>(item.image),
                                m_project, m_unit);
         for (const QString &line : lines) {
-            m_messages->appendMessage(G_LOG_LEVEL_MESSAGE, line);
+            m_messages->appendMessage(GERBV_LOG_MESSAGE, line);
         }
     }
     m_messages->appendMessage(
-        G_LOG_LEVEL_MESSAGE,
+        GERBV_LOG_MESSAGE,
         QStringLiteral("---------------------------------------"));
 }
 

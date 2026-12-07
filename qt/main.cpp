@@ -106,26 +106,25 @@ bool parsePair(const QString &arg, double *first, double *second)
 FILE *g_logFile = nullptr;
 bool g_quiet = false;
 
-void fileLogHandler(const char * /*domain*/, int level, const char *message,
-                    void * /*userData*/)
+void fileLogHandler(void * /*userData*/, int level, const char *message)
 {
     if (!g_logFile) {
         return;
     }
-    if (g_quiet && !(level & (G_LOG_LEVEL_ERROR | G_LOG_LEVEL_CRITICAL
-                              | G_LOG_LEVEL_WARNING))) {
+    if (g_quiet && !(level & (GERBV_LOG_ERROR | GERBV_LOG_CRITICAL
+                              | GERBV_LOG_WARNING))) {
         return;
     }
     const char *prefix = "note: ";
-    if (level & G_LOG_LEVEL_ERROR) {
+    if (level & GERBV_LOG_ERROR) {
         prefix = "error: ";
-    } else if (level & G_LOG_LEVEL_CRITICAL) {
+    } else if (level & GERBV_LOG_CRITICAL) {
         prefix = "fatal: ";
-    } else if (level & G_LOG_LEVEL_WARNING) {
+    } else if (level & GERBV_LOG_WARNING) {
         prefix = "warning: ";
-    } else if (level & G_LOG_LEVEL_MESSAGE) {
+    } else if (level & GERBV_LOG_MESSAGE) {
         prefix = "info: ";
-    } else if (level & G_LOG_LEVEL_INFO) {
+    } else if (level & GERBV_LOG_INFO) {
         prefix = "info: ";
     }
     std::fprintf(g_logFile, "%s%s\n", prefix, message ? message : "");
@@ -141,9 +140,6 @@ int main(int argc, char *argv[])
     app.setApplicationDisplayName(QStringLiteral("gerbv"));
     app.setOrganizationName(QStringLiteral("gerbv"));
     app.setApplicationVersion(QString::fromUtf8(GERBV_VERSION_STRING));
-
-    // Capture parse warnings emitted before the GUI exists.
-    LogHub::instance().install();
 
     QString exportTypeNames;
     for (int i = 0; i < gerbvExport::kTypeCount; ++i) {
@@ -252,6 +248,11 @@ int main(int argc, char *argv[])
                                  QStringLiteral("[file...]"));
     parser.process(app);
 
+    if (!parser.isSet(exportOption)) {
+        // Capture parse warnings emitted before the GUI exists.
+        LogHub::instance().install();
+    }
+
     // Layer palette: CLI defaults, overridden by -f like the old main.c.
     LayerColor palette[kNumDefaultColors];
     std::copy(std::begin(kDefaultColors), std::end(kDefaultColors),
@@ -282,9 +283,7 @@ int main(int argc, char *argv[])
                          qUtf8Printable(parser.value(logOption)));
             return 1;
         }
-        g_log_set_handler(nullptr, G_LOG_LEVEL_MASK,
-                          reinterpret_cast<GLogFunc>(&fileLogHandler),
-                          nullptr);
+        gerbv_log_set_handler(&fileLogHandler, nullptr);
     }
     g_quiet = parser.isSet(quietOption);
 

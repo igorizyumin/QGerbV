@@ -8,7 +8,7 @@
 
 #include "LogHub.h"
 
-#include <glib.h>
+#include "gerbv_log.h"
 
 #include <QMessageBox>
 
@@ -32,19 +32,17 @@ void LogHub::install()
         return;
     }
     installed = true;
-    g_log_set_handler(nullptr, G_LOG_LEVEL_MASK,
-                      reinterpret_cast<GLogFunc>(&LogHub::glibHandler),
-                      nullptr);
+    gerbv_log_set_handler(&LogHub::logBridge, nullptr);
 }
 
-void LogHub::glibHandler(const char * /*domain*/, int level,
-                         const char *message, void * /*userData*/)
+void LogHub::logBridge(void * /*userData*/, int level,
+                      const char *message)
 {
     LogHub &hub = instance();
     const QString text = QString::fromUtf8(message ? message : "");
     hub.m_buffer.append(LogMessage{level, text});
 
-    if (level & G_LOG_FLAG_FATAL) {
+    if (level & GERBV_LOG_FATAL_FLAG) {
         QMessageBox::critical(
             nullptr, QStringLiteral("Fatal Error"),
             QObject::tr("Fatal error: %1\n\nGerbv will be closed now!").arg(text));

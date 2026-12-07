@@ -70,6 +70,7 @@ For help with using the standalone Gerbv software, please refer to the man page
 
 #include <glib.h>
 #include <cairo.h>
+#include "gerbv_log.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -123,11 +124,12 @@ extern "C" {
 #define DEG2RAD(d) ((d)*M_PI/180.0)
 #define RAD2DEG(r) ((r)*180.0*M_1_PI)
 
-#define GERB_FATAL_ERROR(...) g_log(NULL, G_LOG_LEVEL_ERROR, __VA_ARGS__)
-#define GERB_COMPILE_ERROR(...)  g_log(NULL, G_LOG_LEVEL_CRITICAL, __VA_ARGS__)
-#define GERB_COMPILE_WARNING(...)  g_log(NULL, G_LOG_LEVEL_WARNING, __VA_ARGS__)
-#define GERB_MESSAGE(...)  g_log(NULL, G_LOG_LEVEL_MESSAGE, __VA_ARGS__)
-#define GERB_NOTE(...)  g_log(NULL, G_LOG_LEVEL_INFO, __VA_ARGS__)
+
+#define GERB_FATAL_ERROR(...)  gerbv_log_write(GERBV_LOG_ERROR, __VA_ARGS__)
+#define GERB_COMPILE_ERROR(...)  gerbv_log_write(GERBV_LOG_CRITICAL, __VA_ARGS__)
+#define GERB_COMPILE_WARNING(...)  gerbv_log_write(GERBV_LOG_WARNING, __VA_ARGS__)
+#define GERB_MESSAGE(...)  gerbv_log_write(GERBV_LOG_MESSAGE, __VA_ARGS__)
+#define GERB_NOTE(...)  gerbv_log_write(GERBV_LOG_INFO, __VA_ARGS__)
 
 /*! The aperture macro commands */  
 typedef enum {GERBV_OPCODE_NOP, /*!< no operation */

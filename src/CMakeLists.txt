@@ -21,6 +21,7 @@ target_sources(gerbv-lib INTERFACE
                 gerb_stats.cpp gerb_stats.h
                 gerber.cpp gerber.h
                 gerbv.cpp gerbv.h
+                gerbv_log.cpp gerbv_log.h
                 pick-and-place.cpp pick-and-place.h
                 selection.cpp selection.h
                 tooltable.cpp)

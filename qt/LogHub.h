@@ -5,9 +5,9 @@
 // (at your option) any later version.
 
 /** \file LogHub.h
-    \brief Bridges GLib logging (GERB_MESSAGE & friends) into the Qt UI.
+    \brief Bridges libgerbv logging (GERB_MESSAGE & friends) into the Qt UI.
 
-    Replaces the old g_log_set_handler plumbing in callbacks.c: messages are
+    Messages are
     buffered from startup (so parse warnings before the GUI exists are not
     lost) and re-broadcast as Qt signals. */
 
@@ -18,7 +18,7 @@
 #include <QVector>
 
 struct LogMessage {
-    int level; ///< GLib log level flags
+    int level; ///< gerbv log level flags
     QString text;
 };
 
@@ -39,8 +39,7 @@ signals:
 
 private:
     explicit LogHub(QObject *parent = nullptr);
-    static void glibHandler(const char *domain, int level, const char *message,
-                            void *userData);
+    static void logBridge(void *userData, int level, const char *message);
 
     QVector<LogMessage> m_buffer;
 };
