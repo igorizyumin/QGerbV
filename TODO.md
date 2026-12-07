@@ -37,3 +37,10 @@ Follow-ups identified during the Qt6 conversion / TinyScheme removal
   - `LimeSDR-QPCIe_1v2-RoundHoles`: MAE=4.2 against the golden; likely the
     Cairo-version sensitivity `test/README.md` warns about. Re-inspect the
     `mismatch/` diff and either accept or regenerate the golden.
+
+- [ ] **Qt UI strings are never translated.** The frontend uses tr() but
+  nothing loads a QTranslator: no .qm files exist in the tree and there is no
+  lupdate/lrelease step, so ja/ru cover only libgerbv messages (gettext .po)
+  while the window chrome stays English. Add lupdate/lrelease for qt/ plus a
+  QTranslator load in main.cpp (or wire tr() strings into the gettext catalog
+  if one mechanism is preferred).
