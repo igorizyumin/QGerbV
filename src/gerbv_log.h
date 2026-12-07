@@ -48,6 +48,12 @@ std::string gerbv_format(const char *fmt, ...)
 
 /// XML-escape text (& < > " ').
 std::string gerbv_xml_escape(const char *text);
+
+/// True when text is valid UTF-8 (NUL-terminated).
+bool gerbv_is_utf8(const char *text);
+
+/// Convert Latin-1 (ISO-8859-1) text to UTF-8.
+std::string gerbv_latin1_to_utf8(const char *text);
 #endif
 
 #endif /* GERBV_LOG_H */

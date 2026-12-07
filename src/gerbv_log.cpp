@@ -104,3 +104,55 @@ std::string gerbv_xml_escape(const char *text)
     }
     return out;
 }
+
+bool gerbv_is_utf8(const char *text)
+{
+    const unsigned char *p = reinterpret_cast<const unsigned char *>(text);
+    while (*p) {
+	unsigned char c = *p++;
+	if (c < 0x80) {
+	    continue;
+	}
+	int extra;
+	unsigned int min;
+	if ((c & 0xE0) == 0xC0) {
+	    extra = 1;
+	    min = 0x80;
+	} else if ((c & 0xF0) == 0xE0) {
+	    extra = 2;
+	    min = 0x800;
+	} else if ((c & 0xF8) == 0xF0) {
+	    extra = 3;
+	    min = 0x10000;
+	} else {
+	    return false;
+	}
+	unsigned int code = c & (0xFF >> (extra + 1));
+	while (extra-- > 0) {
+	    unsigned char cont = *p++;
+	    if ((cont & 0xC0) != 0x80) {
+		return false;
+	    }
+	    code = (code << 6) | (cont & 0x3F);
+	}
+	if (code < min || code > 0x10FFFF || (code & 0xFFFFF800) == 0xD800) {
+	    return false;
+	}
+    }
+    return true;
+}
+
+std::string gerbv_latin1_to_utf8(const char *text)
+{
+    std::string out;
+    for (const unsigned char *p =
+	    reinterpret_cast<const unsigned char *>(text); *p; p++) {
+	if (*p < 0x80) {
+	    out += static_cast<char>(*p);
+	} else {
+	    out += static_cast<char>(0xC0 | (*p >> 6));
+	    out += static_cast<char>(0x80 | (*p & 0x3F));
+	}
+    }
+    return out;
+}
