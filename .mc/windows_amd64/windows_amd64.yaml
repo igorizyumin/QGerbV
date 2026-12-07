@@ -12,7 +12,7 @@ install:
 
  # Runtime dependencies
  - mingw64-cairo-static
- - mingw64-gtk2-static
+ - mingw-w64-ucrt-x86_64-qt6-base
 
  # Test dependencies
  - ImageMagick

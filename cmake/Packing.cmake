@@ -54,7 +54,7 @@ endif()
 # For non-standard install prefixes like /opt/*, we hardcode the dependencies
 if(CPACK_PACKAGING_INSTALL_PREFIX MATCHES "^/opt/")
     # Hardcoded dependencies for Debian packages with /opt prefix
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libgtk2.0-0, libglib2.0-0, libcairo2, libc6, libdxflib3")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libglib2.0-0, libcairo2, libc6, libdxflib3")
 else()
     # Use automatic dependency detection for standard prefixes
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS YES) # Requires dpkg-shlibdeps

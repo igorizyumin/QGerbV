@@ -229,7 +229,7 @@ Use cases:
 ====
 gerbv starts.  Global variable screen is declared.
  main() called.   Sets up screen.  Handles command line flags.
-Inits GTK, then goes into GTK event loop.
+Inits the GUI, then goes into the Qt event loop.
 
 User does "file -> open Gerber(s)".  Callback XXXX is called.  It
 calls open_image to open the Gerber file.  Then redraw_pixmap is called

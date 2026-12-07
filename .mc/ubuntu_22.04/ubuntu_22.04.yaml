@@ -11,7 +11,7 @@ install:
  - gpg
 
  # Runtime dependencies
- - libgtk2.0-dev
+ - qt6-base-dev
  - libcairo2-dev
 
  # Test dependencies

@@ -22,7 +22,7 @@
 #include <QStringList>
 #include <QTimer>
 
-#include "project.h"
+#include "ProjectFile.h"
 
 #include <gerbv.h>
 
@@ -300,10 +300,7 @@ int main(int argc, char *argv[])
     }
 
     gerbv_project_t *project = gerbv_create_project();
-    mainProject = project;
-
-    // The scheme backend resolves init.scm relative to the executable
-    // (the old main.c set these from argv[0]).
+    // Executable-relative paths, like the old main.c.
     project->execname = g_strdup(argv[0]);
     project->execpath = g_path_get_dirname(argv[0]);
 
@@ -350,8 +347,12 @@ int main(int argc, char *argv[])
     }
 
     if (parser.isSet(projectOption)) {
-        gerbv_open_project_from_filename(
-            project, parser.value(projectOption).toUtf8().data());
+        QString projectError;
+        if (!projectfile::open(project, parser.value(projectOption),
+                               &projectError)) {
+            std::fprintf(stderr, "%s\n", qUtf8Printable(projectError));
+            return 1;
+        }
     }
 
     // Initial rotation / mirroring applied to all loaded layers, like the

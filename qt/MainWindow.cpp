@@ -15,7 +15,7 @@
 #include "FormatDialog.h"
 #include "common.h"
 #include "ObjectReport.h"
-#include "project.h"
+#include "ProjectFile.h"
 #include "selection.h"
 #include "LayerList.h"
 #include "LogHub.h"
@@ -199,9 +199,9 @@ MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
             [this] { m_view->refresh(); });
 
     s_instance = this;
-    gerbv_render_type_changed_hook = &MainWindow::renderTypeHook;
 
     restoreSettings();
+    renderTypeHook(project->renderType);
     if (m_initialSize.isValid()) {
         resize(m_initialSize);
     }
@@ -900,15 +900,19 @@ void MainWindow::openFiles(const QStringList &filenames)
     }
 
     for (const QString &filename : filenames) {
-        QByteArray path = filename.toUtf8();
-        gboolean isProject = FALSE;
-        project_is_gerbv_project(path.constData(), &isProject);
-        if (isProject) {
-            gerbv_open_project_from_filename(m_project, path.data());
-            g_free(m_project->path);
-            m_project->path = g_path_get_dirname(path.constData());
+        if (projectfile::isGerbvProject(filename)) {
+            QString error;
+            if (projectfile::open(m_project, filename, &error)) {
+                g_free(m_project->path);
+                m_project->path =
+                    g_path_get_dirname(filename.toUtf8().constData());
+                renderTypeHook(m_project->renderType);
+            } else {
+                QMessageBox::warning(this, tr("Gerbv Alert"), error);
+            }
             continue;
         }
+        QByteArray path = filename.toUtf8();
 
         int existingIndex = -1;
         for (int i = 0; i < existing.size(); ++i) {
@@ -1031,7 +1035,10 @@ void MainWindow::saveProject()
         saveProjectAs();
         return;
     }
-    gerbv_save_project_from_filename(m_project, m_project->project);
+    QString error;
+    if (!projectfile::save(m_project, &error)) {
+        QMessageBox::warning(this, tr("Gerbv Alert"), error);
+    }
 }
 
 void MainWindow::saveProjectAs()
@@ -1046,8 +1053,11 @@ void MainWindow::saveProjectAs()
     if (filename.isEmpty()) {
         return;
     }
-    gerbv_save_as_project_from_filename(m_project,
-                                        filename.toUtf8().data());
+    QString error;
+    if (!projectfile::saveAs(m_project, filename, &error)) {
+        QMessageBox::warning(this, tr("Gerbv Alert"), error);
+        return;
+    }
     updateTitle();
 }
 

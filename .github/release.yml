@@ -11,6 +11,6 @@ changelog:
     - title: Buildsystem (CMake/CTest/CPack/etc)
       labels: [ buildsystem ]
     - title: Platform support
-      labels: [ Windows, GTK3/GTK4 ]
+      labels: [ Windows, Qt6 ]
     - title: Other changes
       labels: [ "*" ]

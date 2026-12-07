@@ -120,7 +120,7 @@ private:
     bool confirmDeleteObjects();
     void updateStatusCoords();
     static QString statusHintForTool(BoardView::Tool tool);
-    /// Scheme-backend hook (gerbv_render_type_changed_hook).
+    /// Applies a render type to the view and the render-type combo.
     static void renderTypeHook(int renderType);
     static MainWindow *s_instance;
 

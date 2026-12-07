@@ -31,12 +31,11 @@ To run only one specific sub-test, invoke the script directly with its name:
 
 ```sh
 GERBV=../build/src/Debug/gerbv \
-GERBV_SCHEMEINIT=../src \
 LD_LIBRARY_PATH=../build/src/Debug:$LD_LIBRARY_PATH \
 bash run_tests.sh LimeSDR
 ```
 
-**Note:** When running via CTest, `GERBV`, `GERBV_SCHEMEINIT`, and `LD_LIBRARY_PATH` are set
+**Note:** When running via CTest, `GERBV` and `LD_LIBRARY_PATH` are set
 automatically. For direct shell invocation (both full run and single sub-test) they must be
 set manually as shown above.
 

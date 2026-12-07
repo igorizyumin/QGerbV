@@ -31,8 +31,6 @@ find_package(Intl) # Removed REQUIRED since it will fail on Mingw where it seems
 include(GNUInstallDirs)
 set(DATADIR "${CMAKE_INSTALL_FULL_DATADIR}/${CMAKE_PROJECT_NAME}")
 set(LOCALEDIR "${CMAKE_INSTALL_FULL_LOCALEDIR}")
-set(SCMSUBDIR "scheme")
-set(BACKEND_DIR "${DATADIR}/${SCMSUBDIR}")
 
 add_library(compilation-flags INTERFACE)
 target_compile_options(compilation-flags INTERFACE -Wall -Wimplicit-fallthrough -O3 -Wno-deprecated-declarations)
@@ -46,8 +44,6 @@ endif()
 target_compile_definitions(compilation-flags INTERFACE "GERBV_DATADIR=\"${DATADIR}\"")
 target_compile_definitions(compilation-flags INTERFACE "GERBV_LOCALEDIR=\"${LOCALEDIR}\"")
 target_compile_definitions(compilation-flags INTERFACE "GERBV_BINDIR=\"${CMAKE_INSTALL_FULL_BINDIR}\"")
-target_compile_definitions(compilation-flags INTERFACE "GERBV_SCMSUBDIR=\"${SCMSUBDIR}\"")
-target_compile_definitions(compilation-flags INTERFACE "GERBV_BACKEND_DIR=\"${BACKEND_DIR}\"")
 
 if(NOT WIN32 AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     # set CMAKE_INSTALL_PREFIX with -D parameter to cmake

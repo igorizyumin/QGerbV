@@ -1,4 +1,3 @@
-gerbv_project  *mainProject    /* global variable */
   gchar *path    /* current working directory from which to load files */
   gchar *project   /* Name of current project. */
   int curr_index    /* currently active layer */
@@ -39,23 +38,6 @@ gerbv_project  *mainProject    /* global variable */
       gerbv_layer_t *layers /* linked list of layers.  Is this because you can have multiple layers in one Gerber file? */
         gerbv_polarity
         gchar *name /*This is name from %LN in Gerber file*/
-
-
-gerbv_screen_t screen /* Global variable: hold info about what's displayed on the screen */
-  GtkWidget *drawing_area;
-  GdkPixmap *pixmap;
-  win  /* struct holding the GUI */
-  statusbar
-  int selected_layer
-  gerbv_selection_info_t selectionInfo
-    gerbv_selection_t type
-    GArray *selectedNodeArray   /* Holds text list of selected items.  Access using GLib methods. */
-      gchar *data;
-      guint len;
-  gerbv_state_t state
-  gerbv_tool_t tool
-  gerbv_gui_unit_t unit
-
 
 
 gerbv_selection_item_t  /*Defines sItem, the result of indexing into the selectedNodeArray*/

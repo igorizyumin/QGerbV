@@ -58,15 +58,12 @@ WEBSITE_DIRECTORY='gerbv.github.io/ci'
 TEMPORARY_DIRECTORY=`mktemp -d`
 
 "${CP}" 'COPYING' "${TEMPORARY_DIRECTORY}"
-"${CP}" 'thirdparty/tinyscheme/COPYING' "${TEMPORARY_DIRECTORY}/COPYING.tinyscheme"
-"${CP}" 'thirdparty/tinyscheme/init.scm' "${TEMPORARY_DIRECTORY}"
 "${CP}" 'build-macos-clang/src/Debug/gerbv' "${TEMPORARY_DIRECTORY}"
 "${FIND}" 'build-macos-clang/src/Debug' -name 'libgerbv*.dylib' -exec "${CP}" {} "${TEMPORARY_DIRECTORY}" \;
 
 # Iteratively discover dylib dependencies using otool, filtering out macOS
 # system libraries. otool -L outputs lines like:
-#
-#     /opt/homebrew/lib/libgtk-x11-2.0.0.dylib (compatibility ...)
+#     /opt/homebrew/lib/libQt6Core.dylib (compatibility ...)
 #     /usr/lib/libSystem.B.dylib (compatibility ...)
 #
 # We keep only non-system libraries and resolve them recursively until no new

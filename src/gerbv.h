@@ -26,7 +26,6 @@
 //! \example example3.c
 //! \example example4.c
 //! \example example5.c
-//! \example example6.c
 
 //! \defgroup gerbv Gerbv
 //! @{ Gerbv program @}
@@ -773,15 +772,6 @@ typedef struct {
   gchar *project;     /*!< the default name for the private project file */
   gboolean use_cairo_svg; /*!< TRUE to use Cairo's SVG surface instead of the optimized writer */
 } gerbv_project_t;
-
-/*!  The global "current project", used by the scheme backend and the
-    frontends. Owned by the frontend, NULL until created. */
-extern gerbv_project_t *mainProject;
-
-/*!  Hook invoked when the scheme backend asks for a render type change;
-    the frontend assigns it (NULL when unset). */
-extern void (*gerbv_render_type_changed_hook)(int renderType);
-
 
 /*! Color of layer */
 typedef struct{

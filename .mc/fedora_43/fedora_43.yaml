@@ -12,7 +12,7 @@ install:
 
  # Runtime dependencies
  - cairo-devel
- - gtk2-devel
+ - qt6-qtbase-devel
 
  # Test dependencies
  - ImageMagick

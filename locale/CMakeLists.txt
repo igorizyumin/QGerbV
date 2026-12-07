@@ -12,7 +12,6 @@ set(GETTEXT_SOURCES
      ../src/draw.c
      ../src/drill.c
      ../src/drill_stats.c
-     ../thirdparty/tinyscheme/dynload.c
      ../src/export-drill.c
      ../src/export-image.c
      ../src/export-isel-drill.c
@@ -23,7 +22,6 @@ set(GETTEXT_SOURCES
      ../src/gerber.c
      ../src/gerbv.c
      ../src/pick-and-place.c
-     ../src/project.c
      ../src/tooltable.c
     )
 

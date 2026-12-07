@@ -1,15 +1,58 @@
-(gerbv-file-version! "2.0A")
-(define-layer! 0 (cons 'filename "test-drill-trailing-zero-suppression.exc")
-	(cons 'visible #t)
-	(cons 'color #(29555 29555 57054))
-	(cons 'attribs (list
-		(list 'autodetect 'Boolean 0)
-		(list 'zero_suppression 'Enum 2)
-		(list 'units 'Enum 1)
-		(list 'digits 'Integer 3)
-	))
-)
-(define-layer! -1 (cons 'filename "")
-	(cons 'color #(0 0 0))
-)
-(set-render-type! 0)
+{
+    "format": "gerbv-project",
+    "version": 1,
+    "renderType": 0,
+    "background": {
+        "red": 0,
+        "green": 0,
+        "blue": 0
+    },
+    "layers": [
+        {
+            "file": "test-drill-trailing-zero-suppression.exc",
+            "color": {
+                "red": 29555,
+                "green": 29555,
+                "blue": 57054
+            },
+            "alpha": 45489,
+            "inverted": false,
+            "visible": true,
+            "translate": [
+                0.0,
+                0.0
+            ],
+            "rotation": 0.0,
+            "scale": [
+                1.0,
+                1.0
+            ],
+            "mirror": [
+                false,
+                false
+            ],
+            "attributes": [
+                {
+                    "name": "autodetect",
+                    "type": "Boolean",
+                    "value": 0
+                },
+                {
+                    "name": "zero_suppression",
+                    "type": "Enum",
+                    "value": 2
+                },
+                {
+                    "name": "units",
+                    "type": "Enum",
+                    "value": 1
+                },
+                {
+                    "name": "digits",
+                    "type": "Integer",
+                    "value": 3
+                }
+            ]
+        }
+    ]
+}

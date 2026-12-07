@@ -114,40 +114,6 @@ or
 .B --export=svg
 .
 
-.SS GTK Options
-.BI --gtk-module= MODULE
-Load an additional GTK module
-.TP
-.BI --g-fatal-warnings
-Make all warnings fatal
-.TP
-.BI --gtk-debug= FLAGS
-GTK debugging flags to set
-.TP
-.BI --gtk-no-debug= FLAGS
-GTK debugging flags to unset
-.TP
-.BI --gdk-debug= FLAGS
-GDK debugging flags to set
-.TP
-.BI --gdk-no-debug= FLAGS
-GDK debugging flags to unset
-.TP
-.BI --display= DISPLAY
-X display to use
-.TP
-.BI --sync
-Make X call synchronous
-.TP
-.BI --no-xshm
-Don't use X shared memory extension
-.TP
-.BI --name= NAME
-Program name as used by the window manager
-.TP
-.BI --class= CLASS
-Program class as used by the window manager
-
 .SH GENERAL
 When you start gerbv you can give the files to be loaded on the command line,
 either as each file separated with a space or by using wildcards. You can also
@@ -209,10 +175,6 @@ in the Gerber files, the statusbar will show (0,0) at the same place.
 When you load several Gerber files, you can display them "on top of each other",
 i.e. superimposing. With the default Cairo renderer, each layer is drawn with
 per-layer alpha transparency, producing a natural stacked view.
-.PP
-The legacy GDK renderer also supports compositing modes: copy (default, opaque
-stacking), xor, and invert. These correspond to GDK drawing functions and are
-selectable from the View menu when using the GDK renderer.
 
 .SH PROJECTS
 gerbv can also handle projects. A project consist of bunch of 
@@ -223,17 +185,13 @@ you want, set all the colors etc and do a "Save Project As...".
 You load a project either from the menu bar or by using the commandline 
 switches \-p or \-\-project.
 
-Currently there is a limit in that the project file must be in the same
-directory as the Gerber files to be loaded.
-
-.SH SCHEME
-The project files are simple Scheme programs that is interpreted by a
-built in Scheme interpreter. The Scheme interpreter is TinyScheme and
-needs a Scheme program called init.scm to initialize itself. The search
-path for init.scm is (in the following order) 
-@BACKEND_DIR@, the directory with the executable
-gerbv, the directory gerbv was invoked from and finally
-according to the environment variable GERBV_SCHEMEINIT.
+.SH "PROJECT FILE FORMAT"
+The project file is a JSON document parsed with Qt's QJsonDocument. It
+stores the background color, the render type and, per layer, the file
+name, color, alpha, visibility, inversion, transform and file attributes.
+See doc/projectfiles.txt for the full layout.
+Layer file names are stored relative to the project file's directory
+when possible; absolute names are used as-is.
 
 .SH "TOOLS FILE"
 Not every Excellon drill file is self-sufficient. Some CADs produce .drd
@@ -292,11 +250,6 @@ Supported comma separated file (CSV) with fixed order of data:
 Units can be specified in format "# X,Y in mils." or as suffix for
 X/Y-coordinates, i.e ",10mil,". Supported units: in, mil, cmil, dmil, km, m,
 dm, cm, mm, um, nm.
-
-.SH "ENVIRONMENT"
-.IP GERBV_SCHEMEINIT
-Defines where the init.scm file is stored. Used by scheme interpreter, which 
-is used by the project reader.
 
 .SH "AUTHOR"
 .nf

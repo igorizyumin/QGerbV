@@ -53,7 +53,7 @@ jobs:
     - name: Get requirements for configure and build
       run: |
         sudo apt-get update
-        sudo apt-get install cmake libgtkmm-2.4-dev desktop-file-utils libc6-dbg imagemagick
+        sudo apt-get install cmake desktop-file-utils libc6-dbg imagemagick
 
     - name: Install coverage specific programs
       if: matrix.code_coverage
@@ -201,7 +201,7 @@ jobs:
       run: |
         # These packages are already installed. We comment them out to avoid warnings
         # brew install cmake ninja pkgconf libpng gettext
-        brew install gtk+ gtkmm libffi zlib bzip2 expat imagemagick
+        brew install libffi zlib bzip2 expat imagemagick
         echo "PATH=$(brew --prefix gettext)/bin:${PATH}" >> $GITHUB_ENV
         mkdir -p "${HOME}/.local/lib/pkgconfig"
         BZIP_PREFIX="$(brew --prefix bzip2)"
@@ -261,7 +261,6 @@ jobs:
           cmake:p
           ninja:p
           pkgconf:p
-          gtk2:p
           gettext-tools:p
           imagemagick:p
 

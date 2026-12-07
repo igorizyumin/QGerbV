@@ -120,7 +120,6 @@ postinstall scriptlet (using /bin/sh):
 | File | Path | Verified |
 |------|------|----------|
 | GLib schema | `/opt/gerbv.github/share/glib-2.0/schemas/org.geda-user.gerbv.gschema.xml` | ✅ |
-| Scheme init | `/opt/gerbv.github/share/gerbv/scheme/init.scm` | ✅ (marked as %config) |
 | pkg-config | `/opt/gerbv.github/lib/pkgconfig/libgerbv.pc` | ✅ |
 
 ### ✅ Documentation

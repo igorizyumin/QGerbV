@@ -1,21 +1,51 @@
-This is short description of the project file format used in gerbv
-$Id$
+This is a short description of the project file format used in gerbv.
 
-The parser for project files is based on TinyScheme 1.33 
-(http://tinyscheme.sourceforge.net/), therefore the syntax of project files
-resembles Scheme syntax.
+Project files are JSON documents, parsed with Qt's QJsonDocument. The top
+level object has these keys:
 
-Current per-layer syntax is:
-(define-layer! <layer no> <one or several name-value pairs>)
+* format: the string "gerbv-project"; identifies the file.
+* version: the schema version written by this gerbv build (currently 1).
+* renderType: the render type to use (0 = cairo normal, 1 = cairo high
+  quality).
+* background: the background color as {"red", "green", "blue"}, each
+  component an integer between 0 and 65535.
+* layers: an array of layer objects in Z order (the first element is the
+  bottom layer).
 
-Current legal names are:
-* filename: The value for filename is of course the filename with in ".
-  Example: (cons 'filename "foo.proj")
-* color: The value for color is a three element array with RGB values,
-  where values can be between 0 and 65536.
-  Example: (cons 'color #(1234 23444 12313))
+Each layer object has:
 
-Complete example for layer three is thus:
-(define-layer! 3 (cons 'filename "foo.proj")(cons 'color #(1234 23444 12313)))
+* file: the layer file name. Relative names resolve against the directory
+  of the project file; absolute names are used as-is.
+* color: {"red", "green", "blue"}, integers between 0 and 65535.
+* alpha: layer alpha, integer between 0 and 65535 (default 45489).
+* inverted: boolean, render the layer inverted.
+* visible: boolean, whether the layer is visible.
+* translate: [x, y] translation in board units.
+* rotation: rotation in radians.
+* scale: [x, y] scale factors.
+* mirror: [x, y] booleans, mirror around the x/y axis.
+* attributes: optional array of file attributes handed to the parser
+  (drill files), each {"name", "type", "value"} with type one of Label,
+  Integer, Real, String, Boolean, Enum or Path.
 
-As in all Scheme syntax comments are between ; and end-of-line.
+Complete example:
+
+{
+  "format": "gerbv-project",
+  "version": 1,
+  "renderType": 0,
+  "background": {"red": 0, "green": 0, "blue": 0},
+  "layers": [
+    {
+      "file": "top.gbr",
+      "color": {"red": 65535, "green": 0, "blue": 0},
+      "alpha": 45489,
+      "inverted": false,
+      "visible": true,
+      "translate": [0.0, 0.0],
+      "rotation": 0.0,
+      "scale": [1.0, 1.0],
+      "mirror": [false, false]
+    }
+  ]
+}

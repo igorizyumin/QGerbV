@@ -21,6 +21,7 @@ target_sources(gerbv-qt PRIVATE
                MainWindow.cpp MainWindow.h
                MessagesPane.cpp MessagesPane.h
                ObjectReport.cpp ObjectReport.h
+               ProjectFile.cpp ProjectFile.h
                RulerWidget.cpp RulerWidget.h
                Units.h)
 
@@ -28,14 +29,12 @@ target_include_directories(gerbv-qt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_compile_definitions(gerbv-qt PRIVATE GERBV_VERSION_STRING="${PROJECT_VERSION}")
 
 target_sources(gerbv-qt PRIVATE
-               ${CMAKE_CURRENT_SOURCE_DIR}/../src/project.c
                ${CMAKE_CURRENT_SOURCE_DIR}/../src/lrealpath.c)
 
 target_link_libraries(gerbv-qt PRIVATE
                       Qt6::Widgets
                       Qt6::PrintSupport
                       gerbv-shared
-                      tinyscheme
                       gettext_support
                       compilation-flags
                       config)

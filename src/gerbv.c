@@ -183,9 +183,6 @@ static gerbv_user_transformation_t defaultTransformations[NUMBER_OF_DEFAULT_TRAN
 	{0,0,1,1,0,FALSE,FALSE,FALSE},
 };
 
-gerbv_project_t *mainProject = NULL;
-void (*gerbv_render_type_changed_hook)(int renderType) = NULL;
-
 /* ------------------------------------------------------------------ */
 gerbv_project_t *
 gerbv_create_project (void) {

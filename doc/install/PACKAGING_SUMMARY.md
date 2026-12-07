@@ -49,8 +49,7 @@ Both DEB and RPM packages have been configured with full desktop integration whe
 │   ├── glib-2.0/schemas/              # GSettings schema
 │   ├── locale/                        # Translations (ja, ru)
 │   ├── man/man1/                      # Man page
-│   ├── doc/gerbv/example/             # Test files
-│   └── gerbv/scheme/init.scm          # Scheme init
+│   └── doc/gerbv/example/             # Test files
 ```
 
 ### System Integration (created automatically)

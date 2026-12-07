@@ -145,13 +145,10 @@ if test $do_gdb = yes ; then
 
 	tmpf=${tmpd}/run_gerbv.gdb
 	echo set args "$@"  > $tmpf
-	echo set env GERBV_SCHEMEINIT @SRCDIR@ >> $tmpf
 	exec ../libtool --mode=execute gdb -x $tmpf ${GERBV}
 	rm -f $tmpf
 	rm -fr $tmpd
 else
-	GERBV_SCHEMEINIT="@SRCDIR@"
-	export GERBV_SCHEMEINIT
 	exec ${VALGRIND} ${GERBV} "$@"
 fi
 

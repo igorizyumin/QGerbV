@@ -82,7 +82,7 @@ This is a list of things I hope to be able to fix
   - [X] rpm
   - [X] Windows NSIS
 - [ ] [More updated Gerber specifications](#more-updated-gerber-specifications)
-- [ ] [Port over to GTK-3.0](#port-over-to-gtk-30)
+- [X] [Port over to Qt6](#port-over-to-qt6)
 - [ ] [Fixing misunderstandings of the original specification](#fixing-misunderstandings-of-the-original-specification)
 - [ ] [General documentation](#general-documentation)
 - [ ] [Code reformatting](#code-reformatting)
@@ -123,14 +123,14 @@ The question is if it still is so, and if we should support every little quirk, 
 I have gotten a lot of help in trying to work out all the new Gerbers. It is not all yet, but there are
 a big bunch of PRs still working on to merge in.
 
-### Port over to GTK-3.0
+### Port over to Qt6
 
 GTK-2.0 is obsoleted since some year(s) back. Already GTK-2.0 have developed since gerbv went there
 and obsoleted a couple of things that are still used in gerbv. That makes it even harder to
 update to GTK-3.0.
 
-It is not trivial, a lot of things have changed. There is an excellent patch waiting from @LemonBoy
-which I have high hopes for. And with a little help from Claude I hope we can pull this together.
+Instead of a GTK-3.0 port, gerbv has been ported to a Qt6 frontend, and the old GTK frontend
+has been removed entirely.
 
 The biggest change for gerbv is probably that GDK is removed. That was our fastest drawing frontend.
 But with faster computers and graphics it hopefully works out OK. If anyone feels adventurous,
@@ -209,11 +209,11 @@ If you want to install it somewhere else, then YMMV.
 **Status**: *compiles*
 
 For creating Windows binaries, the Fedora distribution is used. It provides all the development libraries
-that is needed for Mingw64 cross compilation, especially GTK2.0+ and Cairo.
+that is needed for Mingw64 cross compilation, especially Qt6 and Cairo.
 
 Compilation has been tested on Fedora 43 with the following libraries installed:
 * `mingw64-cairo-static`
-* `mingw64-gtk2.static`
+* `mingw-w64-ucrt-x86_64-qt6-base`
 * `cmake`
 * `ninja`
 * `mingw64-gcc`
@@ -345,14 +345,6 @@ is [here](https://gerbv.github.io/doc/), as well as many example programs using 
     </p>
     <p><a href="https://gerbv.github.io/doc/example5_8c-example.html" >code example</a></p>
 </details>
-      
-<details>
-  <summary>Click for Example 6</summary>
-  <p>Description: Demonstrate how to embed a libgerbv render window into a new 
-    application to create a custom viewer 
-    </p>
-  <p><a href="https://gerbv.github.io/doc/example6_8c-example.html">code example</a></p>
-</details>
 
 
 ## Security
@@ -375,10 +367,6 @@ work on providing a mitigation.
 
 Gerbv and all associated files is placed under the GNU Public License (GPL)
 version 2.0.  See the toplevel [COPYING](COPYING) file for more information.
-
-Gerbv bundles [TinyScheme](https://sourceforge.net/projects/tinyscheme/)
-1.35, which is licensed under the BSD 3-Clause License. See
-[thirdparty/tinyscheme/COPYING](thirdparty/tinyscheme/COPYING) for details.
 
 Gerbv bundles [dxflib](https://qcad.org/en/90-dxflib), which is licensed
 under the GNU General Public License (GPL) version 2.0 or later. See
