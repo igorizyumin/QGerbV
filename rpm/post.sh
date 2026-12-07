@@ -42,13 +42,6 @@ if [ "$1" -eq 1 ]; then
         echo "Added ${PREFIX}/lib to library path and ran ldconfig"
     fi
 
-    # 5. Compile GLib schemas if glib-compile-schemas is available
-    if [ -f "${PREFIX}/share/glib-2.0/schemas/org.geda-user.gerbv.gschema.xml" ]; then
-        if command -v glib-compile-schemas >/dev/null 2>&1; then
-            glib-compile-schemas "${PREFIX}/share/glib-2.0/schemas" 2>/dev/null || true
-            echo "Compiled GLib schemas"
-        fi
-    fi
 fi
 
 # Update desktop database and icon cache on both install and upgrade

@@ -45,21 +45,13 @@ case "$1" in
             echo "Added ${PREFIX}/lib to library path and ran ldconfig"
         fi
 
-        # 5. Compile GLib schemas if glib-compile-schemas is available
-        if [ -f "${PREFIX}/share/glib-2.0/schemas/org.geda-user.gerbv.gschema.xml" ]; then
-            if command -v glib-compile-schemas >/dev/null 2>&1; then
-                glib-compile-schemas "${PREFIX}/share/glib-2.0/schemas" 2>/dev/null || true
-                echo "Compiled GLib schemas"
-            fi
-        fi
-
-        # 6. Update desktop database
+        # 5. Update desktop database
         if command -v update-desktop-database >/dev/null 2>&1; then
             update-desktop-database /usr/share/applications 2>/dev/null || true
             echo "Updated desktop database"
         fi
 
-        # 7. Update icon cache
+        # 6. Update icon cache
         if command -v gtk-update-icon-cache >/dev/null 2>&1; then
             gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
             echo "Updated icon cache"
