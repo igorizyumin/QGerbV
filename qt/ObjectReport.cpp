@@ -189,8 +189,8 @@ void netLayerFileReport(QStringList &out, gerbv_net_t *net,
                         gerbv_image_t *img, gerbv_project_t *prj)
 {
     LineBuilder msg(out);
-    if (net->label != nullptr) {
-        msg("    Net label: %s", net->label->str);
+    if (!net->label.empty()) {
+        msg("    Net label: %s", net->label.c_str());
     }
     if (net->layer->name != nullptr) {
         msg("    Layer name: %s", net->layer->name);

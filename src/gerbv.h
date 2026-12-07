@@ -674,7 +674,7 @@ typedef struct gerbv_net {
     gerbv_interpolation_t interpolation; /*!< the path interpolation method (linear/etc) */
     gerbv_cirseg_t *cirseg; /*!< information for arc nets */
     struct gerbv_net *next; /*!< the next net in the array */
-    GString *label; /*!< a label string for this net */
+    std::string label; /*!< a label string for this net */
     gerbv_layer_t *layer; /*!< the RS274X layer this net belongs to */
     gerbv_netstate_t *state; /*!< the RS274X state this net belongs to */
 } gerbv_net_t;

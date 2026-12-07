@@ -52,15 +52,12 @@ gerbv_create_image(gerbv_image_t *image, const gchar *type)
 	return NULL;
     }
 
-    /* Malloc space for image->netlist */
-    if (NULL == (image->netlist = g_new0(gerbv_net_t, 1))) {
-	g_free(image);
-	return NULL;
-    }
+    /* Construct the sentinel netlist node */
+    image->netlist = new gerbv_net_t();
 
     /* Malloc space for image->info */
     if (NULL == (image->info = g_new0(gerbv_image_info_t, 1))) {
-	g_free(image->netlist);
+	delete image->netlist;
 	g_free(image);
 	return NULL;
     }
@@ -131,9 +128,7 @@ gerbv_destroy_image(gerbv_image_t *image)
 		    gerbv_net_t *bnext = bnet->next;
 		    if (bnet->cirseg)
 			g_free (bnet->cirseg);
-		    if (bnet->label)
-			g_string_free (bnet->label, TRUE);
-		    g_free (bnet);
+		    delete bnet;
 		    bnet = bnext;
 		}
 	    }
@@ -176,10 +171,7 @@ gerbv_destroy_image(gerbv_image_t *image)
 	    g_free(tmp->cirseg);
 	    tmp->cirseg = NULL;
 	}
-	if (tmp->label) {
-		g_string_free (tmp->label, TRUE);
-	}
-	g_free(tmp);
+	delete tmp;
 	tmp = NULL;
     }
     for (layer = image->layers; layer != NULL; ) {
@@ -494,7 +486,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		}
 
 		/* Create and copy the actual net over */
-		newNet = g_new (gerbv_net_t, 1);
+		newNet = new gerbv_net_t();
 		*newNet = *currentNet;
 
 		if (currentNet->cirseg) {
@@ -502,10 +494,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 			*(newNet->cirseg) = *(currentNet->cirseg);
 		}
 
-		if (currentNet->label)
-			newNet->label = g_string_new (currentNet->label->str);
-		else
-			newNet->label = NULL;
+		newNet->label = currentNet->label;
 
 		newNet->state = lastState;
 		newNet->layer = lastLayer;
@@ -939,7 +928,7 @@ gerbv_image_duplicate_image (gerbv_image_t *sourceImage, gerbv_user_transformati
 
     /* Free the sentinel netlist node — gerbv_image_copy_all_nets() will
      * replace newImage->netlist with a fresh copy of the source nets. */
-    g_free(newImage->netlist);
+    delete newImage->netlist;
     newImage->netlist = NULL;
 
     /* copy information layer over */

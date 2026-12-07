@@ -293,11 +293,7 @@ drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state,
     drill_stats_increment_drill_counter(image->drill_stats->drill_list,
 	    state->current_tool);
 
-    curr_net->next = g_new0(gerbv_net_t, 1);
-    if (curr_net->next == NULL) {
-	GERB_FATAL_ERROR("malloc curr_net->next failed in %s()",
-			__FUNCTION__);
-    }
+    curr_net->next = new gerbv_net_t();
 
     curr_net = curr_net->next;
     curr_net->layer = image->layers;
@@ -352,11 +348,7 @@ drill_add_route_segment(gerbv_image_t *image, drill_state_t *state,
     double r;
     double start_x, start_y, stop_x, stop_y;
 
-    curr_net->next = g_new0(gerbv_net_t, 1);
-    if (curr_net->next == NULL) {
-	GERB_FATAL_ERROR("malloc curr_net->next failed in %s()",
-			__FUNCTION__);
-    }
+    curr_net->next = new gerbv_net_t();
 
     curr_net = curr_net->next;
     curr_net->layer = image->layers;
@@ -418,10 +410,7 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
     double delta_cp_x, delta_cp_y;
     int cw;
 
-    curr_net->next = g_new0(gerbv_net_t, 1);
-    if (curr_net->next == NULL)
-	GERB_FATAL_ERROR("malloc curr_net->next failed in %s()",
-			__FUNCTION__);
+    curr_net->next = new gerbv_net_t();
 
     curr_net = curr_net->next;
     curr_net->layer = image->layers;
@@ -586,10 +575,7 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
     double cx, cy, sx, sy;
     double start_angle;
 
-    curr_net->next = g_new0(gerbv_net_t, 1);
-    if (curr_net->next == NULL)
-	GERB_FATAL_ERROR("malloc curr_net->next failed in %s()",
-			__FUNCTION__);
+    curr_net->next = new gerbv_net_t();
 
     curr_net = curr_net->next;
     curr_net->layer = image->layers;

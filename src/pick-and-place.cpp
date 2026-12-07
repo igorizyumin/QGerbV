@@ -823,9 +823,8 @@ static gerbv_net_t *
 pnp_new_net(gerbv_net_t *net)
 {
 	gerbv_net_t *n;
-	net->next = g_new0(gerbv_net_t, 1);
+	net->next = new gerbv_net_t();
 	n = net->next;
-	assert(n != NULL);
 
 	pnp_reset_bbox (n);
 
@@ -852,7 +851,5 @@ pnp_init_net(gerbv_net_t *net, gerbv_image_t *image, const char *label,
 	net->layer = image->layers;
 	net->state = image->states;
 
-	if (strlen(label) > 0) {
-		net->label = g_string_new (label);
-	}
+	net->label = label;
 }

@@ -90,7 +90,7 @@ cairo_matrix_t currentMatrix;
 /* --------------------------------------------------------- */
 gerbv_net_t *
 gerber_create_new_net (gerbv_net_t *currentNet, gerbv_layer_t *layer, gerbv_netstate_t *state){
-	gerbv_net_t *newNet = g_new0 (gerbv_net_t, 1);
+	gerbv_net_t *newNet = new gerbv_net_t();
 	
 	currentNet->next = newNet;
 	if (layer)
@@ -1306,7 +1306,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 					image->aperture[ap_num]->parameter);
 		gerbv_stats_add_to_D_list(stats->D_code_list, ap_num);
 		/* Create head node for the block net list */
-		state->block_netlist = g_new0(gerbv_net_t, 1);
+		state->block_netlist = new gerbv_net_t();
 		state->block_netlist->layer = state->layer;
 		state->block_netlist->state = state->state;
 	    }

@@ -896,16 +896,16 @@ draw_calc_pnp_mark_coords(struct gerbv_net *start_net,
 	struct gerbv_net *net = start_net;
 	const char *label = NULL;
 	
-	if (net && net->label)
-		label = net->label->str;
+	if (net && !net->label.empty())
+		label = net->label.c_str();
 
 	if (label == NULL)
 		return 0;
 
 	x = HUGE_VAL; y = -HUGE_VAL;
 	do {
-		if (!net->label
-		||  0 != g_strcmp0 (net->label->str, label))
+		if (net->label.empty()
+		||  0 != strcmp (net->label.c_str(), label))
 			break;
 
 		/* Search top left corner */
@@ -1332,17 +1332,18 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 		/* Render any labels attached to this net */
 		/* NOTE: this is currently only used on PNP files, so we may
 		   make some assumptions here... */
-		if (drawMode != DRAW_SELECTIONS &&  net->label
+		if (drawMode != DRAW_SELECTIONS &&  !net->label.empty()
 		&& (image->layertype == GERBV_LAYERTYPE_PICKANDPLACE_TOP
 		 || image->layertype == GERBV_LAYERTYPE_PICKANDPLACE_BOT)
-		&&  g_strcmp0 (net->label->str, pnp_net_label_str_prev)) {
+		&&  (!pnp_net_label_str_prev
+		 || strcmp (net->label.c_str(), pnp_net_label_str_prev))) {
 
 			double mark_x, mark_y;
 
 			/* Add PNP text label only one time per
 			 * net and if it is not selected. */
 			pnp_net_label_str_prev =
-				net->label->str; 
+				net->label.c_str();
 
 			if (draw_calc_pnp_mark_coords(net, &mark_x, &mark_y)) {
 				cairo_save (cairoTarget);
@@ -1351,7 +1352,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 				cairo_move_to (cairoTarget, mark_x, mark_y);
 				cairo_scale (cairoTarget, pnp_label_scale_x,
 							pnp_label_scale_y);
-				cairo_show_text (cairoTarget, net->label->str);
+				cairo_show_text (cairoTarget, net->label.c_str());
 
 				cairo_restore (cairoTarget);
 			}
