@@ -32,7 +32,7 @@
 #include <math.h>
 #include <string.h>
 #include <float.h>
-#include <glib/gstdio.h>
+#include <fstream>
 
 /* ------------------------------------------------------------------ */
 /*  Coordinate formatting                                              */
@@ -40,7 +40,7 @@
 
 /** Format a coordinate value with reduced precision and stripped trailing zeros */
 static void
-svg_fmt_coord (GString *out, gdouble val)
+svg_fmt_coord (std::string &out, gdouble val)
 {
 	gchar buf[32];
 
@@ -57,15 +57,15 @@ svg_fmt_coord (GString *out, gdouble val)
 			*end = '\0';
 	}
 
-	g_string_append (out, buf);
+	out += buf;
 }
 
 /** Append "x,y" formatted coordinate pair */
 static void
-svg_fmt_xy (GString *out, gdouble x, gdouble y)
+svg_fmt_xy (std::string &out, gdouble x, gdouble y)
 {
 	svg_fmt_coord (out, x);
-	g_string_append_c (out, ',');
+	out += ',';
 	svg_fmt_coord (out, y);
 }
 
@@ -74,10 +74,10 @@ svg_fmt_xy (GString *out, gdouble x, gdouble y)
 /* ------------------------------------------------------------------ */
 
 static void
-svg_indent (GString *out, gint level)
+svg_indent (std::string &out, gint level)
 {
 	for (gint i = 0; i < level; i++)
-		g_string_append (out, "  ");
+		out += "  ";
 }
 
 /* ------------------------------------------------------------------ */
@@ -169,22 +169,22 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
 	if (reg->count == 0)
 		return;
 
-	g_string_append (ctx->defs, "  <style>\n");
+	ctx->defs += "  <style>\n";
 
 	for (gint i = 0; i < reg->count; i++) {
 		svg_style_class_t *sc = &reg->classes[i];
 
-		g_string_append_printf (ctx->defs, "    .%s{", sc->class_name);
+		ctx->defs += gerbv_format("    .%s{", sc->class_name);
 
 		if (sc->has_fill) {
 			gint ri = (gint)(sc->fill_r * 255 + 0.5);
 			gint gi = (gint)(sc->fill_g * 255 + 0.5);
 			gint bi = (gint)(sc->fill_b * 255 + 0.5);
 
-			g_string_append_printf (ctx->defs,
+			ctx->defs += gerbv_format(
 				"fill:rgb(%d,%d,%d);", ri, gi, bi);
 		} else {
-			g_string_append (ctx->defs, "fill:none;");
+			ctx->defs += "fill:none;";
 		}
 
 		if (sc->has_stroke) {
@@ -193,18 +193,18 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
 			gint bi = (gint)(sc->stroke_b * 255 + 0.5);
 			gint cap = CLAMP (sc->stroke_linecap, 0, 2);
 
-			g_string_append_printf (ctx->defs,
+			ctx->defs += gerbv_format(
 				"stroke:rgb(%d,%d,%d);", ri, gi, bi);
-			g_string_append (ctx->defs, "stroke-width:");
+			ctx->defs += "stroke-width:";
 			svg_fmt_coord (ctx->defs, sc->stroke_width);
-			g_string_append_printf (ctx->defs,
+			ctx->defs += gerbv_format(
 				";stroke-linecap:%s;", cap_names[cap]);
 		}
 
-		g_string_append (ctx->defs, "}\n");
+		ctx->defs += "}\n";
 	}
 
-	g_string_append (ctx->defs, "  </style>\n");
+	ctx->defs += "  </style>\n";
 }
 
 /* ------------------------------------------------------------------ */
@@ -239,27 +239,27 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append_printf (ctx->body,
+				ctx->body += gerbv_format(
 					"<g transform=\"rotate(");
 				svg_fmt_coord (ctx->body, rot);
-				g_string_append (ctx->body, ")\">\n");
+				ctx->body += ")\">\n";
 				ctx->indent++;
 			}
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				"<circle class=\"%s\" cx=\"", cls);
 			svg_fmt_coord (ctx->body, cx);
-			g_string_append (ctx->body, "\" cy=\"");
+			ctx->body += "\" cy=\"";
 			svg_fmt_coord (ctx->body, cy);
-			g_string_append (ctx->body, "\" r=\"");
+			ctx->body += "\" r=\"";
 			svg_fmt_coord (ctx->body, dia / 2.0);
-			g_string_append (ctx->body, "\"/>\n");
+			ctx->body += "\"/>\n";
 
 			if (fabs (rot) > 0.001) {
 				ctx->indent--;
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "</g>\n");
+				ctx->body += "</g>\n";
 			}
 			break;
 		}
@@ -276,32 +276,32 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body,
-					"<g transform=\"rotate(");
+				ctx->body +=
+					"<g transform=\"rotate(";
 				svg_fmt_coord (ctx->body, rot);
-				g_string_append (ctx->body, ")\">\n");
+				ctx->body += ")\">\n";
 				ctx->indent++;
 			}
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				"<polygon class=\"%s\" points=\"", cls);
 
 			for (gint pt = 0; pt <= npoints; pt++) {
 				if (pt > 0)
-					g_string_append_c (ctx->body, ' ');
+					ctx->body += ' ';
 
 				svg_fmt_xy (ctx->body,
 					ls->parameter[OUTLINE_X_IDX_OF_POINT(pt)],
 					ls->parameter[OUTLINE_Y_IDX_OF_POINT(pt)]);
 			}
 
-			g_string_append (ctx->body, "\"/>\n");
+			ctx->body += "\"/>\n";
 
 			if (fabs (rot) > 0.001) {
 				ctx->indent--;
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "</g>\n");
+				ctx->body += "</g>\n";
 			}
 			break;
 		}
@@ -318,7 +318,7 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 			gdouble rot = ls->parameter[POLYGON_ROTATION];
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				"<polygon class=\"%s\" points=\"", cls);
 
 			for (gint i = 0; i < nsides; i++) {
@@ -328,12 +328,12 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 				gdouble py = cy + sin (angle) * dia / 2.0;
 
 				if (i > 0)
-					g_string_append_c (ctx->body, ' ');
+					ctx->body += ' ';
 
 				svg_fmt_xy (ctx->body, px, py);
 			}
 
-			g_string_append (ctx->body, "\"/>\n");
+			ctx->body += "\"/>\n";
 			break;
 		}
 		case GERBV_APTYPE_MACRO_MOIRE: {
@@ -353,16 +353,16 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 				thickness, 0);
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append (ctx->body,
-				"<g transform=\"translate(");
+			ctx->body +=
+				"<g transform=\"translate(";
 			svg_fmt_xy (ctx->body, cx, cy);
 
 			if (fabs (rot) > 0.001) {
-				g_string_append (ctx->body, ") rotate(");
+				ctx->body += ") rotate(";
 				svg_fmt_coord (ctx->body, rot);
 			}
 
-			g_string_append (ctx->body, ")\">\n");
+			ctx->body += ")\">\n";
 			ctx->indent++;
 
 			/* Concentric ring strokes */
@@ -376,11 +376,11 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 					continue;
 
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append_printf (ctx->body,
+				ctx->body += gerbv_format(
 					"<circle class=\"%s\" cx=\"0\" cy=\"0\" r=\"",
 					circle_cls);
 				svg_fmt_coord (ctx->body, dia / 2.0);
-				g_string_append (ctx->body, "\"/>\n");
+				ctx->body += "\"/>\n";
 			}
 
 			/* Crosshair lines */
@@ -390,24 +390,24 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 			gdouble halfCross = crossLen / 2.0;
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				"<line class=\"%s\" x1=\"", cross_cls);
 			svg_fmt_coord (ctx->body, -halfCross);
-			g_string_append (ctx->body, "\" y1=\"0\" x2=\"");
+			ctx->body += "\" y1=\"0\" x2=\"";
 			svg_fmt_coord (ctx->body, halfCross);
-			g_string_append (ctx->body, "\" y2=\"0\"/>\n");
+			ctx->body += "\" y2=\"0\"/>\n";
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				"<line class=\"%s\" x1=\"0\" y1=\"", cross_cls);
 			svg_fmt_coord (ctx->body, -halfCross);
-			g_string_append (ctx->body, "\" x2=\"0\" y2=\"");
+			ctx->body += "\" x2=\"0\" y2=\"";
 			svg_fmt_coord (ctx->body, halfCross);
-			g_string_append (ctx->body, "\"/>\n");
+			ctx->body += "\"/>\n";
 
 			ctx->indent--;
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append (ctx->body, "</g>\n");
+			ctx->body += "</g>\n";
 			break;
 		}
 		case GERBV_APTYPE_MACRO_THERMAL: {
@@ -424,16 +424,16 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 			gdouble startAngle2 = M_PI_2 - endAngle2;
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append (ctx->body,
-				"<g transform=\"translate(");
+			ctx->body +=
+				"<g transform=\"translate(";
 			svg_fmt_xy (ctx->body, cx, cy);
 
 			if (fabs (rot) > 0.001) {
-				g_string_append (ctx->body, ") rotate(");
+				ctx->body += ") rotate(";
 				svg_fmt_coord (ctx->body, rot);
 			}
 
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				")\" class=\"%s\">\n", fill_class);
 			ctx->indent++;
 
@@ -456,28 +456,28 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 				gdouble oy2 = ro * sin (endAngle2 + qrot);
 
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "<path d=\"M ");
+				ctx->body += "<path d=\"M ";
 				svg_fmt_xy (ctx->body, ix1, iy1);
-				g_string_append (ctx->body, " A ");
+				ctx->body += " A ";
 				svg_fmt_coord (ctx->body, ri);
-				g_string_append_c (ctx->body, ',');
+				ctx->body += ',';
 				svg_fmt_coord (ctx->body, ri);
-				g_string_append (ctx->body, " 0 0,1 ");
+				ctx->body += " 0 0,1 ";
 				svg_fmt_xy (ctx->body, ix2, iy2);
-				g_string_append (ctx->body, " L ");
+				ctx->body += " L ";
 				svg_fmt_xy (ctx->body, ox1, oy1);
-				g_string_append (ctx->body, " A ");
+				ctx->body += " A ";
 				svg_fmt_coord (ctx->body, ro);
-				g_string_append_c (ctx->body, ',');
+				ctx->body += ',';
 				svg_fmt_coord (ctx->body, ro);
-				g_string_append (ctx->body, " 0 0,0 ");
+				ctx->body += " 0 0,0 ";
 				svg_fmt_xy (ctx->body, ox2, oy2);
-				g_string_append (ctx->body, " Z\"/>\n");
+				ctx->body += " Z\"/>\n";
 			}
 
 			ctx->indent--;
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append (ctx->body, "</g>\n");
+			ctx->body += "</g>\n";
 			break;
 		}
 		case GERBV_APTYPE_MACRO_LINE20: {
@@ -492,33 +492,33 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body,
-					"<g transform=\"rotate(");
+				ctx->body +=
+					"<g transform=\"rotate(";
 				svg_fmt_coord (ctx->body, rot);
-				g_string_append (ctx->body, ")\">\n");
+				ctx->body += ")\">\n";
 				ctx->indent++;
 			}
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				"<line class=\"%s\" x1=\"", cls);
 			svg_fmt_coord (ctx->body,
 				ls->parameter[LINE20_START_X]);
-			g_string_append (ctx->body, "\" y1=\"");
+			ctx->body += "\" y1=\"";
 			svg_fmt_coord (ctx->body,
 				ls->parameter[LINE20_START_Y]);
-			g_string_append (ctx->body, "\" x2=\"");
+			ctx->body += "\" x2=\"";
 			svg_fmt_coord (ctx->body,
 				ls->parameter[LINE20_END_X]);
-			g_string_append (ctx->body, "\" y2=\"");
+			ctx->body += "\" y2=\"";
 			svg_fmt_coord (ctx->body,
 				ls->parameter[LINE20_END_Y]);
-			g_string_append (ctx->body, "\"/>\n");
+			ctx->body += "\"/>\n";
 
 			if (fabs (rot) > 0.001) {
 				ctx->indent--;
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "</g>\n");
+				ctx->body += "</g>\n";
 			}
 			break;
 		}
@@ -536,29 +536,29 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body,
-					"<g transform=\"rotate(");
+				ctx->body +=
+					"<g transform=\"rotate(";
 				svg_fmt_coord (ctx->body, rot);
-				g_string_append (ctx->body, ")\">\n");
+				ctx->body += ")\">\n";
 				ctx->indent++;
 			}
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				"<rect class=\"%s\" x=\"", cls);
 			svg_fmt_coord (ctx->body, cx - w / 2.0);
-			g_string_append (ctx->body, "\" y=\"");
+			ctx->body += "\" y=\"";
 			svg_fmt_coord (ctx->body, cy - h / 2.0);
-			g_string_append (ctx->body, "\" width=\"");
+			ctx->body += "\" width=\"";
 			svg_fmt_coord (ctx->body, w);
-			g_string_append (ctx->body, "\" height=\"");
+			ctx->body += "\" height=\"";
 			svg_fmt_coord (ctx->body, h);
-			g_string_append (ctx->body, "\"/>\n");
+			ctx->body += "\"/>\n";
 
 			if (fabs (rot) > 0.001) {
 				ctx->indent--;
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "</g>\n");
+				ctx->body += "</g>\n";
 			}
 			break;
 		}
@@ -576,29 +576,29 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body,
-					"<g transform=\"rotate(");
+				ctx->body +=
+					"<g transform=\"rotate(";
 				svg_fmt_coord (ctx->body, rot);
-				g_string_append (ctx->body, ")\">\n");
+				ctx->body += ")\">\n";
 				ctx->indent++;
 			}
 
 			svg_indent (ctx->body, ctx->indent);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				"<rect class=\"%s\" x=\"", cls);
 			svg_fmt_coord (ctx->body, llx);
-			g_string_append (ctx->body, "\" y=\"");
+			ctx->body += "\" y=\"";
 			svg_fmt_coord (ctx->body, lly);
-			g_string_append (ctx->body, "\" width=\"");
+			ctx->body += "\" width=\"";
 			svg_fmt_coord (ctx->body, w);
-			g_string_append (ctx->body, "\" height=\"");
+			ctx->body += "\" height=\"";
 			svg_fmt_coord (ctx->body, h);
-			g_string_append (ctx->body, "\"/>\n");
+			ctx->body += "\"/>\n";
 
 			if (fabs (rot) > 0.001) {
 				ctx->indent--;
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "</g>\n");
+				ctx->body += "</g>\n";
 			}
 			break;
 		}
@@ -635,7 +635,7 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 		cls = fill_class;
 
 	svg_indent (ctx->body, ctx->indent);
-	g_string_append_printf (ctx->body, "<path class=\"%s\" d=\"", cls);
+	ctx->body += gerbv_format("<path class=\"%s\" d=\"", cls);
 
 	for (currentNet = oldNet->next; currentNet != NULL;
 			currentNet = currentNet->next) {
@@ -643,7 +643,7 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 		gdouble y2 = currentNet->stop_y + sr_y;
 
 		if (!haveFirst) {
-			g_string_append (ctx->body, "M ");
+			ctx->body += "M ";
 			svg_fmt_xy (ctx->body, x2, y2);
 			haveFirst = TRUE;
 			continue;
@@ -654,7 +654,7 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 		case GERBV_INTERPOLATION_LINEARx10:
 		case GERBV_INTERPOLATION_LINEARx01:
 		case GERBV_INTERPOLATION_LINEARx001:
-			g_string_append (ctx->body, " L ");
+			ctx->body += " L ";
 			svg_fmt_xy (ctx->body, x2, y2);
 			break;
 
@@ -690,17 +690,17 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 			gdouble ex = cp_x + rx * cos (DEG2RAD(a2));
 			gdouble ey = cp_y + ry * sin (DEG2RAD(a2));
 
-			g_string_append (ctx->body, " A ");
+			ctx->body += " A ";
 			svg_fmt_coord (ctx->body, rx);
-			g_string_append_c (ctx->body, ',');
+			ctx->body += ',';
 			svg_fmt_coord (ctx->body, ry);
-			g_string_append_printf (ctx->body,
+			ctx->body += gerbv_format(
 				" 0 %d,%d ", large_arc, sweep);
 			svg_fmt_xy (ctx->body, ex, ey);
 			break;
 		}
 		case GERBV_INTERPOLATION_PAREA_END:
-			g_string_append (ctx->body, " Z\"/>\n");
+			ctx->body += " Z\"/>\n";
 			return;
 
 		default:
@@ -709,7 +709,7 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 	}
 
 	/* Shouldn't reach here, but close the path just in case */
-	g_string_append (ctx->body, "\"/>\n");
+	ctx->body += "\"/>\n";
 }
 
 /* ------------------------------------------------------------------ */
@@ -717,43 +717,43 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 /* ------------------------------------------------------------------ */
 
 /** Build a transform attribute string for a netstate */
-static gchar *
+static std::string
 svg_netstate_transform (gerbv_netstate_t *state)
 {
-	GString *t = g_string_new (NULL);
+	std::string t;
 	gboolean hasTransform = FALSE;
 
 	if (fabs (state->scaleA - 1.0) > 0.0001 ||
 	    fabs (state->scaleB - 1.0) > 0.0001) {
-		g_string_append (t, "scale(");
+		t += "scale(";
 		svg_fmt_coord (t, state->scaleA);
-		g_string_append_c (t, ',');
+		t += ',';
 		svg_fmt_coord (t, state->scaleB);
-		g_string_append (t, ") ");
+		t += ") ";
 		hasTransform = TRUE;
 	}
 
 	if (fabs (state->offsetA) > 0.0001 ||
 	    fabs (state->offsetB) > 0.0001) {
-		g_string_append (t, "translate(");
+		t += "translate(";
 		svg_fmt_coord (t, state->offsetA);
-		g_string_append_c (t, ',');
+		t += ',';
 		svg_fmt_coord (t, state->offsetB);
-		g_string_append (t, ") ");
+		t += ") ";
 		hasTransform = TRUE;
 	}
 
 	switch (state->mirrorState) {
 	case GERBV_MIRROR_STATE_FLIPA:
-		g_string_append (t, "scale(-1,1) ");
+		t += "scale(-1,1) ";
 		hasTransform = TRUE;
 		break;
 	case GERBV_MIRROR_STATE_FLIPB:
-		g_string_append (t, "scale(1,-1) ");
+		t += "scale(1,-1) ";
 		hasTransform = TRUE;
 		break;
 	case GERBV_MIRROR_STATE_FLIPAB:
-		g_string_append (t, "scale(-1,-1) ");
+		t += "scale(-1,-1) ";
 		hasTransform = TRUE;
 		break;
 	default:
@@ -761,16 +761,15 @@ svg_netstate_transform (gerbv_netstate_t *state)
 	}
 
 	if (state->axisSelect == GERBV_AXIS_SELECT_SWAPAB) {
-		g_string_append (t, "rotate(270) scale(1,-1) ");
+		t += "rotate(270) scale(1,-1) ";
 		hasTransform = TRUE;
 	}
 
 	if (!hasTransform) {
-		g_string_free (t, TRUE);
-		return NULL;
+		return std::string();
 	}
 
-	return g_string_free (t, FALSE);
+	return t;
 }
 
 /* ------------------------------------------------------------------ */
@@ -810,41 +809,40 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 	/* Emit user transform group */
 	{
-		GString *userTransform = g_string_new (NULL);
+		std::string userTransform;
 
 		if (fabs (transform.translateX) > 0.0001 ||
 		    fabs (transform.translateY) > 0.0001) {
-			g_string_append (userTransform, "translate(");
+			userTransform += "translate(";
 			svg_fmt_xy (userTransform, transform.translateX,
 				transform.translateY);
-			g_string_append (userTransform, ") ");
+			userTransform += ") ";
 		}
 
 		if (fabs (scaleX - 1.0) > 0.0001 ||
 		    fabs (scaleY - 1.0) > 0.0001) {
-			g_string_append (userTransform, "scale(");
+			userTransform += "scale(";
 			svg_fmt_xy (userTransform, scaleX, scaleY);
-			g_string_append (userTransform, ") ");
+			userTransform += ") ";
 		}
 
 		if (fabs (transform.rotation) > 0.0001) {
-			g_string_append (userTransform, "rotate(");
+			userTransform += "rotate(";
 			svg_fmt_coord (userTransform,
 				transform.rotation * 180.0 / M_PI);
-			g_string_append (userTransform, ") ");
+			userTransform += ") ";
 		}
 
 		svg_indent (ctx->body, ctx->indent);
-		if (userTransform->len > 0) {
-			g_string_append_printf (ctx->body,
+		if (userTransform.size() > 0) {
+			ctx->body += gerbv_format(
 				"<g transform=\"%s\" fill-rule=\"evenodd\">\n",
-				userTransform->str);
+				userTransform.c_str());
 		} else {
-			g_string_append (ctx->body,
-				"<g fill-rule=\"evenodd\">\n");
+			ctx->body +=
+				"<g fill-rule=\"evenodd\">\n";
 		}
 
-		g_string_free (userTransform, TRUE);
 	}
 	ctx->indent++;
 
@@ -852,11 +850,11 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	if (fabs (image->info->imageJustifyOffsetActualA) > 0.0001 ||
 	    fabs (image->info->imageJustifyOffsetActualB) > 0.0001) {
 		svg_indent (ctx->body, ctx->indent);
-		g_string_append (ctx->body, "<g transform=\"translate(");
+		ctx->body += "<g transform=\"translate(";
 		svg_fmt_xy (ctx->body,
 			image->info->imageJustifyOffsetActualA,
 			image->info->imageJustifyOffsetActualB);
-		g_string_append (ctx->body, ")\">\n");
+		ctx->body += ")\">\n";
 		ctx->indent++;
 	}
 
@@ -864,19 +862,19 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	if (fabs (image->info->offsetA) > 0.0001 ||
 	    fabs (image->info->offsetB) > 0.0001) {
 		svg_indent (ctx->body, ctx->indent);
-		g_string_append (ctx->body, "<g transform=\"translate(");
+		ctx->body += "<g transform=\"translate(";
 		svg_fmt_xy (ctx->body, image->info->offsetA, image->info->offsetB);
-		g_string_append (ctx->body, ")\">\n");
+		ctx->body += ")\">\n";
 		ctx->indent++;
 	}
 
 	/* Image rotation */
 	if (fabs (image->info->imageRotation) > 0.0001) {
 		svg_indent (ctx->body, ctx->indent);
-		g_string_append (ctx->body, "<g transform=\"rotate(");
+		ctx->body += "<g transform=\"rotate(";
 		svg_fmt_coord (ctx->body,
 			image->info->imageRotation * 180.0 / M_PI);
-		g_string_append (ctx->body, ")\">\n");
+		ctx->body += ")\">\n";
 		ctx->indent++;
 	}
 
@@ -897,12 +895,12 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 	/* Open layer and state groups (simulating the two cairo_save() calls) */
 	svg_indent (ctx->body, ctx->indent);
-	g_string_append (ctx->body, "<g>\n");
+	ctx->body += "<g>\n";
 	ctx->indent++;
 	layerGroupOpen = 1;
 
 	svg_indent (ctx->body, ctx->indent);
-	g_string_append (ctx->body, "<g>\n");
+	ctx->body += "<g>\n";
 	ctx->indent++;
 	stateGroupOpen = 1;
 
@@ -918,24 +916,24 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 			if (stateGroupOpen) {
 				ctx->indent--;
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "</g>\n");
+				ctx->body += "</g>\n";
 			}
 			if (layerGroupOpen) {
 				ctx->indent--;
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "</g>\n");
+				ctx->body += "</g>\n";
 			}
 
 			/* Open new layer group with rotation */
 			svg_indent (ctx->body, ctx->indent);
 			if (fabs (net->layer->rotation) > 0.0001) {
-				g_string_append (ctx->body,
-					"<g transform=\"rotate(");
+				ctx->body +=
+					"<g transform=\"rotate(";
 				svg_fmt_coord (ctx->body,
 					net->layer->rotation * 180.0 / M_PI);
-				g_string_append (ctx->body, ")\">\n");
+				ctx->body += ")\">\n";
 			} else {
-				g_string_append (ctx->body, "<g>\n");
+				ctx->body += "<g>\n";
 			}
 			ctx->indent++;
 			layerGroupOpen = 1;
@@ -968,27 +966,26 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 				}
 
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append_printf (ctx->body,
+				ctx->body += gerbv_format(
 					"<rect class=\"%s\" x=\"", koClass);
 				svg_fmt_coord (ctx->body, ko->lowerLeftX - ko->border);
-				g_string_append (ctx->body, "\" y=\"");
+				ctx->body += "\" y=\"";
 				svg_fmt_coord (ctx->body, ko->lowerLeftY - ko->border);
-				g_string_append (ctx->body, "\" width=\"");
+				ctx->body += "\" width=\"";
 				svg_fmt_coord (ctx->body, ko->width + 2 * ko->border);
-				g_string_append (ctx->body, "\" height=\"");
+				ctx->body += "\" height=\"";
 				svg_fmt_coord (ctx->body, ko->height + 2 * ko->border);
-				g_string_append (ctx->body, "\"/>\n");
+				ctx->body += "\"/>\n";
 			}
 
 			/* Open new state group */
-			gchar *stateTransform = svg_netstate_transform (net->state);
+			std::string stateTransform = svg_netstate_transform (net->state);
 			svg_indent (ctx->body, ctx->indent);
-			if (stateTransform) {
-				g_string_append_printf (ctx->body,
-					"<g transform=\"%s\">\n", stateTransform);
-				g_free (stateTransform);
+			if (!stateTransform.empty()) {
+				ctx->body += gerbv_format(
+					"<g transform=\"%s\">\n", stateTransform.c_str());
 			} else {
-				g_string_append (ctx->body, "<g>\n");
+				ctx->body += "<g>\n";
 			}
 			ctx->indent++;
 			stateGroupOpen = 1;
@@ -1002,17 +999,16 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 			if (stateGroupOpen) {
 				ctx->indent--;
 				svg_indent (ctx->body, ctx->indent);
-				g_string_append (ctx->body, "</g>\n");
+				ctx->body += "</g>\n";
 			}
 
-			gchar *stateTransform = svg_netstate_transform (net->state);
+			std::string stateTransform = svg_netstate_transform (net->state);
 			svg_indent (ctx->body, ctx->indent);
-			if (stateTransform) {
-				g_string_append_printf (ctx->body,
-					"<g transform=\"%s\">\n", stateTransform);
-				g_free (stateTransform);
+			if (!stateTransform.empty()) {
+				ctx->body += gerbv_format(
+					"<g transform=\"%s\">\n", stateTransform.c_str());
 			} else {
-				g_string_append (ctx->body, "<g>\n");
+				ctx->body += "<g>\n";
 			}
 			ctx->indent++;
 			stateGroupOpen = 1;
@@ -1079,17 +1075,17 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 									lineWidth, linecap);
 
 							svg_indent (ctx->body, ctx->indent);
-							g_string_append_printf (ctx->body,
+							ctx->body += gerbv_format(
 								"<line class=\"%s\" x1=\"",
 								strokeClass);
 							svg_fmt_coord (ctx->body, x1);
-							g_string_append (ctx->body, "\" y1=\"");
+							ctx->body += "\" y1=\"";
 							svg_fmt_coord (ctx->body, y1);
-							g_string_append (ctx->body, "\" x2=\"");
+							ctx->body += "\" x2=\"";
 							svg_fmt_coord (ctx->body, x2);
-							g_string_append (ctx->body, "\" y2=\"");
+							ctx->body += "\" y2=\"";
 							svg_fmt_coord (ctx->body, y2);
-							g_string_append (ctx->body, "\"/>\n");
+							ctx->body += "\"/>\n";
 							break;
 
 						case GERBV_APTYPE_RECTANGLE: {
@@ -1108,21 +1104,21 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 								cls = currentFillClass;
 
 							svg_indent (ctx->body, ctx->indent);
-							g_string_append_printf (ctx->body,
+							ctx->body += gerbv_format(
 								"<polygon class=\"%s\" points=\"",
 								cls);
 							svg_fmt_xy (ctx->body, x1 - dx, y1 - dy);
-							g_string_append_c (ctx->body, ' ');
+							ctx->body += ' ';
 							svg_fmt_xy (ctx->body, x1 - dx, y1 + dy);
-							g_string_append_c (ctx->body, ' ');
+							ctx->body += ' ';
 							svg_fmt_xy (ctx->body, x2 - dx, y2 + dy);
-							g_string_append_c (ctx->body, ' ');
+							ctx->body += ' ';
 							svg_fmt_xy (ctx->body, x2 + dx, y2 + dy);
-							g_string_append_c (ctx->body, ' ');
+							ctx->body += ' ';
 							svg_fmt_xy (ctx->body, x2 + dx, y2 - dy);
-							g_string_append_c (ctx->body, ' ');
+							ctx->body += ' ';
 							svg_fmt_xy (ctx->body, x1 + dx, y1 - dy);
-							g_string_append (ctx->body, "\"/>\n");
+							ctx->body += "\"/>\n";
 							break;
 						}
 						case GERBV_APTYPE_OVAL:
@@ -1139,17 +1135,17 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 									lineWidth, linecap);
 
 							svg_indent (ctx->body, ctx->indent);
-							g_string_append_printf (ctx->body,
+							ctx->body += gerbv_format(
 								"<line class=\"%s\" x1=\"",
 								strokeClass);
 							svg_fmt_coord (ctx->body, x1);
-							g_string_append (ctx->body, "\" y1=\"");
+							ctx->body += "\" y1=\"";
 							svg_fmt_coord (ctx->body, y1);
-							g_string_append (ctx->body, "\" x2=\"");
+							ctx->body += "\" x2=\"";
 							svg_fmt_coord (ctx->body, x2);
-							g_string_append (ctx->body, "\" y2=\"");
+							ctx->body += "\" y2=\"";
 							svg_fmt_coord (ctx->body, y2);
-							g_string_append (ctx->body, "\"/>\n");
+							ctx->body += "\"/>\n";
 							break;
 
 						default:
@@ -1198,17 +1194,17 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 								lineWidth, linecap);
 
 						svg_indent (ctx->body, ctx->indent);
-						g_string_append_printf (ctx->body,
+						ctx->body += gerbv_format(
 							"<path class=\"%s\" d=\"M ", strokeClass);
 						svg_fmt_xy (ctx->body, sx, sy);
-						g_string_append (ctx->body, " A ");
+						ctx->body += " A ";
 						svg_fmt_coord (ctx->body, rw);
-						g_string_append_c (ctx->body, ',');
+						ctx->body += ',';
 						svg_fmt_coord (ctx->body, rh);
-						g_string_append_printf (ctx->body,
+						ctx->body += gerbv_format(
 							" 0 %d,%d ", large_arc, sweep);
 						svg_fmt_xy (ctx->body, ex, ey);
-						g_string_append (ctx->body, "\"/>\n");
+						ctx->body += "\"/>\n";
 						break;
 					}
 					default:
@@ -1232,14 +1228,14 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 					switch (ap->type) {
 					case GERBV_APTYPE_CIRCLE:
 						svg_indent (ctx->body, ctx->indent);
-						g_string_append_printf (ctx->body,
+						ctx->body += gerbv_format(
 							"<circle class=\"%s\" cx=\"", cls);
 						svg_fmt_coord (ctx->body, x2);
-						g_string_append (ctx->body, "\" cy=\"");
+						ctx->body += "\" cy=\"";
 						svg_fmt_coord (ctx->body, y2);
-						g_string_append (ctx->body, "\" r=\"");
+						ctx->body += "\" r=\"";
 						svg_fmt_coord (ctx->body, p[0] / 2.0);
-						g_string_append (ctx->body, "\"/>\n");
+						ctx->body += "\"/>\n";
 
 						/* Aperture hole */
 						if (p[1] > 0) {
@@ -1249,43 +1245,43 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 							if (p[2] > 0) {
 								/* Rectangular hole */
 								svg_indent (ctx->body, ctx->indent);
-								g_string_append_printf (ctx->body,
+								ctx->body += gerbv_format(
 									"<rect class=\"%s\" x=\"", holeCls);
 								svg_fmt_coord (ctx->body, x2 - p[1] / 2.0);
-								g_string_append (ctx->body, "\" y=\"");
+								ctx->body += "\" y=\"";
 								svg_fmt_coord (ctx->body, y2 - p[2] / 2.0);
-								g_string_append (ctx->body, "\" width=\"");
+								ctx->body += "\" width=\"";
 								svg_fmt_coord (ctx->body, p[1]);
-								g_string_append (ctx->body, "\" height=\"");
+								ctx->body += "\" height=\"";
 								svg_fmt_coord (ctx->body, p[2]);
-								g_string_append (ctx->body, "\"/>\n");
+								ctx->body += "\"/>\n";
 							} else {
 								/* Circular hole */
 								svg_indent (ctx->body, ctx->indent);
-								g_string_append_printf (ctx->body,
+								ctx->body += gerbv_format(
 									"<circle class=\"%s\" cx=\"", holeCls);
 								svg_fmt_coord (ctx->body, x2);
-								g_string_append (ctx->body, "\" cy=\"");
+								ctx->body += "\" cy=\"";
 								svg_fmt_coord (ctx->body, y2);
-								g_string_append (ctx->body, "\" r=\"");
+								ctx->body += "\" r=\"";
 								svg_fmt_coord (ctx->body, p[1] / 2.0);
-								g_string_append (ctx->body, "\"/>\n");
+								ctx->body += "\"/>\n";
 							}
 						}
 						break;
 
 					case GERBV_APTYPE_RECTANGLE:
 						svg_indent (ctx->body, ctx->indent);
-						g_string_append_printf (ctx->body,
+						ctx->body += gerbv_format(
 							"<rect class=\"%s\" x=\"", cls);
 						svg_fmt_coord (ctx->body, x2 - p[0] / 2.0);
-						g_string_append (ctx->body, "\" y=\"");
+						ctx->body += "\" y=\"";
 						svg_fmt_coord (ctx->body, y2 - p[1] / 2.0);
-						g_string_append (ctx->body, "\" width=\"");
+						ctx->body += "\" width=\"";
 						svg_fmt_coord (ctx->body, p[0]);
-						g_string_append (ctx->body, "\" height=\"");
+						ctx->body += "\" height=\"";
 						svg_fmt_coord (ctx->body, p[1]);
-						g_string_append (ctx->body, "\"/>\n");
+						ctx->body += "\"/>\n";
 
 						/* Aperture hole */
 						if (p[2] > 0) {
@@ -1294,26 +1290,26 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 							if (p[3] > 0) {
 								svg_indent (ctx->body, ctx->indent);
-								g_string_append_printf (ctx->body,
+								ctx->body += gerbv_format(
 									"<rect class=\"%s\" x=\"", holeCls);
 								svg_fmt_coord (ctx->body, x2 - p[2] / 2.0);
-								g_string_append (ctx->body, "\" y=\"");
+								ctx->body += "\" y=\"";
 								svg_fmt_coord (ctx->body, y2 - p[3] / 2.0);
-								g_string_append (ctx->body, "\" width=\"");
+								ctx->body += "\" width=\"";
 								svg_fmt_coord (ctx->body, p[2]);
-								g_string_append (ctx->body, "\" height=\"");
+								ctx->body += "\" height=\"";
 								svg_fmt_coord (ctx->body, p[3]);
-								g_string_append (ctx->body, "\"/>\n");
+								ctx->body += "\"/>\n";
 							} else {
 								svg_indent (ctx->body, ctx->indent);
-								g_string_append_printf (ctx->body,
+								ctx->body += gerbv_format(
 									"<circle class=\"%s\" cx=\"", holeCls);
 								svg_fmt_coord (ctx->body, x2);
-								g_string_append (ctx->body, "\" cy=\"");
+								ctx->body += "\" cy=\"";
 								svg_fmt_coord (ctx->body, y2);
-								g_string_append (ctx->body, "\" r=\"");
+								ctx->body += "\" r=\"";
 								svg_fmt_coord (ctx->body, p[2] / 2.0);
-								g_string_append (ctx->body, "\"/>\n");
+								ctx->body += "\"/>\n";
 							}
 						}
 						break;
@@ -1321,52 +1317,52 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 					case GERBV_APTYPE_OVAL: {
 						/* Inline oblong path at flash position */
 						svg_indent (ctx->body, ctx->indent);
-						g_string_append_printf (ctx->body,
+						ctx->body += gerbv_format(
 							"<path class=\"%s\" d=\"", cls);
 
 						if (p[0] < p[1]) {
 							gdouble r = p[0] / 2.0;
 							gdouble hs = (p[1] - p[0]) / 2.0;
 
-							g_string_append (ctx->body, "M ");
+							ctx->body += "M ";
 							svg_fmt_xy (ctx->body, x2 + r, y2 + hs);
-							g_string_append (ctx->body, " A ");
+							ctx->body += " A ";
 							svg_fmt_coord (ctx->body, r);
-							g_string_append_c (ctx->body, ',');
+							ctx->body += ',';
 							svg_fmt_coord (ctx->body, r);
-							g_string_append (ctx->body, " 0 1,0 ");
+							ctx->body += " 0 1,0 ";
 							svg_fmt_xy (ctx->body, x2 - r, y2 + hs);
-							g_string_append (ctx->body, " L ");
+							ctx->body += " L ";
 							svg_fmt_xy (ctx->body, x2 - r, y2 - hs);
-							g_string_append (ctx->body, " A ");
+							ctx->body += " A ";
 							svg_fmt_coord (ctx->body, r);
-							g_string_append_c (ctx->body, ',');
+							ctx->body += ',';
 							svg_fmt_coord (ctx->body, r);
-							g_string_append (ctx->body, " 0 1,0 ");
+							ctx->body += " 0 1,0 ";
 							svg_fmt_xy (ctx->body, x2 + r, y2 - hs);
 						} else {
 							gdouble r = p[1] / 2.0;
 							gdouble hs = (p[0] - p[1]) / 2.0;
 
-							g_string_append (ctx->body, "M ");
+							ctx->body += "M ";
 							svg_fmt_xy (ctx->body, x2 + hs, y2 + r);
-							g_string_append (ctx->body, " A ");
+							ctx->body += " A ";
 							svg_fmt_coord (ctx->body, r);
-							g_string_append_c (ctx->body, ',');
+							ctx->body += ',';
 							svg_fmt_coord (ctx->body, r);
-							g_string_append (ctx->body, " 0 1,0 ");
+							ctx->body += " 0 1,0 ";
 							svg_fmt_xy (ctx->body, x2 + hs, y2 - r);
-							g_string_append (ctx->body, " L ");
+							ctx->body += " L ";
 							svg_fmt_xy (ctx->body, x2 - hs, y2 - r);
-							g_string_append (ctx->body, " A ");
+							ctx->body += " A ";
 							svg_fmt_coord (ctx->body, r);
-							g_string_append_c (ctx->body, ',');
+							ctx->body += ',';
 							svg_fmt_coord (ctx->body, r);
-							g_string_append (ctx->body, " 0 1,0 ");
+							ctx->body += " 0 1,0 ";
 							svg_fmt_xy (ctx->body, x2 - hs, y2 + r);
 						}
 
-						g_string_append (ctx->body, " Z\"/>\n");
+						ctx->body += " Z\"/>\n";
 
 						/* Aperture hole */
 						if (p[2] > 0) {
@@ -1375,26 +1371,26 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 							if (p[3] > 0) {
 								svg_indent (ctx->body, ctx->indent);
-								g_string_append_printf (ctx->body,
+								ctx->body += gerbv_format(
 									"<rect class=\"%s\" x=\"", holeCls);
 								svg_fmt_coord (ctx->body, x2 - p[2] / 2.0);
-								g_string_append (ctx->body, "\" y=\"");
+								ctx->body += "\" y=\"";
 								svg_fmt_coord (ctx->body, y2 - p[3] / 2.0);
-								g_string_append (ctx->body, "\" width=\"");
+								ctx->body += "\" width=\"";
 								svg_fmt_coord (ctx->body, p[2]);
-								g_string_append (ctx->body, "\" height=\"");
+								ctx->body += "\" height=\"";
 								svg_fmt_coord (ctx->body, p[3]);
-								g_string_append (ctx->body, "\"/>\n");
+								ctx->body += "\"/>\n";
 							} else {
 								svg_indent (ctx->body, ctx->indent);
-								g_string_append_printf (ctx->body,
+								ctx->body += gerbv_format(
 									"<circle class=\"%s\" cx=\"", holeCls);
 								svg_fmt_coord (ctx->body, x2);
-								g_string_append (ctx->body, "\" cy=\"");
+								ctx->body += "\" cy=\"";
 								svg_fmt_coord (ctx->body, y2);
-								g_string_append (ctx->body, "\" r=\"");
+								ctx->body += "\" r=\"";
 								svg_fmt_coord (ctx->body, p[2] / 2.0);
-								g_string_append (ctx->body, "\"/>\n");
+								ctx->body += "\"/>\n";
 							}
 						}
 						break;
@@ -1404,7 +1400,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 						gdouble rot = DEG2RAD(p[2]);
 
 						svg_indent (ctx->body, ctx->indent);
-						g_string_append_printf (ctx->body,
+						ctx->body += gerbv_format(
 							"<polygon class=\"%s\" points=\"", cls);
 
 						for (gint i = 0; i < n; i++) {
@@ -1414,12 +1410,12 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 							gdouble py = y2 + sin (angle) * p[0] / 2.0;
 
 							if (i > 0)
-								g_string_append_c (ctx->body, ' ');
+								ctx->body += ' ';
 
 							svg_fmt_xy (ctx->body, px, py);
 						}
 
-						g_string_append (ctx->body, "\"/>\n");
+						ctx->body += "\"/>\n";
 
 						/* Aperture hole */
 						if (p[3] > 0) {
@@ -1428,26 +1424,26 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 							if (p[4] > 0) {
 								svg_indent (ctx->body, ctx->indent);
-								g_string_append_printf (ctx->body,
+								ctx->body += gerbv_format(
 									"<rect class=\"%s\" x=\"", holeCls);
 								svg_fmt_coord (ctx->body, x2 - p[3] / 2.0);
-								g_string_append (ctx->body, "\" y=\"");
+								ctx->body += "\" y=\"";
 								svg_fmt_coord (ctx->body, y2 - p[4] / 2.0);
-								g_string_append (ctx->body, "\" width=\"");
+								ctx->body += "\" width=\"";
 								svg_fmt_coord (ctx->body, p[3]);
-								g_string_append (ctx->body, "\" height=\"");
+								ctx->body += "\" height=\"";
 								svg_fmt_coord (ctx->body, p[4]);
-								g_string_append (ctx->body, "\"/>\n");
+								ctx->body += "\"/>\n";
 							} else {
 								svg_indent (ctx->body, ctx->indent);
-								g_string_append_printf (ctx->body,
+								ctx->body += gerbv_format(
 									"<circle class=\"%s\" cx=\"", holeCls);
 								svg_fmt_coord (ctx->body, x2);
-								g_string_append (ctx->body, "\" cy=\"");
+								ctx->body += "\" cy=\"";
 								svg_fmt_coord (ctx->body, y2);
-								g_string_append (ctx->body, "\" r=\"");
+								ctx->body += "\" r=\"";
 								svg_fmt_coord (ctx->body, p[3] / 2.0);
-								g_string_append (ctx->body, "\"/>\n");
+								ctx->body += "\"/>\n";
 							}
 						}
 						break;
@@ -1455,10 +1451,10 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 					case GERBV_APTYPE_MACRO: {
 						/* Macro flash: translate to position and inline all primitives */
 						svg_indent (ctx->body, ctx->indent);
-						g_string_append (ctx->body,
-							"<g transform=\"translate(");
+						ctx->body +=
+							"<g transform=\"translate(";
 						svg_fmt_xy (ctx->body, x2, y2);
-						g_string_append (ctx->body, ")\">\n");
+						ctx->body += ")\">\n";
 						ctx->indent++;
 
 						svg_draw_amacro (ctx, currentFillClass,
@@ -1467,7 +1463,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						ctx->indent--;
 						svg_indent (ctx->body, ctx->indent);
-						g_string_append (ctx->body, "</g>\n");
+						ctx->body += "</g>\n";
 						break;
 					}
 					default:
@@ -1486,19 +1482,19 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	if (stateGroupOpen) {
 		ctx->indent--;
 		svg_indent (ctx->body, ctx->indent);
-		g_string_append (ctx->body, "</g>\n");
+		ctx->body += "</g>\n";
 	}
 	if (layerGroupOpen) {
 		ctx->indent--;
 		svg_indent (ctx->body, ctx->indent);
-		g_string_append (ctx->body, "</g>\n");
+		ctx->body += "</g>\n";
 	}
 
 	/* Close image rotation group */
 	if (fabs (image->info->imageRotation) > 0.0001) {
 		ctx->indent--;
 		svg_indent (ctx->body, ctx->indent);
-		g_string_append (ctx->body, "</g>\n");
+		ctx->body += "</g>\n";
 	}
 
 	/* Close image offset group */
@@ -1506,7 +1502,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	    fabs (image->info->offsetB) > 0.0001) {
 		ctx->indent--;
 		svg_indent (ctx->body, ctx->indent);
-		g_string_append (ctx->body, "</g>\n");
+		ctx->body += "</g>\n";
 	}
 
 	/* Close image justify group */
@@ -1514,13 +1510,13 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	    fabs (image->info->imageJustifyOffsetActualB) > 0.0001) {
 		ctx->indent--;
 		svg_indent (ctx->body, ctx->indent);
-		g_string_append (ctx->body, "</g>\n");
+		ctx->body += "</g>\n";
 	}
 
 	/* Close user transform group */
 	ctx->indent--;
 	svg_indent (ctx->body, ctx->indent);
-	g_string_append (ctx->body, "</g>\n");
+	ctx->body += "</g>\n";
 }
 
 /* ------------------------------------------------------------------ */
@@ -1533,13 +1529,10 @@ export_svg_render_project (gerbv_project_t *project,
 		const gchar *filename,
 		gboolean exportLayersAsSvgLayers)
 {
-	svg_writer_ctx_t ctx;
+	svg_writer_ctx_t ctx = {};
 	gerbv_color_t *bg = &project->background;
-	GString *svgOut;
+	std::string svgOut;
 
-	memset (&ctx, 0, sizeof (ctx));
-	ctx.body = g_string_sized_new (65536);
-	ctx.defs = g_string_sized_new (4096);
 	ctx.renderInfo = renderInfo;
 	ctx.indent = 1;
 
@@ -1568,7 +1561,7 @@ export_svg_render_project (gerbv_project_t *project,
 				fileInfo->name ? fileInfo->name : _("Unnamed layer"), -1);
 
 			svg_indent (ctx.body, ctx.indent);
-			g_string_append_printf (ctx.body,
+			ctx.body += gerbv_format(
 				"<g inkscape:groupmode=\"layer\" inkscape:label=\"%s\">\n",
 				labelEscaped);
 			ctx.indent++;
@@ -1581,7 +1574,7 @@ export_svg_render_project (gerbv_project_t *project,
 		if (exportLayersAsSvgLayers) {
 			ctx.indent--;
 			svg_indent (ctx.body, ctx.indent);
-			g_string_append (ctx.body, "</g>\n");
+			ctx.body += "</g>\n";
 		}
 	}
 
@@ -1595,34 +1588,33 @@ export_svg_render_project (gerbv_project_t *project,
 		/* ap-hole class uses even-odd fill for cutout holes */
 	}
 
-	svgOut = g_string_sized_new (ctx.defs->len + ctx.body->len + 1024);
 
 	/* SVG header */
-	g_string_append (svgOut, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-	g_string_append (svgOut, "<svg xmlns=\"http://www.w3.org/2000/svg\"");
+	svgOut += "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+	svgOut += "<svg xmlns=\"http://www.w3.org/2000/svg\"";
 
 	if (exportLayersAsSvgLayers) {
-		g_string_append (svgOut,
-			" xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"");
+		svgOut +=
+			" xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"";
 	}
 
-	g_string_append (svgOut, " version=\"1.1\"");
-	g_string_append_printf (svgOut, " width=\"%d\" height=\"%d\"",
+	svgOut += " version=\"1.1\"";
+	svgOut += gerbv_format(" width=\"%d\" height=\"%d\"",
 		renderInfo->displayWidth, renderInfo->displayHeight);
-	g_string_append_printf (svgOut, " viewBox=\"0 0 %d %d\">\n",
+	svgOut += gerbv_format(" viewBox=\"0 0 %d %d\">\n",
 		renderInfo->displayWidth, renderInfo->displayHeight);
 
 	/* Defs block */
-	if (ctx.defs->len > 0) {
-		g_string_append (svgOut, "<defs>\n");
-		g_string_append (svgOut, ctx.defs->str);
-		g_string_append (svgOut, "</defs>\n");
+	if (ctx.defs.size() > 0) {
+		svgOut += "<defs>\n";
+		svgOut += ctx.defs;
+		svgOut += "</defs>\n";
 	}
 
 	/* Background rectangle (matching existing behavior: skip pure white/black) */
 	if ((bg->red != 0xffff || bg->green != 0xffff || bg->blue != 0xffff)
 	 && (bg->red != 0x0000 || bg->green != 0x0000 || bg->blue != 0x0000)) {
-		g_string_append_printf (svgOut,
+		svgOut += gerbv_format(
 			"<rect x=\"0\" y=\"0\" width=\"100%%\" height=\"100%%\" fill=\"rgb(%u,%u,%u)\"/>\n",
 			bg->red / 257, bg->green / 257, bg->blue / 257);
 	}
@@ -1630,29 +1622,32 @@ export_svg_render_project (gerbv_project_t *project,
 	/* Global coordinate transform group:
 	 * translate(-llx*sx, lly*sy + dh) scale(sx, -sy)
 	 * This flips Y axis (Gerber Y-up to SVG Y-down). */
-	g_string_append (svgOut, "<g transform=\"translate(");
+	svgOut += "<g transform=\"translate(";
 	svg_fmt_coord (svgOut, -translateX);
-	g_string_append_c (svgOut, ',');
+	svgOut += ',';
 	svg_fmt_coord (svgOut, translateY + renderInfo->displayHeight);
-	g_string_append (svgOut, ") scale(");
+	svgOut += ") scale(";
 	svg_fmt_coord (svgOut, renderInfo->scaleFactorX);
-	g_string_append_c (svgOut, ',');
+	svgOut += ',';
 	svg_fmt_coord (svgOut, -renderInfo->scaleFactorY);
-	g_string_append (svgOut, ")\">\n");
+	svgOut += ")\">\n";
 
 	/* Body content */
-	g_string_append (svgOut, ctx.body->str);
+	svgOut += ctx.body;
 
 	/* Close global transform group */
-	g_string_append (svgOut, "</g>\n");
-	g_string_append (svgOut, "</svg>\n");
+	svgOut += "</g>\n";
+	svgOut += "</svg>\n";
 
 	/* Write to file */
-	if (!g_file_set_contents (filename, svgOut->str, svgOut->len, NULL)) {
+	std::ofstream svgFile (filename, std::ios::out | std::ios::binary | std::ios::trunc);
+	bool writeOk = svgFile.is_open ();
+	if (writeOk) {
+		svgFile.write (svgOut.data (), static_cast<std::streamsize> (svgOut.size ()));
+		writeOk = static_cast<bool> (svgFile);
+		svgFile.close ();
+	}
+	if (!writeOk) {
 		GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
 	}
-
-	g_string_free (svgOut, TRUE);
-	g_string_free (ctx.body, TRUE);
-	g_string_free (ctx.defs, TRUE);
 }

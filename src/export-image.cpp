@@ -40,6 +40,7 @@
 #include <cairo-ps.h>
 #include <cairo-svg.h>
 #include <glib/gstdio.h>
+#include <fstream>
 
 static gchar *
 exportimage_extract_svg_inner_content (const gchar *svgText) {
@@ -70,7 +71,7 @@ exportimage_extract_svg_inner_content (const gchar *svgText) {
 }
 
 static void
-exportimage_append_svg_background (GString *svgOut, gerbv_project_t *gerbvProject) {
+exportimage_append_svg_background (std::string &svgOut, gerbv_project_t *gerbvProject) {
 	gerbv_color_t *bg = &gerbvProject->background;
 
 	/*
@@ -83,7 +84,7 @@ exportimage_append_svg_background (GString *svgOut, gerbv_project_t *gerbvProjec
 		return;
 	}
 
-	g_string_append_printf (svgOut,
+	svgOut += gerbv_format(
 		"  <rect x=\"0\" y=\"0\" width=\"100%%\" height=\"100%%\" fill=\"rgb(%u,%u,%u)\" />\n",
 		bg->red / 257, bg->green / 257, bg->blue / 257);
 }
@@ -106,12 +107,12 @@ exportimage_render_layer_to_svg_file (gerbv_fileinfo_t *fileInfo,
 static void
 exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 		gerbv_render_info_t *renderInfo, gchar const *filename) {
-	GString *svgOut = g_string_new (NULL);
+	std::string svgOut;
 	gboolean hadError = FALSE;
 	int i;
 
-	g_string_append (svgOut, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-	g_string_append_printf (svgOut,
+	svgOut += "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+	svgOut += gerbv_format(
 		"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\" version=\"1.1\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\">\n",
 		renderInfo->displayWidth, renderInfo->displayHeight,
 		renderInfo->displayWidth, renderInfo->displayHeight);
@@ -157,12 +158,12 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 		layerLabelEscaped = g_markup_escape_text (
 			fileInfo->name ? fileInfo->name : _("Unnamed layer"), -1);
 
-		g_string_append_printf (svgOut,
+		svgOut += gerbv_format(
 			"  <g inkscape:groupmode=\"layer\" inkscape:label=\"%s\">\n",
 			layerLabelEscaped);
-		g_string_append (svgOut, innerSvg);
-		g_string_append (svgOut, "\n");
-		g_string_append (svgOut, "  </g>\n");
+		svgOut += innerSvg;
+		svgOut += "\n";
+		svgOut += "  </g>\n";
 
 	cleanup_layer_export:
 		g_free (layerLabelEscaped);
@@ -176,13 +177,20 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 		}
 	}
 
-	g_string_append (svgOut, "</svg>\n");
+	svgOut += "</svg>\n";
 
-	if (!hadError && !g_file_set_contents (filename, svgOut->str, svgOut->len, NULL)) {
-		GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+	if (!hadError) {
+		std::ofstream svgFile (filename, std::ios::out | std::ios::binary | std::ios::trunc);
+		bool writeOk = svgFile.is_open ();
+		if (writeOk) {
+			svgFile.write (svgOut.data (), static_cast<std::streamsize> (svgOut.size ()));
+			writeOk = static_cast<bool> (svgFile);
+			svgFile.close ();
+		}
+		if (!writeOk) {
+			GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+		}
 	}
-
-	g_string_free (svgOut, TRUE);
 }
 
 void exportimage_render_to_surface_and_destroy (gerbv_project_t *gerbvProject,

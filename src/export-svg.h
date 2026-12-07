@@ -54,8 +54,8 @@ typedef struct svg_style_registry {
 
 /** Main context for the custom SVG writer */
 typedef struct svg_writer_ctx {
-	GString              *body;
-	GString              *defs;       /* <defs> content: styles + aperture symbols */
+	std::string            body;
+	std::string            defs;       /* <defs> content: styles + aperture symbols */
 	svg_style_registry_t  styles;
 	gerbv_render_info_t  *renderInfo;
 	gint                  id_counter;
