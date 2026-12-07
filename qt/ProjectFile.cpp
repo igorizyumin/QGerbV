@@ -337,7 +337,7 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
 
         const int index = project->last_loaded + 1;
         const int opened =
-            gerbv_open_image(project, file.toUtf8().constData(), index, false,
+            project->open_image(file.toUtf8().constData(), index, false,
                               attributes.empty() ? nullptr
                                                  : attributes.data(),
                               int(attributes.size()), true);

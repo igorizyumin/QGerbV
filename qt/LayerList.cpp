@@ -295,7 +295,7 @@ void LayerList::layerDropRequested(int from, int target)
     const int final = std::min(target, m_project->last_loaded);
     m_dragCleanupPending = true;
     m_pendingSelect = final;
-    gerbv_change_layer_order(m_project, from, final);
+    m_project->change_layer_order(from, final);
     reload(m_project);
     const int select = std::min(final, m_model->rowCount() - 1);
     if (select >= 0) {

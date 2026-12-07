@@ -252,12 +252,13 @@ gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo)
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_open_layer_from_filename(gerbv_project_t *gerbvProject, const char* filename)
+gerbv_project::open_layer_from_filename(const char* filename)
 {
+	gerbv_project_t *const gerbvProject = this;
   int idx_loaded;
   DPRINTF("Opening filename = %s\n", filename);
   
-  if (gerbv_open_image(gerbvProject, filename, ++gerbvProject->last_loaded, false, NULL, 0, true) == -1) {
+  if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, NULL, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
 		    filename, gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
@@ -270,13 +271,14 @@ gerbv_open_layer_from_filename(gerbv_project_t *gerbvProject, const char* filena
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, const char* filename,
+gerbv_project::open_layer_from_filename_with_color(const char* filename,
 		uint16_t red, uint16_t green, uint16_t blue, uint16_t alpha)
 {
+	gerbv_project_t *const gerbvProject = this;
   int idx_loaded;
   DPRINTF("Opening filename = %s\n", filename);
   
-  if (gerbv_open_image(gerbvProject, filename, ++gerbvProject->last_loaded, false, NULL, 0, true) == -1) {
+  if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, NULL, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
 		    filename, gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
@@ -292,8 +294,9 @@ gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, const c
     
 /* ------------------------------------------------------------------ */
 bool 
-gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, int index, const char *filename) 
+gerbv_project::save_layer_from_index(int index, const char *filename) 
 {
+	gerbv_project_t *const gerbvProject = this;
 	gerbv_fileinfo_t *file = gerbvProject->file[index];
 	gerbv_user_transformation_t *trans = &file->transform;
 
@@ -344,18 +347,20 @@ gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, int index, const char
 
 /* ------------------------------------------------------------------ */
 int
-gerbv_revert_file(gerbv_project_t *gerbvProject, int idx){
+gerbv_project::revert_file(int idx){
+	gerbv_project_t *const gerbvProject = this;
   int rv;
   
-  rv = gerbv_open_image(gerbvProject, gerbvProject->file[idx]->fullPathname.c_str(), idx, true, NULL, 0, true);
+  rv = gerbvProject->open_image(gerbvProject->file[idx]->fullPathname.c_str(), idx, true, NULL, 0, true);
   gerbvProject->file[idx]->layer_dirty = false;
   return rv;
 }
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_revert_all_files(gerbv_project_t *gerbvProject) 
+gerbv_project::revert_all_files() 
 {
+	gerbv_project_t *const gerbvProject = this;
   int idx;
   
   for (idx = 0; idx <= gerbvProject->last_loaded; idx++) {
@@ -368,8 +373,9 @@ gerbv_revert_all_files(gerbv_project_t *gerbvProject)
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_unload_layer(gerbv_project_t *gerbvProject, int index) 
+gerbv_project::unload_layer(int index) 
 {
+	gerbv_project_t *const gerbvProject = this;
     int i;
 
     delete gerbvProject->file[index];
@@ -385,8 +391,9 @@ gerbv_unload_layer(gerbv_project_t *gerbvProject, int index)
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_unload_all_layers (gerbv_project_t *gerbvProject) 
+gerbv_project::unload_all_layers() 
 {
+	gerbv_project_t *const gerbvProject = this;
     int index;
 
     /* Must count down since gerbv_unload_layer collapses
@@ -401,8 +408,9 @@ gerbv_unload_all_layers (gerbv_project_t *gerbvProject)
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_change_layer_order(gerbv_project_t *gerbvProject, int oldPosition, int newPosition) 
+gerbv_project::change_layer_order(int oldPosition, int newPosition) 
 {
+	gerbv_project_t *const gerbvProject = this;
     gerbv_fileinfo_t *temp_file;
     int index;
     
@@ -423,8 +431,9 @@ gerbv_change_layer_order(gerbv_project_t *gerbvProject, int oldPosition, int new
 
 /* ------------------------------------------------------------------ */
 int
-gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t *parsed_image,
+gerbv_project::add_parsed_image(gerbv_image_t *parsed_image,
 			const char* filename, const char* baseName, int idx, int reload){
+	gerbv_project_t *const gerbvProject = this;
     gerb_verify_error_t error = GERB_IMAGE_OK;
     int r, g, b; 
     
@@ -493,9 +502,10 @@ gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t 
 
 /* ------------------------------------------------------------------ */
 int
-gerbv_open_image(gerbv_project_t *gerbvProject, const char* filename, int idx, int reload,
+gerbv_project::open_image(const char* filename, int idx, int reload,
 		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile)
 {
+	gerbv_project_t *const gerbvProject = this;
     gerb_file_t *fd;
     gerbv_image_t *parsed_image = NULL, *parsed_image2 = NULL;
     int retv = -1;

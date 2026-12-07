@@ -340,8 +340,7 @@ int main(int argc, char *argv[])
     for (const QString &argument : parser.positionalArguments()) {
         const QByteArray path = argument.toUtf8();
         const LayerColor &color = palette[loadedIndex % kNumDefaultColors];
-        gerbv_open_layer_from_filename_with_color(
-            project, path.constData(), color.red * 257, color.green * 257,
+        project->open_layer_from_filename_with_color(path.constData(), color.red * 257, color.green * 257,
             color.blue * 257, color.alpha * 257);
         project->path = std::filesystem::path(path.constData()).parent_path().string();
         ++loadedIndex;

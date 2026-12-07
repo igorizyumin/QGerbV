@@ -788,6 +788,19 @@ typedef struct gerbv_project {
   std::string project;     /*!< the default name for the private project file */
   bool use_cairo_svg; /*!< true to use Cairo's SVG surface instead of the optimized writer */
   ~gerbv_project(); /*!< RAII: releases child fileinfos and the file array */
+  void open_layer_from_filename(const char *filename);
+  void open_layer_from_filename_with_color(const char *filename, uint16_t red,
+		uint16_t green, uint16_t blue, uint16_t alpha);
+  bool save_layer_from_index(int index, const char *filename);
+  int revert_file(int idx);
+  void revert_all_files();
+  void unload_layer(int index);
+  void unload_all_layers();
+  void change_layer_order(int oldPosition, int newPosition);
+  int add_parsed_image(gerbv_image_t *parsed_image, const char *filename,
+		const char *baseName, int idx, int reload);
+  int open_image(const char *filename, int idx, int reload,
+		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile);
 } gerbv_project_t;
 
 /*! Color of layer */
@@ -833,52 +846,12 @@ void
 gerbv_destroy_project (gerbv_project_t *gerbvProject /*!< the project to destroy */
 );
 
-//! Open a file, parse the contents, and add a new layer to an existing project
-void 
-gerbv_open_layer_from_filename (
-	gerbv_project_t *gerbvProject, /*!< the existing project to add the new layer to */
-	const char * filename /*!< the full pathname of the file to be parsed */
-);
-
-//! Open a file, parse the contents, and add a new layer to an existing project while setting the color of the layer
-void 
-gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, /*!< the existing project to add the new layer to */
-	const char * filename, /*!< the full pathname of the file to be parsed */
-	uint16_t red, /*!< the value for the red color component */
-	uint16_t green, /*!< the value for the green color component */
-	uint16_t blue, /*!< the value for the blue color component */
-	uint16_t alpha /*!< the value for the alpha color component */
-);
 
 //! Free a fileinfo structure
 void
 gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo /*!< the fileinfo to free */
 );
 
-bool 
-gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, int index, const char *filename);
-
-int
-gerbv_revert_file(gerbv_project_t *gerbvProject, int idx);
-
-void 
-gerbv_revert_all_files(gerbv_project_t *gerbvProject);
-
-void 
-gerbv_unload_layer(gerbv_project_t *gerbvProject, int index);
-
-void 
-gerbv_unload_all_layers (gerbv_project_t *gerbvProject);
-
-void 
-gerbv_change_layer_order(gerbv_project_t *gerbvProject, int oldPosition, int newPosition);
-
-int
-gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t *parsed_image,
-			const char * filename, const char * baseName, int idx, int reload);
-int
-gerbv_open_image(gerbv_project_t *gerbvProject, const char * filename, int idx, int reload,
-		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile);
 		
 void
 gerbv_render_get_boundingbox(gerbv_project_t *gerbvProject, gerbv_render_size_t *boundingbox);

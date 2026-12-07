@@ -890,7 +890,7 @@ void MainWindow::openFiles(const QStringList &filenames)
         }
         if (choice.reload) {
             for (int index : choice.indices) {
-                gerbv_revert_file(m_project, index);
+                m_project->revert_file(index);
             }
         }
     }
@@ -926,7 +926,7 @@ void MainWindow::openFiles(const QStringList &filenames)
                 continue;
             }
         }
-        gerbv_open_layer_from_filename(m_project, path.constData());
+        m_project->open_layer_from_filename(path.constData());
         m_project->path = QFileInfo(QString::fromUtf8(path.constData())).path().toStdString();
     }
     if (m_project->last_loaded >= 0) {
@@ -945,7 +945,7 @@ void MainWindow::newProject()
             return;
         }
     }
-    gerbv_unload_all_layers(m_project);
+    m_project->unload_all_layers();
     refreshLayers();
 }
 
@@ -959,7 +959,7 @@ void MainWindow::saveLayer()
     if (file->fullPathname.empty()) {
         return;
     }
-    if (!gerbv_save_layer_from_index(m_project, index, file->fullPathname.c_str())) {
+    if (!m_project->save_layer_from_index(index, file->fullPathname.c_str())) {
         QMessageBox::warning(this, tr("Gerbv Alert"),
                              tr("Gerbv cannot export this file type"));
     }
@@ -1056,7 +1056,7 @@ void MainWindow::saveProjectAs()
 void MainWindow::revertAll()
 {
     for (int i = 0; i <= m_project->last_loaded; ++i) {
-        gerbv_revert_file(m_project, i);
+        m_project->revert_file(i);
     }
     refreshLayers();
 }
@@ -1224,7 +1224,7 @@ void MainWindow::moveLayerUp()
     if (index < 0 || index >= m_project->last_loaded) {
         return;
     }
-    gerbv_change_layer_order(m_project, index, index + 1);
+    m_project->change_layer_order(index, index + 1);
     refreshLayers();
     m_layerList->setCurrentIndex(m_layerList->model()->index(index + 1, 0));
 }
@@ -1235,7 +1235,7 @@ void MainWindow::moveLayerDown()
     if (index <= 0) {
         return;
     }
-    gerbv_change_layer_order(m_project, index, index - 1);
+    m_project->change_layer_order(index, index - 1);
     refreshLayers();
     m_layerList->setCurrentIndex(m_layerList->model()->index(index - 1, 0));
 }
@@ -1249,7 +1249,7 @@ void MainWindow::removeLayer()
     if (m_project->file[index]) {
         m_view->removeSelectionOf(m_project->file[index]->image);
     }
-    gerbv_unload_layer(m_project, index);
+    m_project->unload_layer(index);
     refreshLayers();
     m_layerList->setCurrentIndex(
         m_layerList->model()->index(qMax(0, index - 1), 0));
@@ -1287,7 +1287,7 @@ void MainWindow::editFileFormat()
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
-    gerbv_revert_file(m_project, index);
+    m_project->revert_file(index);
     m_view->refresh();
     refreshLayers();
 }
@@ -1348,7 +1348,7 @@ void MainWindow::reloadLayer()
     if (index < 0 || index > m_project->last_loaded) {
         return;
     }
-    gerbv_revert_file(m_project, index);
+    m_project->revert_file(index);
     refreshLayers();
 }
 
