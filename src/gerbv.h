@@ -571,8 +571,8 @@ typedef struct {
 } gerbv_drill_stats_t;
 
 typedef struct {
-	gpointer image;		/* gerbv_image_t* */
-	gpointer net;		/* gerbv_net_t* */
+	void* image;		/* gerbv_image_t* */
+	void* net;		/* gerbv_net_t* */
 } gerbv_selection_item_t;
 
 /*! Struct holding info about the last selection */
@@ -640,7 +640,7 @@ typedef struct {
     double rotation; /*!< the current rotation around the origin */
     gerbv_polarity_t polarity; /*!< the polarity of this layer */
     std::string name; /*!< the layer name (empty for none) */
-    gpointer next; /*!< the next layer group in the array */
+    void* next; /*!< the next layer group in the array */
 } gerbv_layer_t;
 
 /*!  The structure used to keep track of RS274X state groups */
@@ -653,7 +653,7 @@ typedef struct {
     double scaleA; /*!< the scale factor in the A axis (usually this is the X axis) */
     double scaleB; /*!< the scale factor in the B axis (usually this is the Y axis) */
     double rotation; /*!< per-object rotation in radians (LR command) */
-    gpointer next; /*!< the next state group in the array */
+    void* next; /*!< the next state group in the array */
 } gerbv_netstate_t;
 
 /*!  The structure used to hold a geometric entity (line/polygon/etc)*/
@@ -749,7 +749,7 @@ typedef struct {
   gerbv_color_t color; /*!< the color to render this layer with */
   uint16_t alpha; /*!< the transparency to render this layer with */
   bool isVisible; /*!< true if this layer should be rendered with the project */
-  gpointer privateRenderData; /*!< private data holder for the rendering backend */
+  void* privateRenderData; /*!< private data holder for the rendering backend */
   std::string fullPathname; /*!< this full pathname to the file */
   std::string name; /*!< the name used when referring to this layer (e.g. in a layer selection menu) */
   gerbv_user_transformation_t transform; /*!< user-specified transformation for this layer (mirroring, translating, etc) */

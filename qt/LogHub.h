@@ -28,7 +28,7 @@ class LogHub : public QObject
 public:
     static LogHub &instance();
 
-    /// Install the GLib log handler (idempotent).
+    /// Install the log sink bridge (idempotent).
     void install();
 
     /// Messages emitted before any pane connected (replayed on demand).
