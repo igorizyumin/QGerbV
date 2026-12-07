@@ -168,8 +168,6 @@ void BoardView::rebuildSelectionOverlay()
     cairo_surface_t *surface = cairo_image_surface_create_for_data(
         m_selectionOverlay.bits(), CAIRO_FORMAT_ARGB32, width, height,
         m_selectionOverlay.bytesPerLine());
-    cairo_t *cr = cairo_create(surface);
-
     for (int i = m_project->last_loaded; i >= 0; --i) {
         gerbv_fileinfo_t *file = m_project->file[i];
         if (!file
@@ -182,17 +180,26 @@ void BoardView::rebuildSelectionOverlay()
             if (file->image != item.image) {
                 continue;
             }
-            gerbv_render_cairo_set_scale_and_translation(cr, &m_renderInfo);
-            cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.85);
-            draw_image_to_cairo_target(cr, file->image, pixelWidth,
+            // Fresh context per layer, exactly like the legacy GTK
+            // render_selection(). gerbv_render_cairo_set_scale_and_translation()
+            // composes onto the existing CTM and draw_image_to_cairo_target()
+            // leaves its image transform and operator state on the context
+            // (its early-return paths even leave the save stack unbalanced),
+            // so reusing one context across this loop corrupts every layer's
+            // highlight except the first processed one.
+            cairo_t *layerCr = cairo_create(surface);
+            gerbv_render_cairo_set_scale_and_translation(layerCr,
+                                                         &m_renderInfo);
+            cairo_set_source_rgba(layerCr, 1.0, 1.0, 1.0, 0.85);
+            draw_image_to_cairo_target(layerCr, file->image, pixelWidth,
                                        DRAW_SELECTIONS, &m_selection,
                                        &m_renderInfo, TRUE, file->transform,
                                        TRUE);
+            cairo_destroy(layerCr);
             break;
         }
     }
 
-    cairo_destroy(cr);
     cairo_surface_destroy(surface);
     m_selectionOverlayValid = true;
 }
