@@ -185,14 +185,14 @@ gerbv_destroy_image(gerbv_image_t *image)
     for (layer = image->layers; layer != NULL; ) {
     	gerbv_layer_t *tempLayer = layer;
     	
-    	layer = layer->next;
+    	layer = static_cast<gerbv_layer_t *>(layer->next);
     	g_free (tempLayer->name);
     	g_free (tempLayer);
     }
     for (state = image->states; state != NULL; ) {
     	gerbv_netstate_t *tempState = state;
     	
-    	state = state->next;
+    	state = static_cast<gerbv_netstate_t *>(state->next);
     	g_free (tempState);
     }
     gerbv_stats_destroy(image->gerbv_stats);
@@ -221,7 +221,7 @@ gerbv_destroy_image(gerbv_image_t *image)
 gerb_verify_error_t
 gerbv_image_verify(gerbv_image_t const* image)
 {
-    gerb_verify_error_t error = GERB_IMAGE_OK;
+    int error = GERB_IMAGE_OK;
     int i;
     gerbv_net_t *net;
     gboolean needs_aperture = FALSE;
@@ -254,7 +254,7 @@ gerbv_image_verify(gerbv_image_t const* image)
       if (i == APERTURE_MAX) error |= GERB_IMAGE_MISSING_APERTURES;
     }
 
-    return error;
+    return static_cast<gerb_verify_error_t>(error);
 } /* gerb_image_verify */
 
 static void
@@ -481,7 +481,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 			srcLayer = currentNet->layer;
 			lastLayer->next =
 				gerbv_image_duplicate_layer (currentNet->layer);
-			lastLayer = lastLayer->next;
+			lastLayer = static_cast<gerbv_layer_t *>(lastLayer->next);
 		}
 
 		/* Check for any new states and duplicate them if needed.
@@ -490,7 +490,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 			srcState = currentNet->state;
 			lastState->next =
 				gerbv_image_duplicate_state (currentNet->state);
-			lastState = lastState->next;
+			lastState = static_cast<gerbv_netstate_t *>(lastState->next);
 		}
 
 		/* Create and copy the actual net over */
@@ -1011,8 +1011,8 @@ gerbv_image_copy_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t 
     gerbv_layer_t *lastLayer;
     gerbv_net_t *lastNet;
     
-    for (lastState = destinationImage->states; lastState->next; lastState=lastState->next){}
-    for (lastLayer = destinationImage->layers; lastLayer->next; lastLayer=lastLayer->next){}
+    for (lastState = destinationImage->states; lastState->next; lastState=static_cast<gerbv_netstate_t *>(lastState->next)){}
+    for (lastLayer = destinationImage->layers; lastLayer->next; lastLayer=static_cast<gerbv_layer_t *>(lastLayer->next)){}
     for (lastNet = destinationImage->netlist; lastNet->next; lastNet=lastNet->next){}
     
     /* and then copy them all to the destination image, using the aperture translation table we just built */
@@ -1255,8 +1255,8 @@ gerbv_image_reduce_area_of_selected_objects (GArray *selectionArray,
 	
 	for (guint i=0; i<selectionArray->len; i++) {
 		gerbv_selection_item_t sItem = g_array_index (selectionArray,gerbv_selection_item_t, i);
-		gerbv_image_t *image = sItem.image;
-		gerbv_net_t *currentNet = sItem.net;
+		gerbv_image_t *image = static_cast<gerbv_image_t *>(sItem.image);
+		gerbv_net_t *currentNet = static_cast<gerbv_net_t *>(sItem.net);
 		
 		/* determine the object type first */
 		minX = HUGE_VAL;
@@ -1350,7 +1350,7 @@ gerbv_image_move_selected_objects (GArray *selectionArray, gdouble translationX,
 {
 	for (guint i=0; i<selectionArray->len; i++) {
 		gerbv_selection_item_t sItem = g_array_index (selectionArray,gerbv_selection_item_t, i);
-		gerbv_net_t *currentNet = sItem.net;
+		gerbv_net_t *currentNet = static_cast<gerbv_net_t *>(sItem.net);
 
 		if (currentNet->interpolation == GERBV_INTERPOLATION_PAREA_START) {
 			/* if it's a polygon, step through every vertex and translate the point */

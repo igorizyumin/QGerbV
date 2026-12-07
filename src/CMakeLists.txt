@@ -17,7 +17,7 @@ target_sources(gerbv-lib INTERFACE
                 export-isel-drill.cpp
                 export-rs274x.cpp
                 gerb_file.cpp gerb_file.h
-                gerb_image.c gerb_image.h
+                gerb_image.cpp gerb_image.h
                 gerb_stats.cpp gerb_stats.h
                 gerber.c gerber.h
                 gerbv.cpp gerbv.h

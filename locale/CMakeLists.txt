@@ -17,7 +17,7 @@ set(GETTEXT_SOURCES
      ../src/export-isel-drill.cpp
      ../src/export-rs274x.cpp
      ../src/gerb_file.cpp
-     ../src/gerb_image.c
+     ../src/gerb_image.cpp
      ../src/gerb_stats.cpp
      ../src/gerber.c
      ../src/gerbv.cpp
