@@ -61,7 +61,7 @@ int exportProject(gerbv_project_t *project, Type type,
             height = options.renderHeight;
         } else {
             gerbv_render_size_t boundingBox;
-            gerbv_render_get_boundingbox(project, &boundingBox);
+            project->get_boundingbox(&boundingBox);
             originX = boundingBox.left;
             originY = boundingBox.top;
             width = boundingBox.right - originX + 0.001;

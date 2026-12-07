@@ -115,7 +115,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
 
     if (kind == Kind::Gerber) {
         setWindowTitle(tr("Gerber codes report on visible layers"));
-        gerbv_stats_t *stat = gerbv_stats_analyze_project(project);
+        gerbv_stats_t *stat = project->analyze_stats();
 
         QString summary;
         if (stat->layer_count == 0) {
@@ -261,7 +261,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
 
     // Drill report
     setWindowTitle(tr("Drill codes report on visible layers"));
-    gerbv_drill_stats_t *stat = gerbv_drill_stats_analyze_project(project);
+    gerbv_drill_stats_t *stat = project->analyze_drill_stats();
 
     QString summary;
     if (stat->layer_count == 0) {

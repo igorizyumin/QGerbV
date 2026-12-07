@@ -538,8 +538,9 @@ gerbv_stats_increment_D_list_count(gerbv_aperture_list_t *D_list_in,
 /* ------------------------------------------------------------------ */
 /*! Accumulate the Gerber statistics of all visible RS-274X layers. */
 gerbv_stats_t *
-gerbv_stats_analyze_project (gerbv_project_t *project)
+gerbv_project::analyze_stats()
 {
+	gerbv_project_t *const project = this;
     gerbv_stats_t *stats = gerbv_stats_new ();
 
     for (int i = 0; i <= project->last_loaded; i++) {
@@ -556,8 +557,9 @@ gerbv_stats_analyze_project (gerbv_project_t *project)
 /* ------------------------------------------------------------------ */
 /*! Accumulate the drill statistics of all visible drill layers. */
 gerbv_drill_stats_t *
-gerbv_drill_stats_analyze_project (gerbv_project_t *project)
+gerbv_project::analyze_drill_stats()
 {
+	gerbv_project_t *const project = this;
     gerbv_drill_stats_t *stats = gerbv_drill_stats_new ();
 
     for (int i = project->last_loaded; i >= 0; i--) {

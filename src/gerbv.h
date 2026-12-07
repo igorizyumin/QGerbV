@@ -801,6 +801,15 @@ typedef struct gerbv_project {
 		const char *baseName, int idx, int reload);
   int open_image(const char *filename, int idx, int reload,
 		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile);
+  void get_boundingbox(gerbv_render_size_t *boundingbox);
+  void zoom_to_fit_display(gerbv_render_info_t *renderInfo);
+  void translate_to_fit_display(gerbv_render_info_t *renderInfo);
+  void render_all_layers_to_cairo_target(struct cairo_t *cr,
+		gerbv_render_info_t *renderInfo);
+  void render_all_layers_to_cairo_target_for_vector_output(struct cairo_t *cr,
+		gerbv_render_info_t *renderInfo);
+  gerbv_stats_t *analyze_stats();
+  gerbv_drill_stats_t *analyze_drill_stats();
 } gerbv_project_t;
 
 /*! Color of layer */
@@ -853,25 +862,6 @@ gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo /*!< the fileinfo to free */
 );
 
 		
-void
-gerbv_render_get_boundingbox(gerbv_project_t *gerbvProject, gerbv_render_size_t *boundingbox);
-
-//! Calculate the zoom and translations to fit the rendered scene inside the given scene size
-void
-gerbv_render_zoom_to_fit_display (gerbv_project_t *gerbvProject, /*!< the project to use for calculating */
-		gerbv_render_info_t *renderInfo /*!< the scene render pointer (updates the values in this parameter) */
-);
-
-void
-gerbv_render_translate_to_fit_display (gerbv_project_t *gerbvProject, gerbv_render_info_t *renderInfo);
-
-void
-gerbv_render_all_layers_to_cairo_target_for_vector_output (gerbv_project_t *gerbvProject,
-		cairo_t *cr, gerbv_render_info_t *renderInfo);
-
-void
-gerbv_render_all_layers_to_cairo_target (gerbv_project_t *gerbvProject, cairo_t *cr,
-			gerbv_render_info_t *renderInfo);
 
 //! Render a layer to a cairo context
 void
@@ -1049,11 +1039,6 @@ gerbv_drill_stats_add_layer(gerbv_drill_stats_t *accum_stats,
 gerbv_stats_t *
 gerbv_stats_new(void);
 
-/*! Accumulate Gerber statistics of all visible RS-274X layers. */
-gerbv_stats_t *gerbv_stats_analyze_project(gerbv_project_t *project);
-
-/*! Accumulate drill statistics of all visible drill layers. */
-gerbv_drill_stats_t *gerbv_drill_stats_analyze_project(gerbv_project_t *project);
 
 /*! Free the memory for a stats struct */
 void

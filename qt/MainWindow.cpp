@@ -1452,7 +1452,7 @@ void MainWindow::syncScrollbars()
     if (fit.displayWidth <= 0 || fit.displayHeight <= 0) {
         return;
     }
-    gerbv_render_zoom_to_fit_display(m_project, &fit);
+    m_project->zoom_to_fit_display(&fit);
 
     const gerbv_render_info_t &view = m_view->renderInfo();
     const double fitWidth = fit.displayWidth / fit.scaleFactorX;
@@ -1539,7 +1539,7 @@ void benchmarkMode(gerbv_project_t *project, gerbv_render_info_t &renderInfo,
             CAIRO_FORMAT_ARGB32, renderInfo.displayWidth,
             renderInfo.displayHeight);
         cairo_t *cr = cairo_create(surface);
-        gerbv_render_all_layers_to_cairo_target(project, cr, &renderInfo);
+        project->render_all_layers_to_cairo_target(cr, &renderInfo);
         cairo_destroy(cr);
         cairo_surface_destroy(surface);
         ++iterations;
@@ -1696,7 +1696,7 @@ void MainWindow::runBenchmark()
     renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_NORMAL;
     renderInfo.displayWidth = 640;
     renderInfo.displayHeight = 480;
-    gerbv_render_zoom_to_fit_display(m_project, &renderInfo);
+    m_project->zoom_to_fit_display(&renderInfo);
 
     log(tr("Running full zoom benchmark..."));
     benchmarkMode(m_project, renderInfo, tr("NORMAL (=Cairo)"), log);
@@ -1739,7 +1739,7 @@ void MainWindow::printPage()
     renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
     renderInfo.displayWidth = static_cast<int>(page.width());
     renderInfo.displayHeight = static_cast<int>(page.height());
-    gerbv_render_translate_to_fit_display(m_project, &renderInfo);
+    m_project->translate_to_fit_display(&renderInfo);
 
     QImage image(static_cast<int>(page.width()),
                  static_cast<int>(page.height()),
@@ -1748,7 +1748,7 @@ void MainWindow::printPage()
         image.bits(), CAIRO_FORMAT_ARGB32, image.width(), image.height(),
         image.bytesPerLine());
     cairo_t *cr = cairo_create(surface);
-    gerbv_render_all_layers_to_cairo_target_for_vector_output(m_project, cr,
+    m_project->render_all_layers_to_cairo_target_for_vector_output(cr,
                                                               &renderInfo);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);

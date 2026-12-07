@@ -124,7 +124,7 @@ void BoardView::renderToImage()
     // Like the old GTK app: keep the scene fitted to the window until the
     // user zooms or pans themselves.
     if (m_autoFit && m_project->last_loaded >= 0) {
-        gerbv_render_zoom_to_fit_display(m_project, &m_renderInfo);
+        m_project->zoom_to_fit_display(&m_renderInfo);
     }
 
     if (m_image.size() != QSize(pixelWidth, pixelHeight)
@@ -137,7 +137,7 @@ void BoardView::renderToImage()
         m_image.bits(), CAIRO_FORMAT_ARGB32, pixelWidth, pixelHeight,
         m_image.bytesPerLine());
     cairo_t *cr = cairo_create(surface);
-    gerbv_render_all_layers_to_cairo_target(m_project, cr, &m_renderInfo);
+    m_project->render_all_layers_to_cairo_target(cr, &m_renderInfo);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);
 
@@ -324,7 +324,7 @@ void BoardView::zoomToFit()
     const double dpr = devicePixelRatioF();
     m_renderInfo.displayWidth = qRound(width() * dpr);
     m_renderInfo.displayHeight = qRound(height() * dpr);
-    gerbv_render_zoom_to_fit_display(m_project, &m_renderInfo);
+    m_project->zoom_to_fit_display(&m_renderInfo);
     renderToImage();
 }
 

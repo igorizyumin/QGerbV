@@ -216,7 +216,7 @@ void exportimage_render_to_surface_and_destroy (gerbv_project_t *gerbvProject,
 
 gerbv_render_info_t gerbv_export_autoscale_project (gerbv_project_t *gerbvProject) {
 	gerbv_render_size_t bb;
-	gerbv_render_get_boundingbox(gerbvProject, &bb);
+	gerbvProject->get_boundingbox(&bb);
 	// add a border around the bounding box
 	float tempWidth = bb.right  - bb.left;
 	float tempHeight = bb.bottom - bb.top;

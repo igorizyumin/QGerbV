@@ -402,7 +402,7 @@ int main(int argc, char *argv[])
         options.svgLayers = parser.isSet(svgLayersOption);
 
         gerbv_render_size_t boundingBox;
-        gerbv_render_get_boundingbox(project, &boundingBox);
+        project->get_boundingbox(&boundingBox);
 
         float originX = static_cast<float>(boundingBox.left);
         float originY = static_cast<float>(boundingBox.top);

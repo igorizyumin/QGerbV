@@ -721,8 +721,9 @@ static inline int isnormal_or_zero(double x)
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_get_boundingbox(gerbv_project_t *gerbvProject, gerbv_render_size_t *boundingbox)
+gerbv_project::get_boundingbox(gerbv_render_size_t *boundingbox)
 {
+	gerbv_project_t *const gerbvProject = this;
 	double x1=HUGE_VAL,y1=HUGE_VAL, x2=-HUGE_VAL,y2=-HUGE_VAL;
 	int i;
 	gerbv_image_info_t *info;
@@ -786,14 +787,15 @@ gerbv_render_get_boundingbox(gerbv_project_t *gerbvProject, gerbv_render_size_t 
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_zoom_to_fit_display (gerbv_project_t *gerbvProject, gerbv_render_info_t *renderInfo)
+gerbv_project::zoom_to_fit_display(gerbv_render_info_t *renderInfo)
 {
+	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_size_t bb;
 	double width, height;
 	double x_scale, y_scale;
 
 	/* Grab maximal width and height of all layers */
-	gerbv_render_get_boundingbox(gerbvProject, &bb);
+	gerbvProject->get_boundingbox(&bb);
 	width = bb.right - bb.left;
 	height = bb.bottom - bb.top;
 	/* add in a 5% buffer around the drawing */
@@ -831,11 +833,12 @@ gerbv_render_zoom_to_fit_display (gerbv_project_t *gerbvProject, gerbv_render_in
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_translate_to_fit_display (gerbv_project_t *gerbvProject, gerbv_render_info_t *renderInfo) {
+gerbv_project::translate_to_fit_display(gerbv_render_info_t *renderInfo) {
+	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_size_t bb;
 
 	/* Grab maximal width and height of all layers */
-	gerbv_render_get_boundingbox(gerbvProject, &bb);
+	gerbvProject->get_boundingbox(&bb);
 	renderInfo->lowerLeftX = ((bb.left + bb.right) / 2.0) -
 		((double) renderInfo->displayWidth / 2.0 / renderInfo->scaleFactorX);
 	renderInfo->lowerLeftY = ((bb.top + bb.bottom) / 2.0) -
@@ -844,10 +847,10 @@ gerbv_render_translate_to_fit_display (gerbv_project_t *gerbvProject, gerbv_rend
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_all_layers_to_cairo_target_for_vector_output (
-		gerbv_project_t *gerbvProject, cairo_t *cr,
+gerbv_project::render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 		gerbv_render_info_t *renderInfo)
 {
+	gerbv_project_t *const gerbvProject = this;
 	gerbv_color_t *bg = &gerbvProject->background;
 	int i;
 	double r, g, b;
@@ -882,9 +885,10 @@ gerbv_render_all_layers_to_cairo_target_for_vector_output (
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_all_layers_to_cairo_target (gerbv_project_t *gerbvProject,
-		cairo_t *cr, gerbv_render_info_t *renderInfo)
+gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
+		gerbv_render_info_t *renderInfo)
 {
+	gerbv_project_t *const gerbvProject = this;
 	int i;
 
 	/* Fill the background with the appropriate color. */
