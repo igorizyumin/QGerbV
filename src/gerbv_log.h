@@ -1,5 +1,6 @@
 #ifndef GERBV_LOG_H
 #define GERBV_LOG_H
+#include <string>
 
 /** \file gerbv_log.h
     \brief Minimal logging sink for libgerbv, replacing GLib's g_log.
@@ -37,6 +38,16 @@ void gerbv_log_write(int level, const char *fmt, ...)
 
 #ifdef __cplusplus
 }
+
+/// printf-style formatting into a std::string.
+std::string gerbv_format(const char *fmt, ...)
+#if defined(__GNUC__)
+    __attribute__((format(printf, 1, 2)))
+#endif
+    ;
+
+/// XML-escape text (& < > " ').
+std::string gerbv_xml_escape(const char *text);
 #endif
 
 #endif /* GERBV_LOG_H */
