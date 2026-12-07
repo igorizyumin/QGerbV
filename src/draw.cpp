@@ -861,7 +861,8 @@ draw_render_polygon_object (gerbv_net_t *oldNet, cairo_t *cairoTarget,
 			cairo_close_path(cairoTarget);
 			/* turn off anti-aliasing for polygons, since it shows seams
 			   with adjacent polygons (usually on PCB ground planes) */
-			cairo_antialias_t oldAlias = cairo_get_antialias (cairoTarget);
+			cairo_antialias_t oldAlias;
+			oldAlias = cairo_get_antialias (cairoTarget);
 			cairo_set_antialias (cairoTarget, CAIRO_ANTIALIAS_NONE);
 			draw_fill (cairoTarget, drawMode, selectionInfo, image, polygonStartNet);
 			cairo_set_antialias (cairoTarget, oldAlias);
@@ -1597,7 +1598,8 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 					 * draw_fill on the empty current path — harmless under
 					 * Cairo but semantically incorrect (and a stale call
 					 * that future readers would have to chase). */
-					gboolean skip_shared_fill = FALSE;
+					gboolean skip_shared_fill;
+					skip_shared_fill = FALSE;
 
 					switch (image->aperture[net->aperture]->type) {
 					case GERBV_APTYPE_CIRCLE :
@@ -1721,12 +1723,12 @@ draw_do_vector_export_fix(cairo_t *cairoTarget,
 
 		/* Get background color from cairo user data to emulate clear
 		 * operator */
-		p0 = cairo_get_user_data (cairoTarget,
-				(cairo_user_data_key_t *)0);
-		p1 = cairo_get_user_data (cairoTarget,
-				(cairo_user_data_key_t *)1);
-		p2 = cairo_get_user_data (cairoTarget,
-				(cairo_user_data_key_t *)2);
+		p0 = static_cast<double *>(cairo_get_user_data (cairoTarget,
+				(cairo_user_data_key_t *)0));
+		p1 = static_cast<double *>(cairo_get_user_data (cairoTarget,
+				(cairo_user_data_key_t *)1));
+		p2 = static_cast<double *>(cairo_get_user_data (cairoTarget,
+				(cairo_user_data_key_t *)2));
 
 		if (p0 != NULL && p1 != NULL && p2 != NULL) {
 			*bg_red =   *p0;

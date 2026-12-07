@@ -7,7 +7,7 @@ add_library(gerbv-lib INTERFACE)
 target_sources(gerbv-lib INTERFACE
                 amacro.cpp amacro.h
                 csv.cpp csv.h csv_defines.h
-                draw.c draw.h
+                draw.cpp draw.h
                 drill.c drill.h
                 drill_stats.cpp drill_stats.h
                 export-drill.cpp

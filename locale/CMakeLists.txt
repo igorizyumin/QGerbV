@@ -9,7 +9,7 @@ set(GETTEXT_SOURCES
      ${GERBV_BINARY_DIR}/config/authors.c
      ${GERBV_BINARY_DIR}/config/bugs.c
      ../src/csv.cpp
-     ../src/draw.c
+     ../src/draw.cpp
      ../src/drill.c
      ../src/drill_stats.cpp
      ../src/export-drill.cpp
