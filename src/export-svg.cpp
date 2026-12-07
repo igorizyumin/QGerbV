@@ -30,6 +30,8 @@
 #include "export-svg.h"
 
 #include <math.h>
+#include <algorithm>
+#include <cstdint>
 #include <string.h>
 #include <float.h>
 #include <fstream>
@@ -44,7 +46,7 @@ svg_fmt_coord (std::string &out, double val)
 {
 	char buf[32];
 
-	g_snprintf (buf, sizeof (buf), "%.*f", SVG_COORD_PRECISION, val);
+	snprintf (buf, sizeof (buf), "%.*f", SVG_COORD_PRECISION, val);
 
 	/* Strip trailing zeros after decimal point */
 	if (strchr (buf, '.')) {
@@ -113,7 +115,7 @@ svg_style_register_fill (svg_writer_ctx_t *ctx,
 	sc->fill_b = b;
 	sc->has_fill = true;
 	sc->has_stroke = false;
-	g_snprintf (sc->class_name, sizeof (sc->class_name), "c%d", reg->count);
+	snprintf (sc->class_name, sizeof (sc->class_name), "c%d", reg->count);
 	reg->count++;
 
 	return sc->class_name;
@@ -153,7 +155,7 @@ svg_style_register_stroke (svg_writer_ctx_t *ctx,
 	sc->stroke_linecap = linecap;
 	sc->has_fill = false;
 	sc->has_stroke = true;
-	g_snprintf (sc->class_name, sizeof (sc->class_name), "c%d", reg->count);
+	snprintf (sc->class_name, sizeof (sc->class_name), "c%d", reg->count);
 	reg->count++;
 
 	return sc->class_name;
@@ -191,7 +193,7 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
 			int ri = (int)(sc->stroke_r * 255 + 0.5);
 			int gi = (int)(sc->stroke_g * 255 + 0.5);
 			int bi = (int)(sc->stroke_b * 255 + 0.5);
-			int cap = CLAMP (sc->stroke_linecap, 0, 2);
+			int cap = std::clamp (sc->stroke_linecap, 0, 2);
 
 			ctx->defs += gerbv_format(
 				"stroke:rgb(%d,%d,%d);", ri, gi, bi);
@@ -1537,9 +1539,9 @@ export_svg_render_project (gerbv_project_t *project,
 	ctx.indent = 1;
 
 	/* Background color (normalized to 0..1) */
-	ctx.bg_r = (double)bg->red / G_MAXUINT16;
-	ctx.bg_g = (double)bg->green / G_MAXUINT16;
-	ctx.bg_b = (double)bg->blue / G_MAXUINT16;
+	ctx.bg_r = (double)bg->red / UINT16_MAX;
+	ctx.bg_g = (double)bg->green / UINT16_MAX;
+	ctx.bg_b = (double)bg->blue / UINT16_MAX;
 
 	/* Global transform: replicate gerbv_render_cairo_set_scale_and_translation */
 	double translateX = renderInfo->lowerLeftX * renderInfo->scaleFactorX;
@@ -1552,9 +1554,9 @@ export_svg_render_project (gerbv_project_t *project,
 		if (fileInfo == NULL || !fileInfo->isVisible)
 			continue;
 
-		double lr = (double)fileInfo->color.red / G_MAXUINT16;
-		double lg = (double)fileInfo->color.green / G_MAXUINT16;
-		double lb = (double)fileInfo->color.blue / G_MAXUINT16;
+		double lr = (double)fileInfo->color.red / UINT16_MAX;
+		double lg = (double)fileInfo->color.green / UINT16_MAX;
+		double lb = (double)fileInfo->color.blue / UINT16_MAX;
 
 		if (exportLayersAsSvgLayers) {
 			std::string labelEscaped = gerbv_xml_escape (

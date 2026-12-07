@@ -28,6 +28,7 @@
 
 
 #include "gerbv.h"
+#include "raii.h"
 
 #include <math.h>
 
@@ -196,7 +197,8 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 		gerbv_user_transformation_t *transform)
 {
 	const double decimal_coeff = 1e6;
-	FILE *fd;
+	FilePtr fp = gerbv_open_file(filename, "w");
+	FILE *fd = fp.get();
 	gerbv_netstate_t *oldState;
 	gerbv_layer_t *oldLayer;
 	bool insidePolygon=false;
@@ -212,7 +214,7 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 						{0,0,1,1,0,false,false,false};
 		thisTransform = &identityTransform;
 	}
-	if ((fd = fopen(filename, "w")) == NULL) {
+	if (fd == NULL) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
 				filename);
 		return false;
@@ -386,7 +388,6 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 	fprintf(fd, "M02*\n");
 	
 	gerbv_destroy_image (image);
-	fclose(fd);
 	
 	// return to the default locale
 	setlocale(LC_NUMERIC, "");

@@ -1111,7 +1111,7 @@ gerb_image_return_aperture_index (gerbv_image_t *image, double lineWidth, int *a
 		if (!gerber_create_new_aperture (image, apertureIndex,
 				GERBV_APTYPE_CIRCLE, lineWidth, 0)) {
 			/* if we didn't succeed, then return */
-			return false;
+			return NULL;
 		}
 	}
 	return currentNet;

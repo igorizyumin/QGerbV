@@ -131,7 +131,7 @@ gerbv_process_tools_file(const char *tf)
     if (tf == NULL)
         return 0;
     
-    f = g_fopen(tf, "r");
+    f = fopen(tf, "r");
     if (f == NULL) {
         GERB_COMPILE_ERROR(_("Failed to open \"%s\" for reading"), tf);
         return 0;

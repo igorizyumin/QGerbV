@@ -11,6 +11,7 @@
 #include "BoardView.h"
 
 #include <cairo.h>
+#include <cstdint>
 
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -210,9 +211,9 @@ void BoardView::paintEvent(QPaintEvent * /*event*/)
         QColor background = Qt::white;
         if (m_project) {
             background = QColor::fromRgbF(
-                m_project->background.red / double(G_MAXUINT16),
-                m_project->background.green / double(G_MAXUINT16),
-                m_project->background.blue / double(G_MAXUINT16));
+                m_project->background.red / double(UINT16_MAX),
+                m_project->background.green / double(UINT16_MAX),
+                m_project->background.blue / double(UINT16_MAX));
         }
         painter.fillRect(rect(), background);
         return;

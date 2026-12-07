@@ -6,10 +6,10 @@ typedef struct icon {
   int width;
   int height;
   int rowstride;
-  const guchar *data;
+  const unsigned char *data;
 } icon;
 
-static const guchar lzoom_data[] =
+static const unsigned char lzoom_data[] =
 { ""
   "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0IIIN444\243---\335))"
   ")\373&&&\373&&&\335&&&\243555N\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
@@ -120,7 +120,7 @@ static const icon lzoom = {
    ver. 1.8.0-1~bpo70+.  This theme has been made by Rowen_Stipe based on
    Faenza and Faience icon themes by ~Tiheum. */
 
-static const guchar ruler_data[] =
+static const unsigned char ruler_data[] =
 { ""
   "\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377\0"
   "\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377\0"
@@ -243,7 +243,7 @@ static const icon ruler = {
 /* -------------------  Move tool icon  -------------------------- */
 /* GdkPixbuf RGBA C-Source image dump */
 
-static const guchar move_data[] =
+static const unsigned char move_data[] =
 { ""
   "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
   "\0\0\0\0\0\0\40J\207\31\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
@@ -324,7 +324,7 @@ static const icon move = {
 /* -------------------  Pointer tool icon  -------------------------- */
 /* GdkPixbuf RGBA C-Source image dump */
 
-static const guchar pointer_data[] =
+static const unsigned char pointer_data[] =
 { ""
   "\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377"
   "\0\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377\0\377\377\377"

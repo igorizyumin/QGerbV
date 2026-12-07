@@ -96,10 +96,10 @@ QIcon zoomGlyphIcon(const QString &kind)
 
 QColor layerColorToQColor(const gerbv_color_t &color, uint16_t alpha)
 {
-    return QColor(qBound(0, color.red * 255 / G_MAXUINT16, 255),
-                  qBound(0, color.green * 255 / G_MAXUINT16, 255),
-                  qBound(0, color.blue * 255 / G_MAXUINT16, 255),
-                  qBound(0, alpha * 255 / G_MAXUINT16, 255));
+    return QColor(qBound(0, color.red * 255 / UINT16_MAX, 255),
+                  qBound(0, color.green * 255 / UINT16_MAX, 255),
+                  qBound(0, color.blue * 255 / UINT16_MAX, 255),
+                  qBound(0, alpha * 255 / UINT16_MAX, 255));
 }
 
 gerbv_color_t qColorToLayerColor(const QColor &color)
@@ -1335,7 +1335,7 @@ void MainWindow::changeBackgroundColor()
     QColorDialog dialog(this);
     dialog.setWindowTitle(tr("Select a color"));
     dialog.setCurrentColor(layerColorToQColor(m_project->background,
-                                              G_MAXUINT16));
+                                              UINT16_MAX));
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }

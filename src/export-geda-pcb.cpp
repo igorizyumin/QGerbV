@@ -25,6 +25,7 @@
 */
 
 #include "gerbv.h"
+#include "raii.h"
 #include "common.h"
 
 
@@ -110,9 +111,10 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	gerbv_net_t *net;
 	double dx_p, dy_m;
 	double thick, len;
-	FILE *fd;
+	FilePtr fp = gerbv_open_file(file_name, "w");
+	FILE *fd = fp.get();
 
-	if ((fd = fopen(file_name, "w")) == NULL) {
+	if (fd == NULL) {
 		GERB_MESSAGE(_("Can't open file for writing: %s"), file_name);
 		return false;
 	}
@@ -274,7 +276,6 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	fputs("Layer(7 \"outline\")\n(\n)\n", fd);
 
 	gerbv_destroy_image (img);
-	fclose(fd);
 
 	setlocale(LC_NUMERIC, "");	/* Return to the default locale */
 

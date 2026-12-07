@@ -55,8 +55,8 @@ int main(int argc, char *argv[])
         inputsDir + QStringLiteral("/test-drill-trailing-zero-suppression.exc");
 
     gerbv_project_t *p = gerbv_create_project();
-    p->execname = g_strdup("gerbv");
-    p->execpath = g_strdup("/tmp");
+    p->execname = "gerbv";
+    p->execpath = "/tmp";
     gerbv_open_layer_from_filename_with_color(p, qUtf8Printable(layer0),
                                               65535, 0, 0, 65535);
     gerbv_open_layer_from_filename_with_color(p, qUtf8Printable(drill),

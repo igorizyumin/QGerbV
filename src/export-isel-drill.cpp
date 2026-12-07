@@ -34,6 +34,7 @@
 #include <math.h>
 
 #include "gerbv.h"
+#include "raii.h"
 #include "common.h"
 
 /* DEBUG printing.  #define DEBUG 1 in config.h to use this fcn. */
@@ -44,14 +45,15 @@
 bool
 gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform) {
-	FILE *fd;
+	FilePtr fp = gerbv_open_file(filename, "w");
+	FILE *fd = fp.get();
 	std::vector<int> apertureTable;
 	gerbv_net_t *currentNet;
 
 	/* force gerbv to output decimals as dots (not commas for other locales) */
 	setlocale(LC_NUMERIC, "C");
 
-	if ((fd = fopen(filename, "w")) == NULL) {
+	if (fd == NULL) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
 				filename);
 
@@ -154,7 +156,6 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 	/* write footer */
 	fprintf(fd, "PROGEND\r\n");
 	gerbv_destroy_image (image);
-	fclose(fd);
 
 	/* return to the default locale */
 	setlocale(LC_NUMERIC, "");

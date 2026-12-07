@@ -33,6 +33,7 @@
 #include <string.h>
 #include <limits.h>
 #include <math.h>  /* pow() */
+#include <cfloat>  /* DBL_EPSILON */
 #include <errno.h>
 #include <ctype.h>
 

@@ -216,7 +216,7 @@ gerbv_create_project (void) {
 	returnProject->last_loaded = -1;
 	returnProject->max_files = 1;
 	returnProject->check_before_delete = true;
-	returnProject->file = new gerbv_fileinfo_t *[returnProject->max_files]();
+	returnProject->file.resize(returnProject->max_files);
 
 	return returnProject;
 }
@@ -227,7 +227,6 @@ gerbv_project_t::~gerbv_project()
 	for (int i = last_loaded; i >= 0; i--) {
 		delete file[i];
 	}
-	delete[] file;
 }
 
 void
@@ -523,11 +522,7 @@ gerbv_open_image(gerbv_project_t *gerbvProject, const char* filename, int idx, i
     /* if we don't have enough spots, then grow the file list by 2 to account for the possible 
        loading of two images for PNP files */
     if ((idx+1) >= gerbvProject->max_files) {
-	gerbvProject->file = g_renew (gerbv_fileinfo_t *,
-			gerbvProject->file, gerbvProject->max_files + 2);
-
-	gerbvProject->file[gerbvProject->max_files] = NULL;
-	gerbvProject->file[gerbvProject->max_files+1] = NULL;
+	gerbvProject->file.resize(gerbvProject->max_files + 2);
 	gerbvProject->max_files += 2;
     }
     
@@ -853,9 +848,9 @@ gerbv_render_all_layers_to_cairo_target_for_vector_output (
 	 * color for backward culpability. */ 
 	if ((bg->red != 0xffff || bg->green != 0xffff || bg->blue != 0xffff)
 	 && (bg->red != 0x0000 || bg->green != 0x0000 || bg->blue != 0x0000)) {
-		r = (double) bg->red/G_MAXUINT16;
-		g = (double) bg->green/G_MAXUINT16;
-		b = (double) bg->blue/G_MAXUINT16;
+		r = (double) bg->red/UINT16_MAX;
+		g = (double) bg->green/UINT16_MAX;
+		b = (double) bg->blue/UINT16_MAX;
 		cairo_set_source_rgba (cr, r, g, b, 1);
 		cairo_paint (cr);
 
@@ -884,9 +879,9 @@ gerbv_render_all_layers_to_cairo_target (gerbv_project_t *gerbvProject,
 
 	/* Fill the background with the appropriate color. */
 	cairo_set_source_rgba (cr,
-			(double) gerbvProject->background.red/G_MAXUINT16,
-			(double) gerbvProject->background.green/G_MAXUINT16,
-			(double) gerbvProject->background.blue/G_MAXUINT16, 1);
+			(double) gerbvProject->background.red/UINT16_MAX,
+			(double) gerbvProject->background.green/UINT16_MAX,
+			(double) gerbvProject->background.blue/UINT16_MAX, 1);
 	cairo_paint (cr);
 
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
@@ -896,7 +891,7 @@ gerbv_render_all_layers_to_cairo_target (gerbv_project_t *gerbvProject,
 					gerbvProject->file[i], renderInfo);
 			cairo_pop_group_to_source (cr);
 			cairo_paint_with_alpha (cr, (double)
-					gerbvProject->file[i]->alpha/G_MAXUINT16);
+					gerbvProject->file[i]->alpha/UINT16_MAX);
 		}
 	}
 }
@@ -938,9 +933,9 @@ gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *r
 /* ------------------------------------------------------------------ */
 void
 gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, bool pixelOutput) {
-	cairo_set_source_rgba (cr, (double) fileInfo->color.red/G_MAXUINT16,
-		(double) fileInfo->color.green/G_MAXUINT16,
-		(double) fileInfo->color.blue/G_MAXUINT16, 1);
+	cairo_set_source_rgba (cr, (double) fileInfo->color.red/UINT16_MAX,
+		(double) fileInfo->color.green/UINT16_MAX,
+		(double) fileInfo->color.blue/UINT16_MAX, 1);
 	
 	/* translate, rotate, and modify the image based on the layer-specific transformation struct */
 	cairo_save (cr);

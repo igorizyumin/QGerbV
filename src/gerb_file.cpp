@@ -287,7 +287,7 @@ gerb_find_file(char const * filename, char **paths)
 	 * Environment variables start with a $ sign 
 	 */
 	if (paths[i][0] == '$') {
-	    const char *tmp = strchr(paths[i], G_DIR_SEPARATOR);
+	    const char *tmp = strchr(paths[i], '/');
 	    int len;
 
 	    /* Extract environment name. Remember we start with a $ */

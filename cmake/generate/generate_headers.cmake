@@ -7,7 +7,7 @@ set(authors_header  [[
     @brief Generated at build time authors list.
     @ingroup gerbv
 */
-const gchar * authors_string_array[@noof_authors@] = {
+const char * authors_string_array[@noof_authors@] = {
 ]])
 
 set(bugs_header [[
@@ -16,7 +16,7 @@ set(bugs_header [[
     @brief Generated at build time bugs list.
     @ingroup gerbv
 */
-const gchar * bugs_string_array[@noof_bugs@] = {
+const char * bugs_string_array[@noof_bugs@] = {
 ]])
 
 function (generate_authors input_file generated_file)

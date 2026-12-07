@@ -72,8 +72,6 @@ enum insunits {
 	/* ... and more ... */
 };
 
-extern "C"
-{
 bool
 gerbv_export_dxf_file_from_image(const char *file_name,
 		gerbv_image_t *input_img,
@@ -397,4 +395,3 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 
 	return true;
 }
-} /* extern "C" */

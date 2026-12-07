@@ -763,7 +763,7 @@ any number of layers, while keeping track of other basic paramters needed for re
 typedef struct gerbv_project {
   gerbv_color_t background; /*!< the background color used for rendering */
   int max_files; /*!< the current number of fileinfos in the file array */
-  gerbv_fileinfo_t **file; /*!< the array for holding the child fileinfos */
+  std::vector<gerbv_fileinfo_t *> file; /*!< the vector holding the child fileinfos */
   int curr_index; /*!< the index of the currently active fileinfo */
   int last_loaded; /*!< the (number-1) of fileinfos currently in the project */
   int renderType; /*!< the type of renderer to use */
