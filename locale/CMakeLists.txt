@@ -16,12 +16,12 @@ set(GETTEXT_SOURCES
      ../src/export-image.cpp
      ../src/export-isel-drill.cpp
      ../src/export-rs274x.cpp
-     ../src/gerb_file.c
+     ../src/gerb_file.cpp
      ../src/gerb_image.c
      ../src/gerb_stats.cpp
      ../src/gerber.c
      ../src/gerbv.c
-     ../src/pick-and-place.c
+     ../src/pick-and-place.cpp
      ../src/tooltable.cpp
     )
 

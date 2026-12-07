@@ -180,7 +180,7 @@ int
 pick_and_place_screen_for_delimiter(char *str, int n)
 {
     char *ptr;
-    char delimiter[4] = "|,;:";
+    char delimiter[4] = {'|', ',', ';', ':'};
     int counter[4];
     int idx, idx_max = 0;
 
@@ -445,7 +445,7 @@ pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
     gboolean found_C = FALSE;
     gboolean found_boardside = FALSE;
 
-    buf = malloc(MAXL);
+    buf = static_cast<char *>(malloc(MAXL));
     if (buf == NULL)
 	GERB_FATAL_ERROR("malloc buf failed in %s()", __FUNCTION__);
 

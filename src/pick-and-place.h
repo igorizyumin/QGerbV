@@ -25,6 +25,9 @@
 */
 
 #ifndef GERBV_LAYERTYPE_PICKANDPLACE_H
+#ifdef __cplusplus
+extern "C" {
+#endif
 #define GERBV_LAYERTYPE_PICKANDPLACE_H
 
 #define MAXL 200
@@ -70,4 +73,7 @@ pick_and_place_parse_file_to_images (gerb_file_t *fd, gerbv_image_t **topImage,
 gboolean
 pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary);
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* GERBV_LAYERTYPE_PICKANDPLACE_H */

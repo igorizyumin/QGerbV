@@ -16,12 +16,12 @@ target_sources(gerbv-lib INTERFACE
                 export-svg.c export-svg.h
                 export-isel-drill.cpp
                 export-rs274x.cpp
-                gerb_file.c gerb_file.h
+                gerb_file.cpp gerb_file.h
                 gerb_image.c gerb_image.h
                 gerb_stats.cpp gerb_stats.h
                 gerber.c gerber.h
                 gerbv.c gerbv.h
-                pick-and-place.c pick-and-place.h
+                pick-and-place.cpp pick-and-place.h
                 selection.cpp selection.h
                 tooltable.cpp)
 target_link_libraries(gerbv-lib INTERFACE compilation-flags config gettext_support)
