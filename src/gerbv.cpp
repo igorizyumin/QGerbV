@@ -222,31 +222,33 @@ gerbv_create_project (void) {
 }
 
 /* ------------------------------------------------------------------ */
+gerbv_project_t::~gerbv_project()
+{
+	for (int i = last_loaded; i >= 0; i--) {
+		delete file[i];
+	}
+	delete[] file;
+}
+
 void
 gerbv_destroy_project (gerbv_project_t *gerbvProject)
 {
-	int i;
-	
-	/* destroy all the files attached to the project */
-	for(i = gerbvProject->last_loaded; i >= 0; i--) {
-		if (gerbvProject->file[i]) {
-			gerbv_destroy_fileinfo (gerbvProject->file[i]);
-			delete gerbvProject->file[i];
-		}
-	}
-	/* destroy the fileinfo array */
-	delete[] gerbvProject->file;
 	delete gerbvProject;
 }
 
 /* ------------------------------------------------------------------ */
+gerbv_fileinfo_t::~gerbv_fileinfo()
+{
+	delete image;
+	if (privateRenderData) {
+		cairo_surface_destroy ((cairo_surface_t *) privateRenderData);
+	}
+}
+
 void
-gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo){
-	gerbv_destroy_image (fileInfo->image);
-	if (fileInfo->privateRenderData) {
-		cairo_surface_destroy ((cairo_surface_t *)
-			fileInfo->privateRenderData);
-	}			
+gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo)
+{
+	delete fileInfo;
 }
 
 /* ------------------------------------------------------------------ */
@@ -371,7 +373,6 @@ gerbv_unload_layer(gerbv_project_t *gerbvProject, int index)
 {
     int i;
 
-    gerbv_destroy_fileinfo (gerbvProject->file[index]);
     delete gerbvProject->file[index];
 
     /* slide all later layers down to fill the empty slot */

@@ -52,7 +52,6 @@ void gerb_ungetc(gerb_file_t *fd);
 void gerb_fclose(gerb_file_t *fd);
 
 #ifdef __cplusplus
-}
 
 std::string gerb_fgetstring(gerb_file_t *fd, char term);
 

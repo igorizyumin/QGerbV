@@ -99,9 +99,9 @@ gerbv_create_image(gerbv_image_t *image, const char *type)
 }
 
 
-void
-gerbv_destroy_image(gerbv_image_t *image)
+gerbv_image_t::~gerbv_image()
 {
+    gerbv_image_t *const image = this;
     int i;
     gerbv_net_t *net, *tmp;
     gerbv_layer_t *layer;
@@ -187,13 +187,12 @@ gerbv_destroy_image(gerbv_image_t *image)
     gerbv_stats_destroy(image->gerbv_stats);
     gerbv_drill_stats_destroy(image->drill_stats);
 
-    /*
-     * Free and reset the final image
-     */
+}
+
+void
+gerbv_destroy_image(gerbv_image_t *image)
+{
     delete image;
-    image = NULL;
-    
-    return;
 }
 
 

@@ -152,7 +152,7 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 		}
 		close (tmpFd);
 
-		exportimage_render_layer_to_svg_file (fileInfo, renderInfo, tmpSvgName);
+		exportimage_render_layer_to_svg_file (fileInfo, renderInfo, tmpSvgName.c_str ());
 
 		{
 			std::ifstream svgTmpFile (tmpSvgName, std::ios::in | std::ios::binary);
@@ -218,8 +218,8 @@ gerbv_render_info_t gerbv_export_autoscale_project (gerbv_project_t *gerbvProjec
 	gerbv_render_size_t bb;
 	gerbv_render_get_boundingbox(gerbvProject, &bb);
 	// add a border around the bounding box
-	gfloat tempWidth = bb.right  - bb.left;
-	gfloat tempHeight = bb.bottom - bb.top;
+	float tempWidth = bb.right  - bb.left;
+	float tempHeight = bb.bottom - bb.top;
 	bb.right += (tempWidth*0.05);
 	bb.left -= (tempWidth*0.05);
 	bb.bottom += (tempHeight*0.05);
