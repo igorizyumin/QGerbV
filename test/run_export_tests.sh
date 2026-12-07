@@ -51,13 +51,20 @@ mkdir -p "${OUTDIR}" "${GOLDENDIR}"
 # other export is deterministic and compared byte for byte.
 cmp_normalized()
 {
+    # The rs274x export embeds "G04 gerbv version <git describe> *", which
+    # changes with every commit; neutralize it on both sides.
+    sed -e 's|^G04 gerbv version.*$|G04 *|' "$1" > "${OUTDIR}/.cmp_fa"
+    sed -e 's|^G04 gerbv version.*$|G04 *|' "$2" > "${OUTDIR}/.cmp_fb"
     case "$3" in
-        ps)  sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' "$1" > "${OUTDIR}/.cmp_a"
-             sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' "$2" > "${OUTDIR}/.cmp_b" ;;
-        pdf) sed -e '\|/CreationDate|d' -e '\|/ModDate|d' -e '\|/ID|d' "$1" > "${OUTDIR}/.cmp_a"
-             sed -e '\|/CreationDate|d' -e '\|/ModDate|d' -e '\|/ID|d' "$2" > "${OUTDIR}/.cmp_b" ;;
-        *)   cp "$1" "${OUTDIR}/.cmp_a"
-             cp "$2" "${OUTDIR}/.cmp_b" ;;
+        ps)
+            sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' "${OUTDIR}/.cmp_fa" > "${OUTDIR}/.cmp_a"
+            sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' "${OUTDIR}/.cmp_fb" > "${OUTDIR}/.cmp_b" ;;
+        pdf)
+            sed -e '\|/CreationDate|d' -e '\|/ModDate|d' -e '\|/ID|d' "${OUTDIR}/.cmp_fa" > "${OUTDIR}/.cmp_a"
+            sed -e '\|/CreationDate|d' -e '\|/ModDate|d' -e '\|/ID|d' "${OUTDIR}/.cmp_fb" > "${OUTDIR}/.cmp_b" ;;
+        *)
+            cp "${OUTDIR}/.cmp_fa" "${OUTDIR}/.cmp_a"
+            cp "${OUTDIR}/.cmp_fb" "${OUTDIR}/.cmp_b" ;;
     esac
     cmp -s "${OUTDIR}/.cmp_a" "${OUTDIR}/.cmp_b"
 }
