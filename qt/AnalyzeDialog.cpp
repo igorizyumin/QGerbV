@@ -120,7 +120,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         QString summary;
         if (stat->layer_count == 0) {
             summary = tr("No Gerber layers visible!");
-        } else if (stat->error_list->error_text == nullptr) {
+        } else if (stat->error_list->error_text.empty()) {
             summary = tr("No errors found in %1 visible Gerber layer(s).")
                           .arg(stat->layer_count);
         } else {
@@ -137,10 +137,10 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                 continue;
             }
             addRow(general, {QString::number(i + 1), tr("RS-274X file"),
-                             QString::fromUtf8(file->fullPathname)});
+                             QString::fromUtf8(file->fullPathname.c_str())});
             addRow(general, {QString::number(i + 1), tr("Bounding size"),
                              boundingSize(file->image, unit)});
-            if (stat->layer_count > 0 && stat->error_list->error_text) {
+            if (stat->layer_count > 0 && !stat->error_list->error_text.empty()) {
                 fillGeneralErrors(general, stat->error_list, i);
             }
         }
@@ -266,7 +266,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
     QString summary;
     if (stat->layer_count == 0) {
         summary = tr("No drill layers visible!");
-    } else if (stat->error_list->error_text == nullptr) {
+    } else if (stat->error_list->error_text.empty()) {
         summary = tr("No errors found in %1 visible drill layer(s).")
                       .arg(stat->layer_count);
     } else {
@@ -282,10 +282,10 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             continue;
         }
         addRow(general, {QString::number(i + 1), tr("Excellon file"),
-                         QString::fromUtf8(file->fullPathname)});
+                         QString::fromUtf8(file->fullPathname.c_str())});
         addRow(general, {QString::number(i + 1), tr("Bounding size"),
                          boundingSize(file->image, unit)});
-        if (stat->layer_count > 0 && stat->error_list->error_text) {
+        if (stat->layer_count > 0 && !stat->error_list->error_text.empty()) {
             fillGeneralErrors(general, stat->error_list, i);
         }
     }
@@ -343,8 +343,8 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
     addRow(miscTable, {QString::number(stat->comment), tr("Comments")});
     addRow(miscTable, {QString::number(stat->unknown), tr("Unknown codes")});
     addRow(miscTable, {QString::number(stat->R), tr("Repeat hole (R)")});
-    if (stat->detect != nullptr) {
-        addRow(miscTable, {QString(), QString::fromUtf8(stat->detect)});
+    if (!stat->detect.empty()) {
+        addRow(miscTable, {QString(), QString::fromUtf8(stat->detect.c_str())});
     }
     tabs->addTab(scrollFor(miscTable), tr("Misc. codes"));
 
@@ -358,7 +358,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         addRow(usageTable, {
             QString::number(drill->drill_num),
             QString::number(drill->drill_size),
-            QString::fromUtf8(drill->drill_unit),
+            QString::fromUtf8(drill->drill_unit.c_str()),
             QString::number(drill->drill_count),
         });
     }

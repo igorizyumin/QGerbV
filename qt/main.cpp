@@ -31,6 +31,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include <filesystem>
+
 namespace {
 
 /// One entry of the command line layer color palette (old main.c
@@ -300,8 +302,8 @@ int main(int argc, char *argv[])
 
     gerbv_project_t *project = gerbv_create_project();
     // Executable-relative paths, like the old main.c.
-    project->execname = g_strdup(argv[0]);
-    project->execpath = g_path_get_dirname(argv[0]);
+    project->execname = argv[0];
+    project->execpath = std::filesystem::path(argv[0]).parent_path().string();
 
     if (parser.isSet(backgroundOption)) {
         int r, g, b, a;
@@ -340,8 +342,7 @@ int main(int argc, char *argv[])
         gerbv_open_layer_from_filename_with_color(
             project, path.constData(), color.red * 257, color.green * 257,
             color.blue * 257, color.alpha * 257);
-        g_free(project->path);
-        project->path = g_path_get_dirname(path.constData());
+        project->path = std::filesystem::path(path.constData()).parent_path().string();
         ++loadedIndex;
     }
 

@@ -119,7 +119,7 @@ QString suggestedExportName(gerbv_project_t *project, const QString &extension)
         gerbv_fileinfo_t *file = project->file[i];
         if (file && file->isVisible) {
             if (count == 0) {
-                name = file->name ? QString::fromUtf8(file->name) : QString();
+                name = QString::fromUtf8(file->name.c_str());
             }
             ++count;
         }
@@ -721,8 +721,8 @@ void MainWindow::createToolBar()
 
 void MainWindow::updateTitle()
 {
-    if (m_project->project && m_project->project[0] != '\0') {
-        setWindowTitle(QFileInfo(m_project->project).fileName()
+    if (!m_project->project.empty()) {
+        setWindowTitle(QFileInfo(QString::fromUtf8(m_project->project.c_str())).fileName()
                        + QStringLiteral(" — Gerbv"));
     } else {
         setWindowTitle(tr("Gerbv — gEDA's Gerber Viewer"));
@@ -761,9 +761,7 @@ void MainWindow::setStatusRight(const QString &text)
 
 void MainWindow::openFilesDialog()
 {
-    const QString directory = m_project->path
-                                  ? QString::fromUtf8(m_project->path)
-                                  : QString();
+    const QString directory = QString::fromUtf8(m_project->path.c_str());
     const QStringList files = QFileDialog::getOpenFileNames(
         this, tr("Open Gerbv project, Gerber, drill, or pick&place files"),
         directory);
@@ -871,23 +869,21 @@ void MainWindow::openFiles(const QStringList &filenames)
         const QByteArray path = filename.toUtf8();
         for (int i = 0; i <= m_project->last_loaded; ++i) {
             gerbv_fileinfo_t *file = m_project->file[i];
-            if (file && file->fullPathname
-                && qstrcmp(file->fullPathname, path.constData()) == 0) {
+            if (file && !file->fullPathname.empty()
+                && file->fullPathname == path.constData()) {
                 existing.append(i);
                 existingNames.append(
-                    file->name ? QString::fromUtf8(file->name) : QString());
+                    QString::fromUtf8(file->name.c_str()));
             }
         }
     }
 
     ReloadChoice choice;
     if (!existing.isEmpty()) {
-        const QString directory =
-            m_project->file[existing.first()]->fullPathname
-                ? QString::fromUtf8(
-                      g_path_get_dirname(m_project->file[existing.first()]
-                                             ->fullPathname))
-                : QString();
+        gerbv_fileinfo_t *firstFile = m_project->file[existing.first()];
+        const QString directory = firstFile->fullPathname.empty()
+                ? QString()
+                : QFileInfo(QString::fromUtf8(firstFile->fullPathname.c_str())).path();
         choice = askReloadQuestion(this, existing, existingNames, directory);
         if (choice.cancelled) {
             return;
@@ -903,9 +899,7 @@ void MainWindow::openFiles(const QStringList &filenames)
         if (projectfile::isGerbvProject(filename)) {
             QString error;
             if (projectfile::open(m_project, filename, &error)) {
-                g_free(m_project->path);
-                m_project->path =
-                    g_path_get_dirname(filename.toUtf8().constData());
+                m_project->path = QFileInfo(filename).path().toStdString();
                 renderTypeHook(m_project->renderType);
             } else {
                 QMessageBox::warning(this, tr("Gerbv Alert"), error);
@@ -916,9 +910,8 @@ void MainWindow::openFiles(const QStringList &filenames)
 
         int existingIndex = -1;
         for (int i = 0; i < existing.size(); ++i) {
-            if (qstrcmp(m_project->file[existing[i]]->fullPathname,
-                        path.constData())
-                == 0) {
+            if (m_project->file[existing[i]]->fullPathname
+                == path.constData()) {
                 existingIndex = existing[i];
                 break;
             }
@@ -934,8 +927,7 @@ void MainWindow::openFiles(const QStringList &filenames)
             }
         }
         gerbv_open_layer_from_filename(m_project, path.constData());
-        g_free(m_project->path);
-        m_project->path = g_path_get_dirname(path.constData());
+        m_project->path = QFileInfo(QString::fromUtf8(path.constData())).path().toStdString();
     }
     if (m_project->last_loaded >= 0) {
         m_view->zoomToFit();
@@ -964,10 +956,10 @@ void MainWindow::saveLayer()
         return;
     }
     gerbv_fileinfo_t *file = m_project->file[index];
-    if (!file->fullPathname) {
+    if (file->fullPathname.empty()) {
         return;
     }
-    if (!gerbv_save_layer_from_index(m_project, index, file->fullPathname)) {
+    if (!gerbv_save_layer_from_index(m_project, index, file->fullPathname.c_str())) {
         QMessageBox::warning(this, tr("Gerbv Alert"),
                              tr("Gerbv cannot export this file type"));
     }
@@ -982,7 +974,7 @@ void MainWindow::saveLayerAs()
     }
     gerbv_fileinfo_t *file = m_project->file[index];
     const QString suggested =
-        (file->name ? QString::fromUtf8(file->name) : QString())
+        QString::fromUtf8(file->name.c_str())
         + QStringLiteral(".gbr");
     const QString filename = QFileDialog::getSaveFileName(
         this, tr("Save layer as..."), suggested);
@@ -1031,7 +1023,7 @@ void MainWindow::saveLayerAs()
 
 void MainWindow::saveProject()
 {
-    if (!m_project->project || m_project->project[0] == '\0') {
+    if (m_project->project.empty()) {
         saveProjectAs();
         return;
     }
@@ -1044,9 +1036,9 @@ void MainWindow::saveProject()
 void MainWindow::saveProjectAs()
 {
     const QString suggested =
-        m_project->project && m_project->project[0] != '\0'
-            ? QString::fromUtf8(m_project->project)
-            : QStringLiteral("untitled.gvp");
+        m_project->project.empty()
+            ? QStringLiteral("untitled.gvp")
+            : QString::fromUtf8(m_project->project.c_str());
     const QString filename = QFileDialog::getSaveFileName(
         this, tr("Save project as..."), suggested,
         tr("Gerbv Project (*.gvp);;All files (*)"));
@@ -1094,9 +1086,7 @@ void MainWindow::exportGeometry(gerbvExport::Type type, bool merge)
         return;
     }
     const QString suggested =
-        (m_project->file[index]->name
-             ? QString::fromUtf8(m_project->file[index]->name)
-             : QString())
+        QString::fromUtf8(m_project->file[index]->name.c_str())
         + QStringLiteral(".")
         + QString::fromLatin1(gerbvExport::typeName(type));
     const QString filename = QFileDialog::getSaveFileName(
@@ -1156,7 +1146,7 @@ void MainWindow::exportGedaPcb()
     }
     const QString filename = QFileDialog::getSaveFileName(
         this, tr("Export active layer to a gEDA PCB file"),
-        (file->name ? QString::fromUtf8(file->name) : QString())
+        QString::fromUtf8(file->name.c_str())
             + QStringLiteral(".pcb"));
     if (filename.isEmpty()) {
         return;
@@ -1281,8 +1271,8 @@ void MainWindow::editFileFormat()
                "drill file formats."));
         return;
     }
-    const QString type = info->type ? QString::fromUtf8(info->type)
-                                    : tr("Unknown type");
+    const QString type = info->type.empty() ? tr("Unknown type")
+                                           : QString::fromUtf8(info->type.c_str());
     if (file->layer_dirty) {
         const auto answer = QMessageBox::question(
             this, tr("This layer has changed!"),

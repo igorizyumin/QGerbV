@@ -1557,15 +1557,14 @@ export_svg_render_project (gerbv_project_t *project,
 		gdouble lb = (gdouble)fileInfo->color.blue / G_MAXUINT16;
 
 		if (exportLayersAsSvgLayers) {
-			gchar *labelEscaped = g_markup_escape_text (
-				fileInfo->name ? fileInfo->name : _("Unnamed layer"), -1);
+			std::string labelEscaped = gerbv_xml_escape (
+				fileInfo->name.empty () ? _("Unnamed layer") : fileInfo->name.c_str ());
 
 			svg_indent (ctx.body, ctx.indent);
 			ctx.body += gerbv_format(
 				"<g inkscape:groupmode=\"layer\" inkscape:label=\"%s\">\n",
-				labelEscaped);
+				labelEscaped.c_str());
 			ctx.indent++;
-			g_free (labelEscaped);
 		}
 
 		svg_render_layer (&ctx, fileInfo->image,

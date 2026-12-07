@@ -241,11 +241,11 @@ gerbv_export_rs274x_file_from_image (const gchar *filename, gerbv_image_t *input
 	else
 		fprintf(fd, "%%IPPOS*%%\n");
 	/* image name */
-	if (image->info->name)
-		fprintf(fd, "%%IN%s*%%\n",image->info->name);
+	if (!image->info->name.empty())
+		fprintf(fd, "%%IN%s*%%\n",image->info->name.c_str());
 	/* plotter film */
-	if (image->info->plotterFilm)
-		fprintf(fd, "%%PF%s*%%\n",image->info->plotterFilm);
+	if (!image->info->plotterFilm.empty())
+		fprintf(fd, "%%PF%s*%%\n",image->info->plotterFilm.c_str());
 
 	/* image rotation */
 	if ((image->info->imageRotation != 0.0)

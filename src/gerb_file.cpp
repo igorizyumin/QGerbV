@@ -34,6 +34,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <filesystem>
+
 #include <sys/types.h>
 #include <sys/stat.h>
 #ifdef HAVE_UNISTD_H
@@ -61,15 +63,14 @@ gerb_fopen(char const * filename)
     
     DPRINTF("---> Entering gerb_fopen, filename = %s\n", filename);
 
-    /* g_new() aborts on allocation failure, so no NULL check needed. */
-    fd = g_new(gerb_file_t, 1);
+    fd = new gerb_file_t();
 
     DPRINTF("     Doing fopen\n");
     /* fopen() can't open files with non ASCII filenames on windows */
     fd->fd = g_fopen(filename, "rb");
     if (fd->fd == NULL) {
 	int saved_errno = errno;
-	g_free(fd);
+	delete fd;
 	errno = saved_errno;
 	return NULL;
     }
@@ -80,7 +81,7 @@ gerb_fopen(char const * filename)
     if (fstat(fd->fileno, &statinfo) < 0) {
 	int saved_errno = errno;
 	fclose(fd->fd);
-	g_free(fd);
+	delete fd;
 	errno = saved_errno;
 	return NULL;
     }
@@ -88,7 +89,7 @@ gerb_fopen(char const * filename)
     DPRINTF("     Checking S_ISREG\n");
     if (!S_ISREG(statinfo.st_mode)) {
 	fclose(fd->fd);
-	g_free(fd);
+	delete fd;
 	errno = EISDIR;
 	return NULL;
     }
@@ -96,7 +97,7 @@ gerb_fopen(char const * filename)
     DPRINTF("     Checking statinfo.st_size\n");
     if ((int)statinfo.st_size == 0) {
 	fclose(fd->fd);
-	g_free(fd);
+	delete fd;
 	errno = EIO; /* More compatible with the world outside Linux */
 	return NULL;
     }
@@ -105,45 +106,31 @@ gerb_fopen(char const * filename)
 
     DPRINTF("     Doing mmap\n");
     fd->datalen = (int)statinfo.st_size;
-    fd->data = (char *)mmap(0, statinfo.st_size, PROT_READ, MAP_PRIVATE,
-			    fd->fileno, 0);
-    if(fd->data == MAP_FAILED) {
+    char *map = (char *)mmap(0, statinfo.st_size, PROT_READ, MAP_PRIVATE,
+			     fd->fileno, 0);
+    if (map == MAP_FAILED) {
 	int saved_errno = errno;
 	fclose(fd->fd);
-	g_free(fd);
+	delete fd;
 	errno = saved_errno;
 	return NULL;
-    } else {
-	/* Copy into a heap buffer with null terminator so strtol/strtod
-	 * have a safe stopping point — mmap does not guarantee '\0'
-	 * after the file content.
-	 * g_malloc() aborts on allocation failure, so no NULL check
-	 * needed. */
-	char *buf = (char *)g_malloc(fd->datalen + 1);
-	memcpy(buf, fd->data, fd->datalen);
-	buf[fd->datalen] = '\0';
-	munmap(fd->data, fd->datalen);
-	fd->data = buf;
     }
+    /* Copy into the std::string so strtol/strtod have a safe stopping
+     * point — mmap does not guarantee '\0' after the file content,
+     * while std::string's data()/c_str() is always NUL-terminated. */
+    fd->data.assign(map, fd->datalen);
+    munmap(map, fd->datalen);
 
 #else
     /* all systems without mmap, not only MINGW32 */
 
     DPRINTF("     Doing calloc\n");
     fd->datalen = (int)statinfo.st_size;
-    fd->data = calloc(1, statinfo.st_size + 1);
-    if (fd->data == NULL) {
+    fd->data.resize(fd->datalen);
+    if (fread(&fd->data[0], 1, statinfo.st_size, fd->fd) != statinfo.st_size) {
 	int saved_errno = errno;
         fclose(fd->fd);
-        g_free(fd);
-	errno = saved_errno;
-        return NULL;
-    }
-    if (fread((void*)fd->data, 1, statinfo.st_size, fd->fd) != statinfo.st_size) {
-	int saved_errno = errno;
-        fclose(fd->fd);
-	g_free(fd->data);
-        g_free(fd);
+	delete fd;
 	errno = saved_errno;
 	return NULL;
     }
@@ -152,7 +139,7 @@ gerb_fopen(char const * filename)
 #endif
 
     DPRINTF("     Setting filename\n");
-    fd->filename = g_strdup(filename);
+    fd->filename = filename;
 
     DPRINTF("<--- Leaving gerb_fopen\n");
     return fd;
@@ -183,17 +170,17 @@ gerb_fgetint(gerb_file_t *fd, int *len)
     }
 
     errno = 0;
-    result = strtol(fd->data + fd->ptr, &end, 10);
+    result = strtol(fd->data.data() + fd->ptr, &end, 10);
     if (errno) {
 	GERB_COMPILE_ERROR(_("Failed to read integer"));
 	return 0;
     }
 
     if (len) {
-	*len = end - (fd->data + fd->ptr);
+	*len = end - (fd->data.data() + fd->ptr);
     }
 
-    fd->ptr = end - fd->data;
+    fd->ptr = end - fd->data.data();
 
     if (len && (result < 0))
 	*len -= 1;
@@ -213,7 +200,7 @@ gerb_fgetdouble(gerb_file_t *fd)
     if (fd->ptr >= fd->datalen)
 	return 0.0;
 
-    start = fd->data + fd->ptr;
+    start = fd->data.data() + fd->ptr;
     remaining = fd->datalen - fd->ptr;
 
     /* Prevent strtod from consuming hex float notation (0x.../0X...).
@@ -233,38 +220,22 @@ gerb_fgetdouble(gerb_file_t *fd)
 	return 0.0;
     }
 
-    fd->ptr = end - fd->data;
+    fd->ptr = end - fd->data.data();
 
     return result;
 } /* gerb_fgetdouble */
 
 
-char *
+std::string
 gerb_fgetstring(gerb_file_t *fd, char term)
 {
-    char *strend = NULL;
-    char *newstr;
-    char *i, *iend;
-    int len;
+    std::string::size_type pos = fd->data.find(term, fd->ptr);
 
-    iend = fd->data + fd->datalen;
-    for (i = fd->data + fd->ptr; i < iend; i++) {
-	if (*i == term) {
-	    strend = i;
-	    break;
-	}
-    }
+    if (pos == std::string::npos)
+	return std::string();
 
-    if (strend == NULL)
-	return NULL;
-
-    len = strend - (fd->data + fd->ptr);
-
-    /* g_malloc() aborts on allocation failure, so no NULL check needed. */
-    newstr = (char *)g_malloc(len + 1);
-    strncpy(newstr, fd->data + fd->ptr, len);
-    newstr[len] = '\0';
-    fd->ptr += len;
+    std::string newstr = fd->data.substr(fd->ptr, pos - fd->ptr);
+    fd->ptr = static_cast<int>(pos);
 
     return newstr;
 } /* gerb_fgetstring */
@@ -284,26 +255,19 @@ void
 gerb_fclose(gerb_file_t *fd)
 {
     if (fd) {
-        g_free(fd->filename);
-
-	/* fd->data is always heap-allocated: the mmap path now copies
-	 * into a g_malloc'd buffer (for null termination) before
-	 * munmap, and the non-mmap path uses calloc. */
-	g_free(fd->data);
 	if (fclose(fd->fd) == EOF)
 	    GERB_FATAL_ERROR("fclose: %s", strerror(errno));
-	g_free(fd);
+	delete fd;
     }
 
     return;
 } /* gerb_fclose */
 
 
-char *
+std::string
 gerb_find_file(char const * filename, char **paths)
 {
-    char *curr_path = NULL;
-    char *complete_path = NULL;
+    std::string complete_path;
     int	 i;
 
 #ifdef DEBUG
@@ -317,72 +281,60 @@ gerb_find_file(char const * filename, char **paths)
     for (i = 0; paths[i] != NULL; i++) {
         DPRINTF("%s():  Try paths[%d] = \"%s\"\n", __FUNCTION__, i, paths[i]);
 
+	std::string curr_path;
+	bool have_curr_path = false;
+
 	/*
 	 * Environment variables start with a $ sign 
 	 */
 	if (paths[i][0] == '$') {
-	    char *env_name, *env_value, *tmp;
+	    const char *tmp = strchr(paths[i], G_DIR_SEPARATOR);
 	    int len;
 
 	    /* Extract environment name. Remember we start with a $ */
-        
-   	    tmp = strchr(paths[i], G_DIR_SEPARATOR);
+
 	    if (tmp == NULL) 
 		len = strlen(paths[i]) - 1;
 	    else
 		len = tmp - paths[i] - 1;
-	    /* g_malloc() aborts on allocation failure, so no NULL check
-	     * needed. */
-	    env_name = (char *)g_malloc(len + 1);
-	    strncpy(env_name, (char *)(paths[i] + 1), len);
-	    env_name[len] = '\0';
+	    std::string env_name(paths[i] + 1, len);
 
-	    env_value = getenv(env_name);
+	    const char *env_value = getenv(env_name.c_str());
             DPRINTF("%s():  Trying \"%s\" = \"%s\" from the environment\n",
-                __FUNCTION__, env_name,
+                __FUNCTION__, env_name.c_str(),
                 env_value == NULL ? "(null)" : env_value);
 
-	    if (env_value == NULL) {
-	      curr_path = NULL;
-	    } else {
-	      curr_path = (char *)g_malloc(strlen(env_value) + strlen(&paths[i][len + 1]) + 1);
-	      strcpy(curr_path, env_value);
-	      strcat(curr_path, &paths[i][len + 1]);
-	      g_free(env_name);
+	    if (env_value != NULL) {
+	        curr_path = env_value;
+	        curr_path += paths[i] + len + 1;
+	        have_curr_path = true;
 	    }
 	} else {
 	    curr_path = paths[i];
+	    have_curr_path = true;
 	}
 
-	if (curr_path != NULL) {
+	if (have_curr_path) {
 	  /*
 	   * Build complete path (inc. filename) and check if file exists.
 	   */
-	  /* g_build_filename() uses g_malloc() internally — aborts on
-	   * allocation failure, so no NULL check needed. */
-	  complete_path = g_build_filename(curr_path, filename, NULL);
+	  complete_path = (std::filesystem::path(curr_path) / filename).string();
 
-	  if (paths[i][0] == '$') {
-	    g_free(curr_path);
-	    curr_path = NULL;
-	  }
-	  
 	  DPRINTF("%s():  Tring to access \"%s\"\n", __FUNCTION__,
-		  complete_path);
-	  
-	  if (access(complete_path, R_OK) != -1)
+		  complete_path.c_str());
+
+	  if (access(complete_path.c_str(), R_OK) != -1)
 	    break;
-	  
-	  g_free(complete_path);
-	  complete_path = NULL;
+
+	  complete_path.clear();
 	}
     }
-	
-    if (complete_path == NULL)
+
+    if (complete_path.empty())
       errno = ENOENT;
-    
+
     DPRINTF("%s():  returning complete_path = \"%s\"\n", __FUNCTION__,
-	    complete_path == NULL ? "(null)" : complete_path);
-    
+	    complete_path.empty() ? "(null)" : complete_path.c_str());
+
     return complete_path;
 } /* gerb_find_file */

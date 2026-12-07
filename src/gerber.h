@@ -29,14 +29,14 @@
 #ifndef GERBER_H
 #define GERBER_H
 
+#include "gerb_file.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #include <stdio.h>
 #include <glib.h>
-
-#include "gerb_file.h"
 
 typedef struct gerb_state {
     int curr_x;
@@ -64,7 +64,7 @@ typedef struct gerb_state {
 /*
  * parse gerber file pointed to by fd
  */
-gerbv_image_t *parse_gerb(gerb_file_t *fd, gchar *directoryPath);
+gerbv_image_t *parse_gerb(gerb_file_t *fd, const char *directoryPath);
 gboolean gerber_is_rs274x_p(gerb_file_t *fd, gboolean *returnFoundBinary);
 gboolean gerber_is_rs274d_p(gerb_file_t *fd);
 gerbv_net_t *

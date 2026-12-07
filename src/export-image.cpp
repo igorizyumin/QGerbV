@@ -42,32 +42,33 @@
 #include <glib/gstdio.h>
 #include <fstream>
 
-static gchar *
-exportimage_extract_svg_inner_content (const gchar *svgText) {
-	const gchar *svgOpen;
-	const gchar *svgOpenEnd;
-	const gchar *svgClose;
+static bool
+exportimage_extract_svg_inner_content (const char *svgText, std::string &out) {
+	const char *svgOpen;
+	const char *svgOpenEnd;
+	const char *svgClose;
 
 	if (svgText == NULL) {
-		return NULL;
+		return false;
 	}
 
 	svgOpen = strstr (svgText, "<svg");
 	if (svgOpen == NULL) {
-		return NULL;
+		return false;
 	}
 
 	svgOpenEnd = strchr (svgOpen, '>');
 	if (svgOpenEnd == NULL) {
-		return NULL;
+		return false;
 	}
 
 	svgClose = g_strrstr (svgOpenEnd, "</svg>");
 	if (svgClose == NULL || svgClose <= svgOpenEnd) {
-		return NULL;
+		return false;
 	}
 
-	return g_strndup (svgOpenEnd + 1, svgClose - (svgOpenEnd + 1));
+	out.assign (svgOpenEnd + 1, static_cast<size_t> (svgClose - (svgOpenEnd + 1)));
+	return true;
 }
 
 static void
@@ -122,9 +123,9 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
 		gerbv_fileinfo_t *fileInfo = gerbvProject->file[i];
 		gchar *tmpSvgName = NULL;
-		gchar *tmpSvgText = NULL;
-		gchar *innerSvg = NULL;
-		gchar *layerLabelEscaped = NULL;
+		std::string tmpSvgText;
+		std::string innerSvg;
+		std::string layerLabelEscaped;
 		gint tmpFd;
 
 		if (fileInfo == NULL || !fileInfo->isVisible) {
@@ -142,33 +143,34 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 
 		exportimage_render_layer_to_svg_file (fileInfo, renderInfo, tmpSvgName);
 
-		if (!g_file_get_contents (tmpSvgName, &tmpSvgText, NULL, NULL)) {
+		{
+			std::ifstream svgTmpFile (tmpSvgName, std::ios::in | std::ios::binary);
+			if (!svgTmpFile) {
+				GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+				hadError = TRUE;
+				goto cleanup_layer_export;
+			}
+			tmpSvgText.assign (std::istreambuf_iterator<char> (svgTmpFile),
+					   std::istreambuf_iterator<char> ());
+		}
+
+		if (!exportimage_extract_svg_inner_content (tmpSvgText.c_str (), innerSvg)) {
 			GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
 			hadError = TRUE;
 			goto cleanup_layer_export;
 		}
 
-		innerSvg = exportimage_extract_svg_inner_content (tmpSvgText);
-		if (innerSvg == NULL) {
-			GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
-			hadError = TRUE;
-			goto cleanup_layer_export;
-		}
-
-		layerLabelEscaped = g_markup_escape_text (
-			fileInfo->name ? fileInfo->name : _("Unnamed layer"), -1);
+		layerLabelEscaped = gerbv_xml_escape (
+			fileInfo->name.empty () ? _("Unnamed layer") : fileInfo->name.c_str ());
 
 		svgOut += gerbv_format(
 			"  <g inkscape:groupmode=\"layer\" inkscape:label=\"%s\">\n",
-			layerLabelEscaped);
+			layerLabelEscaped.c_str());
 		svgOut += innerSvg;
 		svgOut += "\n";
 		svgOut += "  </g>\n";
 
 	cleanup_layer_export:
-		g_free (layerLabelEscaped);
-		g_free (innerSvg);
-		g_free (tmpSvgText);
 		g_unlink (tmpSvgName);
 		g_free (tmpSvgName);
 

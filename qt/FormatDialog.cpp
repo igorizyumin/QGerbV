@@ -43,20 +43,17 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
         (*intValues)[j] = attrs[j].default_val.int_value;
         (*realValues)[j] = attrs[j].default_val.real_value;
         (*stringValues)[j] =
-            attrs[j].default_val.str_value
-                ? QString::fromUtf8(attrs[j].default_val.str_value)
-                : QString();
+            QString::fromUtf8(attrs[j].default_val.str_value.c_str());
     }
 
-    bool hasAutoDetect = nAttrs > 0 && attrs[0].name
-                         && qstrcmp(attrs[0].name, "autodetect") == 0;
+    bool hasAutoDetect = nAttrs > 0 && attrs[0].name == "autodetect";
     QVector<QWidget *> dependents;
 
     for (int j = 0; j < nAttrs; ++j) {
         const gerbv_HID_Attribute &attr = attrs[j];
-        const QString name = QString::fromUtf8(attr.name ? attr.name : "");
+        const QString name = QString::fromUtf8(attr.name.c_str());
         const QString help =
-            QString::fromUtf8(attr.help_text ? attr.help_text : "");
+            QString::fromUtf8(attr.help_text.c_str());
 
         auto *row = new QHBoxLayout();
         QWidget *widget = nullptr;
@@ -180,9 +177,8 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
                         break;
                     case HID_String:
                     case HID_Path:
-                        g_free(attrs[j].default_val.str_value);
-                        attrs[j].default_val.str_value = g_strdup(
-                            (*stringValues)[j].toUtf8().constData());
+                        attrs[j].default_val.str_value =
+                            (*stringValues)[j].toStdString();
                         break;
                     default:
                         break;

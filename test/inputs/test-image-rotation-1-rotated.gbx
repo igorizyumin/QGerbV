@@ -1,0 +1,20 @@
+G04 This is an RS-274x file exported by *
+G04 gerbv version v2.13.0-134-g3776c41a-dirty *
+G04 More information is available about gerbv at *
+G04 https://gerbv.github.io/ *
+G04 --End of header info--*
+%MOIN*%
+%FSLAX36Y36*%
+%IPPOS*%
+%IR270*%
+G04 --Define apertures--*
+%ADD10C,0.0500*%
+G04 --Start main section--*
+G54D10*
+G01X0000000Y1000000D02*
+G01X0000000Y2000000D01*
+G01X0000000Y1000000D02*
+G01X-1000000Y2000000D01*
+G01X0000000Y1000000D02*
+G01X-1000000Y1000000D01*
+M02*

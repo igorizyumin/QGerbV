@@ -60,16 +60,10 @@ new_instruction(void)
 static gerbv_amacro_t *
 new_amacro(void)
 {
-    gerbv_amacro_t *amacro;
+    /* gerbv_amacro_t holds a std::string; value-initialization gives
+     * the same zeroed state the old malloc+memset produced. */
+    gerbv_amacro_t *amacro = new gerbv_amacro_t();
 
-    amacro = (gerbv_amacro_t *)malloc(sizeof(gerbv_amacro_t));
-    if (amacro == NULL) {
-	free(amacro);
-	return NULL;
-    }
-
-    memset(amacro, 0, sizeof(gerbv_amacro_t));
-    
     return amacro;
 } /* new_amacro */
 
@@ -254,7 +248,7 @@ parse_aperture_macro(gerb_file_t *fd)
 	     */
 	    if (!found_primitive && (primitive == 0)) {
 		/* Comment continues 'til next *, just throw it away */
-		free(gerb_fgetstring(fd, '*'));
+		(void)gerb_fgetstring(fd, '*');
 		c = gerb_fgetc(fd); /* Read the '*' */
 		break;
 	    }
@@ -300,7 +294,7 @@ parse_aperture_macro(gerb_file_t *fd)
 	    continueLoop = 0;
 	}
     }
-    free (amacro);
+    delete amacro;
     return NULL;
 }
 
@@ -313,8 +307,6 @@ free_amacro(gerbv_amacro_t *amacro)
     
     am1 = amacro;
     while (am1 != NULL) {
-	free(am1->name);
-	am1->name = NULL;
 
 	instr1 = am1->program;
 	while (instr1 != NULL) {
@@ -326,7 +318,7 @@ free_amacro(gerbv_amacro_t *amacro)
 
 	am2 = am1;
 	am1 = am1->next;
-	free(am2);
+	delete am2;
 	am2 = NULL;
     }
 	
@@ -338,8 +330,7 @@ void
 print_program(gerbv_amacro_t *amacro)
 {
     gerbv_instruction_t *ip;
-
-    printf("Macroname [%s] :\n", amacro->name);
+    printf("Macroname [%s] :\n", amacro->name.c_str());
     for (ip = amacro->program ; ip != NULL; ip = ip->next) {
 	switch(ip->opcode) {
 	case GERBV_OPCODE_NOP:

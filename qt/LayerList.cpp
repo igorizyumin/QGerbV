@@ -200,7 +200,7 @@ void LayerList::reload(gerbv_project_t *project)
                             Qt::DecorationRole);
 
             auto *name = new QStandardItem(
-                file->name ? QString::fromUtf8(file->name) : QString());
+                QString::fromUtf8(file->name.c_str()));
             name->setEditable(false);
             if (file->layer_dirty) {
                 QFont font = name->font();

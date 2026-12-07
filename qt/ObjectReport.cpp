@@ -192,12 +192,12 @@ void netLayerFileReport(QStringList &out, gerbv_net_t *net,
     if (!net->label.empty()) {
         msg("    Net label: %s", net->label.c_str());
     }
-    if (net->layer->name != nullptr) {
-        msg("    Layer name: %s", net->layer->name);
+    if (!net->layer->name.empty()) {
+        msg("    Layer name: %s", net->layer->name.c_str());
     }
     for (int i = 0; i <= prj->last_loaded; i++) {
         if (img == prj->file[i]->image) {
-            msg("    In file: %s", prj->file[i]->name);
+            msg("    In file: %s", prj->file[i]->name.c_str());
         }
     }
 }

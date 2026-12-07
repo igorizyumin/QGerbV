@@ -79,15 +79,13 @@ int main(int argc, char *argv[])
     p->background.green = 20;
     p->background.blue = 30;
     for (int i = 0; i < f1->image->info->n_attr; ++i) {
-        if (std::strcmp(f1->image->info->attr_list[i].name,
-                        "zero_suppression") == 0) {
+        if (f1->image->info->attr_list[i].name == "zero_suppression") {
             f1->image->info->attr_list[i].default_val.int_value = 2;
         }
-        if (std::strcmp(f1->image->info->attr_list[i].name, "autodetect")
-            == 0) {
+        if (f1->image->info->attr_list[i].name == "autodetect") {
             f1->image->info->attr_list[i].default_val.int_value = 0;
         }
-        if (std::strcmp(f1->image->info->attr_list[i].name, "digits") == 0) {
+        if (f1->image->info->attr_list[i].name == "digits") {
             f1->image->info->attr_list[i].default_val.int_value = 3;
         }
     }
@@ -146,15 +144,13 @@ int main(int argc, char *argv[])
     int digits = -1;
     int autodetect = -1;
     for (int i = 0; i < g1->image->info->n_attr; ++i) {
-        if (std::strcmp(g1->image->info->attr_list[i].name,
-                        "zero_suppression") == 0) {
+        if (g1->image->info->attr_list[i].name == "zero_suppression") {
             zeroSuppression = g1->image->info->attr_list[i].default_val.int_value;
         }
-        if (std::strcmp(g1->image->info->attr_list[i].name, "digits") == 0) {
+        if (g1->image->info->attr_list[i].name == "digits") {
             digits = g1->image->info->attr_list[i].default_val.int_value;
         }
-        if (std::strcmp(g1->image->info->attr_list[i].name, "autodetect")
-            == 0) {
+        if (g1->image->info->attr_list[i].name == "autodetect") {
             autodetect = g1->image->info->attr_list[i].default_val.int_value;
         }
     }

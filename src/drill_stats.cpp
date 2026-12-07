@@ -51,10 +51,8 @@ gerbv_drill_stats_new(void) {
     gerbv_drill_list_t *drill_list;
     gerbv_error_list_t *error_list;
 
-    /* Malloc space for new stats struct.  Return NULL if error. */
-    if (NULL == (stats = g_new0(gerbv_drill_stats_t, 1))) {
-        return NULL;
-    }
+    /* Allocate space for new stats struct. */
+    stats = new gerbv_drill_stats_t();
 
     /* Initialize drill list */
     drill_list = gerbv_drill_stats_new_drill_list();
@@ -68,8 +66,6 @@ gerbv_drill_stats_new(void) {
         GERB_FATAL_ERROR("malloc error_list failed in %s()", __FUNCTION__);
     stats->error_list = (gerbv_error_list_t *) error_list;
 
-    stats->detect = NULL;
-
     return stats;
 }
 
@@ -79,8 +75,8 @@ gerbv_drill_destroy_error_list (gerbv_error_list_t *errorList) {
 	
 	while (nextError) {
 		tempError = nextError->next;
-		g_free (nextError->error_text);
-		g_free (nextError);
+
+		delete nextError;
 		nextError = tempError;
 	}
 }
@@ -91,8 +87,8 @@ gerbv_drill_destroy_drill_list (gerbv_drill_list_t *apertureList) {
 	
 	while (nextAperture) {
 		tempAperture = nextAperture->next;
-		g_free(nextAperture->drill_unit);
-		g_free (nextAperture);
+
+		delete nextAperture;
 		nextAperture = tempAperture;
 	}
 }
@@ -103,7 +99,7 @@ gerbv_drill_stats_destroy(gerbv_drill_stats_t *stats) {
 		return;
 	gerbv_drill_destroy_error_list (stats->error_list);
 	gerbv_drill_destroy_drill_list (stats->drill_list);
-	g_free (stats);
+	delete stats;
 }	
 	
 /* ------------------------------------------------------- */
@@ -114,7 +110,7 @@ gerbv_drill_stats_add_layer(gerbv_drill_stats_t *accum_stats,
 
     gerbv_drill_list_t *drill;
     gerbv_error_list_t *error;
-    char *tmps, *tmps2;
+    std::string tmps, tmps2;
 
     DPRINTF("--->  Entering gerbv_drill_stats_add_layer ..... \n");
 
@@ -173,7 +169,7 @@ gerbv_drill_stats_add_layer(gerbv_drill_stats_t *accum_stats,
 	drill_stats_add_to_drill_list(accum_stats->drill_list,
 		 		      drill->drill_num, 
 				      drill->drill_size,
-				      drill->drill_unit);
+				      drill->drill_unit.c_str());
 
 	/* Now add count of input drill to accum list */
 	DPRINTF("   adding count %d of drills for drill %d\n", 
@@ -186,41 +182,39 @@ gerbv_drill_stats_add_layer(gerbv_drill_stats_t *accum_stats,
 
     /* ==== Now deal with the error list ==== */
     for (error = input_stats->error_list; error != NULL; error = error->next) {
-	if (error->error_text != NULL)
+	if (!error->error_text.empty())
 	    gerbv_stats_printf(accum_stats->error_list, error->type,
-		    this_layer, "%s", error->error_text);
+		    this_layer, "%s", error->error_text.c_str());
     }
 
     /* ==== Now deal with the misc header stuff ==== */
-    tmps = NULL;
-    tmps2 = NULL;
-    if (input_stats->detect) {
-	tmps2 = g_strdup_printf (_("Broken tool detect %s (layer %d)"), input_stats->detect, this_layer);
-    }    
-    if (accum_stats->detect) {
-	if (tmps2) {
-	    tmps = g_strdup_printf ("%s\n%s", accum_stats->detect, tmps2);
-	    g_free (accum_stats->detect);
-	    accum_stats->detect = NULL;
+    tmps.clear();
+    tmps2.clear();
+    if (!input_stats->detect.empty()) {
+	tmps2 = gerbv_format(_("Broken tool detect %s (layer %d)"),
+			    input_stats->detect.c_str(), this_layer);
+    }
+    if (!accum_stats->detect.empty()) {
+	if (!tmps2.empty()) {
+	    tmps = gerbv_format("%s\n%s", accum_stats->detect.c_str(),
+				tmps2.c_str());
+	    accum_stats->detect.clear();
 	}
     } else {
-	if (tmps2) {
-	    tmps = g_strdup_printf ("%s", tmps2);
+	if (!tmps2.empty()) {
+	    tmps = tmps2;
 	}
     }
-    if (tmps2) {
-	g_free (tmps2);
-    }
-    if (tmps != NULL) {
+    if (!tmps.empty()) {
 	accum_stats->detect = tmps;
     }
 
     for (error = input_stats->error_list;
          error != NULL;
 	 error = error->next) {
-	if (error->error_text != NULL) {
+	if (!error->error_text.empty()) {
 	    gerbv_stats_printf(accum_stats->error_list, error->type,
-			    this_layer, "%s", error->error_text);
+			    this_layer, "%s", error->error_text.c_str());
 	}
     }
 
@@ -250,15 +244,12 @@ gerbv_drill_list_t *
 gerbv_drill_stats_new_drill_list() {
     gerbv_drill_list_t *drill_list;
 
-    /* Malloc space for new drill_list struct.  Return NULL if error. */
-    if (NULL == (drill_list = g_new(gerbv_drill_list_t, 1))) {
-        return NULL;
-    }
+    /* Allocate space for new drill_list struct. */
+    drill_list = new gerbv_drill_list_t;
 
     drill_list->drill_count = 0;
     drill_list->drill_num = -1; /* default val */
     drill_list->drill_size = 0.0;
-    drill_list->drill_unit = NULL;
     drill_list->next = NULL;
     return drill_list;
 } 
@@ -268,7 +259,7 @@ gerbv_drill_stats_new_drill_list() {
 void
 drill_stats_add_to_drill_list(gerbv_drill_list_t *drill_list_in, 
 			      int drill_num_in, double drill_size_in,
-			      char *drill_unit_in) {
+			      const char *drill_unit_in) {
 
     gerbv_drill_list_t *drill_list_new;
     gerbv_drill_list_t *drill;
@@ -287,7 +278,7 @@ drill_stats_add_to_drill_list(gerbv_drill_list_t *drill_list_in,
 	drill_list_in->drill_num = drill_num_in;
 	drill_list_in->drill_size = drill_size_in;
 	drill_list_in->drill_count = 0;
-	drill_list_in->drill_unit = g_strdup_printf("%s", drill_unit_in);
+	drill_list_in->drill_unit = drill_unit_in;
 	drill_list_in->next = NULL;
 	return;
     }
@@ -305,10 +296,8 @@ drill_stats_add_to_drill_list(gerbv_drill_list_t *drill_list_in,
 	drill_last = drill;
     }
 
-    /* Now malloc space for new drill list element */
-    if (NULL == (drill_list_new = g_new(gerbv_drill_list_t, 1))) {
-	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
-    }
+    /* Now allocate space for new drill list element */
+    drill_list_new = new gerbv_drill_list_t;
 
     /* Now set various parameters based upon calling args */
     DPRINTF("    .... In drill_stats_add_to_drill_list, adding new drill, no %d\n", 
@@ -316,7 +305,7 @@ drill_stats_add_to_drill_list(gerbv_drill_list_t *drill_list_in,
     drill_list_new->drill_num = drill_num_in;
     drill_list_new->drill_size = drill_size_in;
     drill_list_new->drill_count = 0;
-    drill_list_new->drill_unit = g_strdup_printf("%s", drill_unit_in);
+    drill_list_new->drill_unit = drill_unit_in;
     drill_list_new->next = NULL;
     drill_last->next = drill_list_new;
 
@@ -328,7 +317,7 @@ drill_stats_add_to_drill_list(gerbv_drill_list_t *drill_list_in,
 void
 drill_stats_modify_drill_list(gerbv_drill_list_t *drill_list_in, 
 			      int drill_num_in, double drill_size_in,
-			      char *drill_unit_in) {
+			      const char *drill_unit_in) {
 
     gerbv_drill_list_t *drill;
 
@@ -344,9 +333,7 @@ drill_stats_modify_drill_list(gerbv_drill_list_t *drill_list_in,
 	if (drill_num_in == drill->drill_num) {
 	    DPRINTF("   .... Found it, now update it ....\n");
 	    drill->drill_size = drill_size_in;
-	    if (drill->drill_unit) 
-		g_free(drill->drill_unit);
-	    drill->drill_unit = g_strdup_printf("%s", drill_unit_in);
+	    drill->drill_unit = drill_unit_in;
 	    DPRINTF("   <---- ... Modified drill.  leaving drill_stats_modify_drill_list.\n");
 	    return;
 	}
@@ -398,13 +385,10 @@ gerbv_error_list_t *
 gerbv_drill_stats_new_error_list() {
     gerbv_error_list_t *error_list;
 
-    /* Malloc space for new error_list struct.  Return NULL if error. */
-    if (NULL == (error_list = g_new(gerbv_error_list_t, 1))) {
-        return NULL;
-    }
+    /* Allocate space for new error_list struct. */
+    error_list = new gerbv_error_list_t;
 
     error_list->layer = -1;
-    error_list->error_text = NULL;
     error_list->next = NULL;
     return error_list;
 } 

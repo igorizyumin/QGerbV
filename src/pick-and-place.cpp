@@ -307,21 +307,15 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	    snprintf (pnpPartData.footprint, sizeof(pnpPartData.footprint)-1, "%s", row[1]);
 	    snprintf (pnpPartData.layer, sizeof(pnpPartData.layer)-1, "%s", row[8]);
 	    if (row[10] != NULL) {
-		if ( ! g_utf8_validate(row[10], -1, NULL)) {
-		    gchar * str = g_convert(row[10], strlen(row[10]), "UTF-8", "ISO-8859-1",
-					    NULL, NULL, NULL);
+		if ( ! gerbv_is_utf8(row[10])) {
+		    std::string str = gerbv_latin1_to_utf8(row[10]);
 		    // I have not decided yet whether it is better to use always
 		    // "ISO-8859-1" or current locale.
-		    // str = g_locale_to_utf8(row[10], -1, NULL, NULL, NULL);
-		    snprintf (pnpPartData.comment, sizeof(pnpPartData.comment)-1, "%s", str);
-		    g_free(str);
+		    snprintf (pnpPartData.comment, sizeof(pnpPartData.comment)-1, "%s", str.c_str());
 		} else {
 		    snprintf (pnpPartData.comment, sizeof(pnpPartData.comment)-1, "%s", row[10]);
 		}
 	    }
-	    /*
-	      gchar* g_convert(const gchar *str, gssize len, const gchar *to_codeset, const gchar *from_codeset, gsize *bytes_read, gsize *bytes_written, GError **error);
-	    */
 	    pnpPartData.mid_x = pick_and_place_get_float_unit(row[2], def_unit);
 	    pnpPartData.mid_y = pick_and_place_get_float_unit(row[3], def_unit);
 	    pnpPartData.ref_x = pick_and_place_get_float_unit(row[4], def_unit);
@@ -423,7 +417,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
 gboolean
 pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
 {
-    char *buf;
+    char buf[MAXL];
     int len = 0;
     int i;
     char *letter;
@@ -439,10 +433,6 @@ pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
     gboolean found_U = FALSE;
     gboolean found_C = FALSE;
     gboolean found_boardside = FALSE;
-
-    buf = static_cast<char *>(malloc(MAXL));
-    if (buf == NULL)
-	GERB_FATAL_ERROR("malloc buf failed in %s()", __FUNCTION__);
 
     while (fgets(buf, MAXL, fd->fd) != NULL) {
 	len = strlen(buf);
@@ -518,7 +508,6 @@ pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
 	
     }
     rewind(fd->fd);
-    free(buf);
 
     /* Now form logical expression determining if this is a pick-place file */
     *returnFoundBinary = found_binary;

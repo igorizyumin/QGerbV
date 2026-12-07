@@ -35,6 +35,8 @@
 #include <math.h>
 #include <errno.h>
 
+#include <filesystem>
+
 #ifdef HAVE_LIBGEN_H
 # include <libgen.h> /* dirname */
 #endif
@@ -64,6 +66,24 @@
 /* DEBUG printing.  #define DEBUG 1 in config.h to use this fcn. */
 #undef DPRINTF
 #define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
+
+/* Directory portion of a path; a bare file name yields "." (matching the
+ * old g_path_get_dirname() behaviour). */
+static std::string
+path_dirname(const char *path)
+{
+    std::string dir = std::filesystem::path(path).parent_path().string();
+    if (dir.empty())
+        dir = ".";
+    return dir;
+}
+
+/* Final component of a path (matching g_path_get_basename()). */
+static std::string
+path_basename(const char *path)
+{
+    return std::filesystem::path(path).filename().string();
+}
 
 /** Return string name of gerbv_aperture_type_t aperture type. */
 const char *gerbv_aperture_type_name(gerbv_aperture_type_t type)
@@ -186,11 +206,11 @@ static gerbv_user_transformation_t defaultTransformations[NUMBER_OF_DEFAULT_TRAN
 /* ------------------------------------------------------------------ */
 gerbv_project_t *
 gerbv_create_project (void) {
-	gerbv_project_t *returnProject= (gerbv_project_t *) g_new0(gerbv_project_t,1);
+	gerbv_project_t *returnProject = new gerbv_project_t();
 	
 	/* default to using the current directory path for our starting guesses
 		on future file loads */
-	returnProject->path = g_get_current_dir ();
+	returnProject->path = std::filesystem::current_path().string();
 	/* Will be updated to 0 when first Gerber is loaded */
 	returnProject->last_loaded = -1;
 	returnProject->max_files = 1;
@@ -210,25 +230,18 @@ gerbv_destroy_project (gerbv_project_t *gerbvProject)
 	for(i = gerbvProject->last_loaded; i >= 0; i--) {
 		if (gerbvProject->file[i]) {
 			gerbv_destroy_fileinfo (gerbvProject->file[i]);
-			g_free(gerbvProject->file[i]);
+			delete gerbvProject->file[i];
 		}
 	}
-	/* destroy strings */
-	g_free (gerbvProject->path);
-	g_free (gerbvProject->execname);
-	g_free (gerbvProject->execpath);
-	g_free (gerbvProject->project);
 	/* destroy the fileinfo array */
 	g_free (gerbvProject->file);
-	g_free (gerbvProject);
+	delete gerbvProject;
 }
 
 /* ------------------------------------------------------------------ */
 void
 gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo){
 	gerbv_destroy_image (fileInfo->image);
-	g_free (fileInfo->fullPathname);
-	g_free (fileInfo->name);
 	if (fileInfo->privateRenderData) {
 		cairo_surface_destroy ((cairo_surface_t *)
 			fileInfo->privateRenderData);
@@ -277,7 +290,7 @@ gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, gchar c
     
 /* ------------------------------------------------------------------ */
 gboolean 
-gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, gchar *filename) 
+gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, const char *filename) 
 {
 	gerbv_fileinfo_t *file = gerbvProject->file[index];
 	gerbv_user_transformation_t *trans = &file->transform;
@@ -332,7 +345,7 @@ int
 gerbv_revert_file(gerbv_project_t *gerbvProject, int idx){
   int rv;
   
-  rv = gerbv_open_image(gerbvProject, gerbvProject->file[idx]->fullPathname, idx, TRUE, NULL, 0, TRUE);
+  rv = gerbv_open_image(gerbvProject, gerbvProject->file[idx]->fullPathname.c_str(), idx, TRUE, NULL, 0, TRUE);
   gerbvProject->file[idx]->layer_dirty = FALSE;
   return rv;
 }
@@ -344,7 +357,7 @@ gerbv_revert_all_files(gerbv_project_t *gerbvProject)
   int idx;
   
   for (idx = 0; idx <= gerbvProject->last_loaded; idx++) {
-    if (gerbvProject->file[idx] && gerbvProject->file[idx]->fullPathname) {
+    if (gerbvProject->file[idx] && !gerbvProject->file[idx]->fullPathname.empty()) {
       (void) gerbv_revert_file (gerbvProject, idx);
       gerbvProject->file[idx]->layer_dirty = FALSE;
     }
@@ -358,7 +371,7 @@ gerbv_unload_layer(gerbv_project_t *gerbvProject, int index)
     gint i;
 
     gerbv_destroy_fileinfo (gerbvProject->file[index]);
-    g_free (gerbvProject->file[index]);
+    delete gerbvProject->file[index];
 
     /* slide all later layers down to fill the empty slot */
     for (i=index; i<(gerbvProject->last_loaded); i++) {
@@ -378,7 +391,7 @@ gerbv_unload_all_layers (gerbv_project_t *gerbvProject)
     /* Must count down since gerbv_unload_layer collapses
      * layers down.  Otherwise, layers slide past the index */
     for (index = gerbvProject->last_loaded ; index >= 0; index--) {
-	if (gerbvProject->file[index] && gerbvProject->file[index]->name) {
+	if (gerbvProject->file[index] && !gerbvProject->file[index]->name.empty()) {
 	    gerbv_unload_layer (gerbvProject, index);
 	}
     }
@@ -447,15 +460,15 @@ gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t 
 	return 0;
     } else {
 	/* Load new file. */
-	gerbvProject->file[idx] = (gerbv_fileinfo_t *) g_new0 (gerbv_fileinfo_t, 1);
+	gerbvProject->file[idx] = new gerbv_fileinfo_t();
 	gerbvProject->file[idx]->image = parsed_image;
     }
     
     /*
      * Store filename for eventual reload
      */
-    gerbvProject->file[idx]->fullPathname = g_strdup (filename);
-    gerbvProject->file[idx]->name = g_strdup (baseName);
+    gerbvProject->file[idx]->fullPathname = filename;
+    gerbvProject->file[idx]->name = baseName;
     
     
     r = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].red*257;
@@ -537,9 +550,8 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
 	if (!foundBinary || forceLoadFile) {
 		/* figure out the directory path in case parse_gerb needs to
 		 * load any include files */
-		gchar *currentLoadDirectory = g_path_get_dirname (filename);
-		parsed_image = parse_gerb(fd, currentLoadDirectory);
-		g_free (currentLoadDirectory);
+		std::string currentLoadDirectory = path_dirname(filename);
+		parsed_image = parse_gerb(fd, currentLoadDirectory.c_str());
 	}
     } else if(drill_file_p(fd, &foundBinary)) {
 	DPRINTF("Found drill file\n");
@@ -577,18 +589,16 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
 		isPnpFile = TRUE;
 	}
     } else if (gerber_is_rs274d_p(fd)) {
-	gchar *str = g_strdup_printf(_("Most likely found a RS-274D file "
+	std::string str = gerbv_format(_("Most likely found a RS-274D file "
 			"\"%s\" ... trying to open anyways\n"), filename);
-	DPRINTF("%s", str);
-	g_warning("%s", str);
-	g_free (str);
+	DPRINTF("%s", str.c_str());
+	g_warning("%s", str.c_str());
 
 	if (!foundBinary || forceLoadFile) {
 		/* figure out the directory path in case parse_gerb needs to
 		 * load any include files */
-		gchar *currentLoadDirectory = g_path_get_dirname (filename);
-		parsed_image = parse_gerb(fd, currentLoadDirectory);
-		g_free (currentLoadDirectory);
+		std::string currentLoadDirectory = path_dirname(filename);
+		parsed_image = parse_gerb(fd, currentLoadDirectory.c_str());
 	}
     } else {
 	/* This is not a known file */
@@ -623,15 +633,9 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
 	}
 
 	/* strip the filename to the base */
-	gchar *baseName = g_path_get_basename (filename);
-	gchar *displayedName;
-	if (isPnpFile)
-		displayedName = g_strconcat (baseName, _(" (top)"), NULL);
-	else
-		displayedName = g_strdup (baseName);
-    	retv = gerbv_add_parsed_image_to_project (gerbvProject, parsed_image, filename, displayedName, idx, reload);
-    	g_free (baseName);
-    	g_free (displayedName);
+	std::string baseName = path_basename(filename);
+	std::string displayedName = isPnpFile ? baseName + _(" (top)") : baseName;
+    	retv = gerbv_add_parsed_image_to_project (gerbvProject, parsed_image, filename, displayedName.c_str(), idx, reload);
     }
 
     /* Set layer_dirty flag to FALSE */
@@ -641,12 +645,9 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
        board side */
     if (parsed_image2) {
       /* strip the filename to the base */
-	gchar *baseName = g_path_get_basename (filename);
-	gchar *displayedName;
-	displayedName = g_strconcat (baseName, _(" (bottom)"), NULL);
-    	retv = gerbv_add_parsed_image_to_project (gerbvProject, parsed_image2, filename, displayedName, idx + 1, reload);
-    	g_free (baseName);
-    	g_free (displayedName);
+	std::string baseName = path_basename(filename);
+	std::string displayedName = baseName + _(" (bottom)");
+    	retv = gerbv_add_parsed_image_to_project (gerbvProject, parsed_image2, filename, displayedName.c_str(), idx + 1, reload);
     }
 
     return retv;
@@ -699,9 +700,8 @@ gerbv_create_rs274x_image_from_filename (gchar const* filename){
 				filename, strerror(errno));
 		return NULL;
 	}
-	gchar *currentLoadDirectory = g_path_get_dirname (filename);
-	returnImage = parse_gerb(fd, currentLoadDirectory);
-	g_free (currentLoadDirectory);
+	std::string currentLoadDirectory = path_dirname(filename);
+	returnImage = parse_gerb(fd, currentLoadDirectory.c_str());
 	gerb_fclose(fd);
 	return returnImage;
 }
@@ -952,24 +952,10 @@ gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_filei
 void
 gerbv_attribute_destroy_HID_attribute (gerbv_HID_Attribute *attributeList, int n_attr)
 {
-  int i;
-
-  /* free the string attributes and names */
-  for (i = 0 ; i < n_attr ; i++) {
-    if ( (attributeList[i].type == HID_String ||
-	  attributeList[i].type == HID_Label) &&
-	attributeList[i].default_val.str_value != NULL) {
-      free (attributeList[i].default_val.str_value);
-    }
-    if (attributeList[i].name != NULL) {
-      free (attributeList[i].name);
-    }
-  }
-
-  /* and free the attribute list */
-  if (attributeList != NULL) {
-    free (attributeList);
-  }
+  /* The attribute strings have value semantics; the list itself is
+   * always allocated by gerbv_attribute_dup(). */
+  (void) n_attr;
+  delete[] attributeList;
 }
 
 
@@ -980,24 +966,12 @@ gerbv_attribute_dup (gerbv_HID_Attribute *attributeList, int n_attr)
   gerbv_HID_Attribute *nl;
   int i;
 
-  nl = (gerbv_HID_Attribute *) malloc (n_attr * sizeof (gerbv_HID_Attribute));
-  if (nl == NULL) {
-    fprintf (stderr, "malloc failed in %s()\n", __FUNCTION__);
-    exit (1);
-  }
+  nl = new gerbv_HID_Attribute[n_attr];
 
-  /* deep-copy every entry: struct copy first, then strdup name and
-   * string values so the copy owns all its memory independently */
+  /* deep-copy every entry: the struct copy deep-copies the std::string
+   * members, so the copy owns all its memory independently */
   for (i = 0 ; i < n_attr ; i++) {
     nl[i] = attributeList[i];
-    nl[i].name = attributeList[i].name ? strdup (attributeList[i].name) : NULL;
-
-    if (attributeList[i].type == HID_String ||
-	attributeList[i].type == HID_Label) {
-      nl[i].default_val.str_value =
-	  attributeList[i].default_val.str_value
-	      ? strdup (attributeList[i].default_val.str_value) : NULL;
-    }
   }
 
   return nl;

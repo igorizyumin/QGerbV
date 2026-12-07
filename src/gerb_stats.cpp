@@ -82,8 +82,8 @@ gerbv_destroy_error_list (gerbv_error_list_t *errorList) {
 	
 	while (nextError) {
 		tempError = nextError->next;
-		g_free (nextError->error_text);
-		g_free (nextError);
+
+		delete nextError;
 		nextError = tempError;
 	}
 }
@@ -190,10 +190,10 @@ gerbv_stats_add_layer(gerbv_stats_t *accum_stats,
     for (error = input_stats->error_list;
          error != NULL;
          error = error->next) {
-        if (error->error_text != NULL) {
+        if (!error->error_text.empty()) {
             gerbv_stats_add_error(accum_stats->error_list,
                                   this_layer,
-                                  error->error_text,
+                                  error->error_text.c_str(),
                                   error->type);
         }
     }
@@ -221,13 +221,9 @@ gerbv_error_list_t *
 gerbv_stats_new_error_list() {
     gerbv_error_list_t *error_list;
 
-    /* Malloc space for new error_list struct.  Return NULL if error. */
-    if (NULL == (error_list = g_new(gerbv_error_list_t, 1))) {
-        return NULL;
-    }
+    error_list = new gerbv_error_list_t;
 
     error_list->layer = -1;
-    error_list->error_text = NULL;
     error_list->next = NULL;
     return error_list;
 }
@@ -237,14 +233,21 @@ void
 gerbv_stats_printf(gerbv_error_list_t *list, gerbv_message_type_t type,
 			int layer, const char *text, ...)
 {
-    gchar *str;
-    va_list args;
+    std::string str;
 
+    va_list args;
     va_start(args, text);
-    str = g_strdup_vprintf(text, args);
+    va_list args_copy;
+    va_copy(args_copy, args);
+    const int len = std::vsnprintf(nullptr, 0, text, args_copy);
+    va_end(args_copy);
+    if (len > 0) {
+        str.resize(static_cast<size_t>(len));
+        std::vsnprintf(&str[0], static_cast<size_t>(len) + 1, text, args);
+    }
     va_end(args);
-    gerbv_stats_add_error(list, layer, str, type);
-    g_free(str);
+
+    gerbv_stats_add_error(list, layer, str.c_str(), type);
 }
 
 /** Escape special ASCII char ('\n', '\0'). Return C string with escaped
@@ -325,9 +328,9 @@ gerbv_stats_add_error(gerbv_error_list_t *error_list_in,
     }
 
     /* First handle case where this is the first list element */
-    if (error_list_in->error_text == NULL) {
+    if (error_list_in->error_text.empty()) {
         error_list_in->layer = layer;
-        error_list_in->error_text = g_strdup_printf("%s", error_text);
+        error_list_in->error_text = error_text;
         error_list_in->type = type;
         error_list_in->next = NULL;
         return;
@@ -335,7 +338,7 @@ gerbv_stats_add_error(gerbv_error_list_t *error_list_in,
 
     /* Next check to see if this error is already in the list */
     for(error = error_list_in; error != NULL; error = error->next) {
-        if ((strcmp(error->error_text, error_text) == 0) &&
+        if ((error->error_text == error_text) &&
             (error->layer == layer) ) {
             return;  /* This error text is already in the error list */
         }
@@ -343,14 +346,12 @@ gerbv_stats_add_error(gerbv_error_list_t *error_list_in,
     }
     /* This error text is unique.  Therefore, add it to the list */
 
-    /* Now malloc space for new error list element */
-    if (NULL == (error_list_new = g_new(gerbv_error_list_t, 1))) {
-        GERB_FATAL_ERROR("malloc error_list failed in %s()", __FUNCTION__);
-    }
+    /* Now allocate space for new error list element */
+    error_list_new = new gerbv_error_list_t;
 
     /* Set member elements */
     error_list_new->layer = layer;
-    error_list_new->error_text = g_strdup_printf("%s", error_text);
+    error_list_new->error_text = error_text;
     error_list_new->type = type;
     error_list_new->next = NULL;
     error_last->next = error_list_new;

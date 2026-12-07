@@ -133,7 +133,7 @@ gerbv_export_geda_pcb_file_from_image(const gchar *file_name,
 
 	/* Make board size is 3 times more than Gerber size */
 	fprintf(fd, "PCB[\"%s\" %.2fmil %.2fmil]\n",
-			img->info->name,
+			img->info->name.c_str(),
 			3*COORD2MILS(img->info->max_x - img->info->min_x),
 			3*COORD2MILS(img->info->max_y - img->info->min_y));
 

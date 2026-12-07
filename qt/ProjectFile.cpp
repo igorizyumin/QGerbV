@@ -113,14 +113,12 @@ QJsonArray attributesToJson(const gerbv_image_t *image)
     for (int i = 0; i < image->info->n_attr; ++i) {
         const gerbv_HID_Attribute &attr = image->info->attr_list[i];
         QJsonObject object;
-        object.insert(QStringLiteral("name"), QString::fromUtf8(attr.name));
+        object.insert(QStringLiteral("name"), QString::fromUtf8(attr.name.c_str()));
         switch (attr.type) {
         case HID_Label:
             object.insert(QStringLiteral("type"), QStringLiteral("Label"));
             object.insert(QStringLiteral("value"),
-                           QString::fromUtf8(attr.default_val.str_value
-                                                 ? attr.default_val.str_value
-                                                 : ""));
+                           QString::fromUtf8(attr.default_val.str_value.c_str()));
             break;
         case HID_Integer:
             object.insert(QStringLiteral("type"), QStringLiteral("Integer"));
@@ -133,9 +131,7 @@ QJsonArray attributesToJson(const gerbv_image_t *image)
         case HID_String:
             object.insert(QStringLiteral("type"), QStringLiteral("String"));
             object.insert(QStringLiteral("value"),
-                           QString::fromUtf8(attr.default_val.str_value
-                                                 ? attr.default_val.str_value
-                                                 : ""));
+                           QString::fromUtf8(attr.default_val.str_value.c_str()));
             break;
         case HID_Boolean:
             object.insert(QStringLiteral("type"), QStringLiteral("Boolean"));
@@ -148,14 +144,12 @@ QJsonArray attributesToJson(const gerbv_image_t *image)
         case HID_Path:
             object.insert(QStringLiteral("type"), QStringLiteral("Path"));
             object.insert(QStringLiteral("value"),
-                           QString::fromUtf8(attr.default_val.str_value
-                                                 ? attr.default_val.str_value
-                                                 : ""));
+                           QString::fromUtf8(attr.default_val.str_value.c_str()));
             break;
         case HID_Mixed:
             GERB_MESSAGE("HID_Mixed attributes are not supported by the "
                            "project file format; \"%s\" skipped",
-                         attr.name);
+                         attr.name.c_str());
             break;
         }
         if (!object.value(QStringLiteral("type")).isNull()) {
@@ -301,28 +295,23 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
             file = dir + QLatin1Char('/') + file;
         }
 
-        // The drill parser shallow-copies the default_val union of every
-        // attribute it merges into the image's own list, so string values
-        // must be g_strdup'd here and, after the call, handed over to the
-        // image by replacing retained pointers before freeing ours.
+        // Attribute strings have value semantics: gerbv_attribute_dup()
+        // deep-copies them into the image's own list, so nothing needs
+        // to be handed over or freed after the call.
         std::vector<gerbv_HID_Attribute> attributes;
-        std::vector<char *> ownedStrings;
         for (const QJsonValue &attrValue
              : layer.value(QStringLiteral("attributes")).toArray()) {
             const QJsonObject attr = attrValue.toObject();
             gerbv_HID_Attribute entry = {};
-            entry.name = g_strdup(attr.value(QStringLiteral("name"))
-                                      .toString()
-                                      .toUtf8()
-                                      .constData());
+            entry.name = attr.value(QStringLiteral("name"))
+                             .toString()
+                             .toStdString();
             const QString type = attr.value(QStringLiteral("type")).toString();
             const QJsonValue value = attr.value(QStringLiteral("value"));
             if (type == QLatin1String("Label")
                 || type == QLatin1String("String")
                 || type == QLatin1String("Path")) {
-                char *copy = g_strdup(value.toString().toUtf8().constData());
-                ownedStrings.push_back(copy);
-                entry.default_val.str_value = copy;
+                entry.default_val.str_value = value.toString().toStdString();
                 entry.type = type == QLatin1String("Label")   ? HID_Label
                              : type == QLatin1String("String") ? HID_String
                                                                : HID_Path;
@@ -340,7 +329,6 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
                 GERB_MESSAGE("Unknown attribute type \"%s\" in project "
                                "file \"%s\"; skipped",
                              qUtf8Printable(type), qUtf8Printable(filename));
-                g_free(entry.name);
                 continue;
             }
             attributes.push_back(entry);
@@ -352,26 +340,6 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
                               attributes.empty() ? nullptr
                                                  : attributes.data(),
                               int(attributes.size()), TRUE);
-        if (opened != -1 && project->file[index] && project->file[index]->image
-            && project->file[index]->image->info) {
-            gerbv_HID_Attribute *list =
-                project->file[index]->image->info->attr_list;
-            for (int a = 0; a < project->file[index]->image->info->n_attr;
-                 ++a) {
-                char *&retained = list[a].default_val.str_value;
-                if (std::find(ownedStrings.begin(), ownedStrings.end(),
-                              retained)
-                    != ownedStrings.end()) {
-                    retained = g_strdup(retained);
-                }
-            }
-        }
-        for (char *copy : ownedStrings) {
-            g_free(copy);
-        }
-        for (gerbv_HID_Attribute &attr : attributes) {
-            g_free(attr.name);
-        }
         if (opened == -1) {
             GERB_MESSAGE("could not read file: %s",
                          qUtf8Printable(file));
@@ -413,25 +381,23 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
         }
     }
 
-    g_free(project->project);
-    project->project = g_strdup(filename.toUtf8().constData());
+    project->project = filename.toStdString();
     return true;
 }
 
 bool save(gerbv_project_t *project, QString *error)
 {
-    if (!project->project || project->project[0] == '\0') {
+    if (project->project.empty()) {
         *error = QStringLiteral("The project has no file name yet; use "
                                 "\"Save project as...\" first.");
         return false;
     }
-    return saveTo(project, QString::fromUtf8(project->project), error);
+    return saveTo(project, QString::fromUtf8(project->project.c_str()), error);
 }
 
 bool saveAs(gerbv_project_t *project, const QString &filename, QString *error)
 {
-    g_free(project->project);
-    project->project = g_strdup(filename.toUtf8().constData());
+    project->project = filename.toStdString();
     return saveTo(project, filename, error);
 }
 

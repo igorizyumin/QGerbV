@@ -28,6 +28,8 @@
 #ifndef DRILL_H
 #define DRILL_H
 
+#include "gerb_file.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -35,7 +37,6 @@ extern "C" {
 #include <stdio.h>
 #include <glib.h>
 #include "gerb_image.h"
-#include "gerb_file.h"
 
 #define TOOL_MIN 1  /* T00 code is reserved for unload tool command */
 #define TOOL_MAX 9999

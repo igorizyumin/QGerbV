@@ -383,7 +383,7 @@ typedef enum {GERBV_RENDER_TYPE_CAIRO_NORMAL, /*!< use the cairo library */
 */
 typedef struct {
     int int_value;
-    char *str_value;
+    std::string str_value;
     double real_value;
 } gerbv_HID_Attr_Val;
 
@@ -392,8 +392,8 @@ typedef enum {
     HID_Boolean, HID_Enum, HID_Mixed, HID_Path
 } gerbv_HID_Attribute_type_t;
 typedef struct {
-    char *name;
-    char *help_text;
+    std::string name;
+    std::string help_text;
     gerbv_HID_Attribute_type_t type;
     int min_val, max_val;	/* for integer and real */
     gerbv_HID_Attr_Val default_val;	/* Also actual value for global attributes.  */
@@ -412,7 +412,7 @@ typedef struct {
 /*! A linked list of errors found in the files */   
 typedef struct error_list {
     int layer;
-    gchar *error_text;
+    std::string error_text;
     gerbv_message_type_t type;
     struct error_list *next;
 } gerbv_error_list_t;
@@ -427,7 +427,7 @@ typedef struct instruction {
 } gerbv_instruction_t;
 
 typedef struct amacro {
-    gchar *name;
+    std::string name;
     gerbv_instruction_t *program;
     unsigned int nuf_push;  /* Nuf pushes in program to estimate stack size */
     struct amacro *next;
@@ -514,7 +514,7 @@ typedef struct {
 typedef struct drill_list {
     int drill_num;
     double drill_size;
-    gchar *drill_unit;
+    std::string drill_unit;
     int drill_count;
     struct drill_list *next;
 } gerbv_drill_list_t;
@@ -572,7 +572,7 @@ typedef struct {
     /* used to total up the drill count across all layers/sizes */
     int total_count;
 
-    char *detect;
+    std::string detect;
 
 } gerbv_drill_stats_t;
 
@@ -645,7 +645,7 @@ typedef struct {
     gerbv_knockout_t knockout; /*!< the current knockout group (refer to RS274X spec) */
     gdouble rotation; /*!< the current rotation around the origin */
     gerbv_polarity_t polarity; /*!< the polarity of this layer */
-    gchar *name; /*!< the layer name (NULL for none) */
+    std::string name; /*!< the layer name (empty for none) */
     gpointer next; /*!< the next layer group in the array */
 } gerbv_layer_t;
 
@@ -697,7 +697,7 @@ typedef struct gerbv_format {
 
 /*! Struct holding info about a particular image */
 typedef struct gerbv_image_info {
-    char *name;
+    std::string name;
     gerbv_polarity_t polarity;
     double min_x; /* Always in inches */
     double min_y;
@@ -713,12 +713,12 @@ typedef struct gerbv_image_info {
     gdouble imageJustifyOffsetB;
     gdouble imageJustifyOffsetActualA;
     gdouble imageJustifyOffsetActualB;
-    gchar *plotterFilm;
+    std::string plotterFilm;
 
     /* Descriptive string for the type of file (rs274-x, drill, etc)
      * that this is
      */
-    gchar *type;
+    std::string type;
 
     /* Attribute list that is used to hold all sorts of information
      * about how the layer is to be parsed.
@@ -756,8 +756,8 @@ typedef struct {
   guint16 alpha; /*!< the transparency to render this layer with */
   gboolean isVisible; /*!< TRUE if this layer should be rendered with the project */
   gpointer privateRenderData; /*!< private data holder for the rendering backend */
-  gchar *fullPathname; /*!< this full pathname to the file */
-  gchar *name; /*!< the name used when referring to this layer (e.g. in a layer selection menu) */
+  std::string fullPathname; /*!< this full pathname to the file */
+  std::string name; /*!< the name used when referring to this layer (e.g. in a layer selection menu) */
   gerbv_user_transformation_t transform; /*!< user-specified transformation for this layer (mirroring, translating, etc) */
   gboolean layer_dirty;  /*!< True if layer has been modified since last save */
 } gerbv_fileinfo_t;
@@ -773,10 +773,10 @@ typedef struct {
   int renderType; /*!< the type of renderer to use */
   gboolean check_before_delete;  /*!< TRUE to ask before deleting objects */
   gboolean show_invisible_selection; /*!< TRUE to show selected objects on invisible files */
-  gchar *path; /*!< the default path to load new files from */
-  gchar *execpath;    /*!< the path to executed version of Gerbv */
-  gchar *execname;    /*!< the path plus executible name for Gerbv */
-  gchar *project;     /*!< the default name for the private project file */
+  std::string path; /*!< the default path to load new files from */
+  std::string execpath;    /*!< the path to executed version of Gerbv */
+  std::string execname;    /*!< the path plus executible name for Gerbv */
+  std::string project;     /*!< the default name for the private project file */
   gboolean use_cairo_svg; /*!< TRUE to use Cairo's SVG surface instead of the optimized writer */
 } gerbv_project_t;
 
@@ -803,7 +803,7 @@ typedef struct {
 //! Allocate a new gerbv_image structure
 //! \return the newly created image
 gerbv_image_t *gerbv_create_image(gerbv_image_t *image, /*!< the old image to free or NULL */
-		const gchar *type /*!< the type of image to create */
+		const char *type /*!< the type of image to create */
 );
 
 //! Free an image structure
@@ -846,13 +846,13 @@ gerbv_destroy_project (gerbv_project_t *gerbvProject /*!< the project to destroy
 void 
 gerbv_open_layer_from_filename (
 	gerbv_project_t *gerbvProject, /*!< the existing project to add the new layer to */
-	gchar const* filename /*!< the full pathname of the file to be parsed */
+	const char * filename /*!< the full pathname of the file to be parsed */
 );
 
 //! Open a file, parse the contents, and add a new layer to an existing project while setting the color of the layer
 void 
 gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, /*!< the existing project to add the new layer to */
-	gchar const* filename, /*!< the full pathname of the file to be parsed */
+	const char * filename, /*!< the full pathname of the file to be parsed */
 	guint16 red, /*!< the value for the red color component */
 	guint16 green, /*!< the value for the green color component */
 	guint16 blue, /*!< the value for the blue color component */
@@ -865,7 +865,7 @@ gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo /*!< the fileinfo to free */
 );
 
 gboolean 
-gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, gchar *filename);
+gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, const char *filename);
 
 int
 gerbv_revert_file(gerbv_project_t *gerbvProject, int idx);
@@ -884,9 +884,9 @@ gerbv_change_layer_order(gerbv_project_t *gerbvProject, gint oldPosition, gint n
 
 gint
 gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t *parsed_image,
-			gchar const* filename, gchar const* baseName, int idx, int reload);
+			const char * filename, const char * baseName, int idx, int reload);
 int
-gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, int reload,
+gerbv_open_image(gerbv_project_t *gerbvProject, const char * filename, int idx, int reload,
 		gerbv_HID_Attribute *fattr, int n_fattr, gboolean forceLoadFile);
 		
 void
@@ -936,7 +936,7 @@ gerbv_export_png_file_from_project_autoscaled (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
 		int widthInPixels, /*!< the width of the rendered picture (in pixels) */
 		int heightInPixels, /*!< the height of the rendered picture (in pixels) */
-		gchar const* filename  /*!< the filename for the exported PNG file */
+		const char * filename  /*!< the filename for the exported PNG file */
 );
 
 //! Render a project to a PNG file using user-specified render info
@@ -944,14 +944,14 @@ void
 gerbv_export_png_file_from_project (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
 		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		gchar const* filename /*!< the filename for the exported PNG file */
+		const char * filename /*!< the filename for the exported PNG file */
 );
 
 //! Render a project to a PDF file, autoscaling the layers to fit inside the specified image dimensions
 void
 gerbv_export_pdf_file_from_project_autoscaled (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gchar const* filename  /*!< the filename for the exported PDF file */
+		const char * filename  /*!< the filename for the exported PDF file */
 );
 
 //! Render a project to a PDF file using user-specified render info
@@ -959,14 +959,14 @@ void
 gerbv_export_pdf_file_from_project (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
 		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		gchar const* filename /*!< the filename for the exported PDF file */
+		const char * filename /*!< the filename for the exported PDF file */
 );
 
 //! Render a project to a Postscript file, autoscaling the layers to fit inside the specified image dimensions
 void
 gerbv_export_postscript_file_from_project_autoscaled (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gchar const* filename  /*!< the filename for the exported Postscript file */
+		const char * filename  /*!< the filename for the exported Postscript file */
 );
 
 //! Render a project to a Postscript file using user-specified render info
@@ -974,21 +974,21 @@ void
 gerbv_export_postscript_file_from_project (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
 		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		gchar const* filename /*!< the filename for the exported Postscript file */
+		const char * filename /*!< the filename for the exported Postscript file */
 );
 
 //! Render a project to a SVG file, autoscaling the layers to fit inside the specified image dimensions
 void
 gerbv_export_svg_file_from_project_autoscaled (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gchar const* filename  /*!< the filename for the exported   file */
+		const char * filename  /*!< the filename for the exported   file */
 );
 
 //! Render a project to a SVG file, optionally exporting visible layers as Inkscape layers
 void
 gerbv_export_svg_file_from_project_autoscaled_with_options (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gchar const* filename, /*!< the filename for the exported file */
+		const char * filename, /*!< the filename for the exported file */
 		gboolean exportLayersAsSvgLayers /*!< TRUE to emit Inkscape layer groups */
 );
 
@@ -997,7 +997,7 @@ void
 gerbv_export_svg_file_from_project (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
 		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		gchar const* filename /*!< the filename for the exported   file */
+		const char * filename /*!< the filename for the exported   file */
 );
 
 //! Render a project to a SVG file using user-specified render info and export options
@@ -1005,14 +1005,14 @@ void
 gerbv_export_svg_file_from_project_with_options (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
 		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		gchar const* filename, /*!< the filename for the exported file */
+		const char * filename, /*!< the filename for the exported file */
 		gboolean exportLayersAsSvgLayers /*!< TRUE to emit Inkscape layer groups */
 );
 
 //! Export an image to a new file in DXF format
 //! \return TRUE if successful, or FALSE if not
 gboolean
-gerbv_export_dxf_file_from_image (const gchar *filename, /*!< the filename for the new file */
+gerbv_export_dxf_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );
@@ -1020,19 +1020,19 @@ gerbv_export_dxf_file_from_image (const gchar *filename, /*!< the filename for t
 //! Parse an Excellon drill file and return the parsed image
 //! \return the new gerbv_image_t, or NULL if not successful
 gerbv_image_t *
-gerbv_create_excellon_image_from_filename (const gchar *filename /*!< the filename of the file to be parsed*/
+gerbv_create_excellon_image_from_filename (const char *filename /*!< the filename of the file to be parsed*/
 );
 
 //! Parse a RS274X file and return the parsed image
 //! \return the new gerbv_image_t, or NULL if not successful
 gerbv_image_t *
-gerbv_create_rs274x_image_from_filename (const gchar *filename /*!< the filename of the file to be parsed*/
+gerbv_create_rs274x_image_from_filename (const char *filename /*!< the filename of the file to be parsed*/
 );
 
 //! Export an image to a new file in RS274X format
 //! \return TRUE if successful, or FALSE if not
 gboolean
-gerbv_export_rs274x_file_from_image (const gchar *filename, /*!< the filename for the new file */
+gerbv_export_rs274x_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );
@@ -1040,7 +1040,7 @@ gerbv_export_rs274x_file_from_image (const gchar *filename, /*!< the filename fo
 //! Export an image to a new file in Excellon drill format
 //! \return TRUE if successful, or FALSE if not
 gboolean
-gerbv_export_drill_file_from_image (const gchar *filename, /*!< the filename for the new file */
+gerbv_export_drill_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );
@@ -1048,7 +1048,7 @@ gerbv_export_drill_file_from_image (const gchar *filename, /*!< the filename for
 //! Export an image to a new file in ISEL NCP drill format
 //! \return TRUE if successful, or FALSE if not
 gboolean
-gerbv_export_isel_drill_file_from_image (const gchar *filename, /*!< the filename for the new file */
+gerbv_export_isel_drill_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );
@@ -1056,7 +1056,7 @@ gerbv_export_isel_drill_file_from_image (const gchar *filename, /*!< the filenam
 //! Export an image to a new file in gEDA PCB format
 //! \return TRUE if successful, or FALSE if not
 gboolean
-gerbv_export_geda_pcb_file_from_image (const gchar *filename, /*!< the filename for the new file */
+gerbv_export_geda_pcb_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );

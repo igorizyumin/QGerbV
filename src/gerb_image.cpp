@@ -55,12 +55,10 @@ gerbv_create_image(gerbv_image_t *image, const gchar *type)
     /* Construct the sentinel netlist node */
     image->netlist = new gerbv_net_t();
 
-    /* Malloc space for image->info */
-    if (NULL == (image->info = g_new0(gerbv_image_info_t, 1))) {
-	delete image->netlist;
-	g_free(image);
-	return NULL;
-    }
+    /* Construct space for image->info; value-initialization keeps the
+     * same zeroed state the old g_new0() produced (parsers rely on
+     * untouched fields being zero). */
+    image->info = new gerbv_image_info_t();
 
     /* Set aside position for stats struct */
     image->gerbv_stats = NULL;
@@ -72,7 +70,7 @@ gerbv_create_image(gerbv_image_t *image, const gchar *type)
     image->info->max_y = -HUGE_VAL;
 
     /* create our first layer and fill with non-zero default values */
-    image->layers = g_new0 (gerbv_layer_t, 1);
+    image->layers = new gerbv_layer_t();
     image->layers->stepAndRepeat.X = 1;
     image->layers->stepAndRepeat.Y = 1;
     image->layers->polarity = GERBV_POLARITY_DARK;
@@ -87,9 +85,9 @@ gerbv_create_image(gerbv_image_t *image, const gchar *type)
     image->netlist->state = image->states;
     
     if (type == NULL)
-	image->info->type = g_strdup (_("unknown"));
+	image->info->type = _("unknown");
     else
-	image->info->type = g_strdup (type);
+	image->info->type = type;
 
     /* the individual file parsers will have to set this. */
     image->info->attr_list = NULL;
@@ -155,10 +153,8 @@ gerbv_destroy_image(gerbv_image_t *image)
      * Free info
      */
     if (image->info) {
-	g_free(image->info->name);
-	g_free(image->info->type);
 	gerbv_attribute_destroy_HID_attribute (image->info->attr_list, image->info->n_attr);
-	g_free(image->info);
+	delete image->info;
     }
     
     /*
@@ -178,8 +174,7 @@ gerbv_destroy_image(gerbv_image_t *image)
     	gerbv_layer_t *tempLayer = layer;
     	
     	layer = static_cast<gerbv_layer_t *>(layer->next);
-    	g_free (tempLayer->name);
-    	g_free (tempLayer);
+    	delete tempLayer;
     }
     for (state = image->states; state != NULL; ) {
     	gerbv_netstate_t *tempState = state;
@@ -323,13 +318,12 @@ gerbv_image_dump(gerbv_image_t const* image)
 gerbv_layer_t *
 gerbv_image_return_new_layer (gerbv_layer_t *previousLayer)
 {
-    gerbv_layer_t *newLayer = g_new0 (gerbv_layer_t, 1);
-    
-    *newLayer = *previousLayer;
+    gerbv_layer_t *newLayer = new gerbv_layer_t(*previousLayer);
+
     previousLayer->next = newLayer;
     /* clear this boolean so we only draw the knockout once */
     newLayer->knockout.firstInstance = FALSE;
-    newLayer->name = NULL;
+    newLayer->name.clear();
     newLayer->next = NULL;
     
     return newLayer;
@@ -360,10 +354,8 @@ gerbv_image_return_new_netstate (gerbv_netstate_t *previousState)
 
 gerbv_layer_t *
 gerbv_image_duplicate_layer (gerbv_layer_t *oldLayer) {
-    gerbv_layer_t *newLayer = g_new (gerbv_layer_t,1);
-    
-    *newLayer = *oldLayer;
-    newLayer->name = g_strdup (oldLayer->name);
+    gerbv_layer_t *newLayer = new gerbv_layer_t(*oldLayer);
+
     newLayer->next = NULL;
     return newLayer;
 }
@@ -915,27 +907,19 @@ gerbv_image_find_unused_aperture_number (int startIndex, gerbv_image_t *image){
 
 gerbv_image_t *
 gerbv_image_duplicate_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t *transform) {
-    gerbv_image_t *newImage = gerbv_create_image(NULL, sourceImage->info->type);
+    gerbv_image_t *newImage = gerbv_create_image(NULL, sourceImage->info->type.c_str());
     int i;
     int lastUsedApertureNumber = APERTURE_MIN - 1;
     std::vector<gerb_translation_entry_t> apertureNumberTable;
     
     newImage->layertype = sourceImage->layertype;
 
-    /* Free the type string allocated by gerbv_create_image() before the
-     * struct copy overwrites the pointer (would leak otherwise). */
-    g_free(newImage->info->type);
-
     /* Free the sentinel netlist node — gerbv_image_copy_all_nets() will
      * replace newImage->netlist with a fresh copy of the source nets. */
     delete newImage->netlist;
     newImage->netlist = NULL;
-
     /* copy information layer over */
     *(newImage->info) = *(sourceImage->info);
-    newImage->info->name = g_strdup (sourceImage->info->name);
-    newImage->info->type = g_strdup (sourceImage->info->type);
-    newImage->info->plotterFilm = g_strdup (sourceImage->info->plotterFilm);
     newImage->info->attr_list = gerbv_attribute_dup (sourceImage->info->attr_list,
     		 sourceImage->info->n_attr);
     
