@@ -907,7 +907,8 @@ gerbv_image_find_unused_aperture_number (int startIndex, gerbv_image_t *image){
 }
 
 gerbv_image_t *
-gerbv_image_duplicate_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t *transform) {
+gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
+    gerbv_image_t *const sourceImage = this;
     gerbv_image_t *newImage = gerbv_create_image(NULL, sourceImage->info->type.c_str());
     int i;
     int lastUsedApertureNumber = APERTURE_MIN - 1;
@@ -946,7 +947,8 @@ gerbv_image_duplicate_image (gerbv_image_t *sourceImage, gerbv_user_transformati
 }
 
 void
-gerbv_image_copy_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t *transform, gerbv_image_t *destinationImage) {
+gerbv_image::copy_image (gerbv_user_transformation_t *transform, gerbv_image_t *destinationImage) {
+    gerbv_image_t *const sourceImage = this;
     int lastUsedApertureNumber = APERTURE_MIN - 1;
     int i;
     std::vector<gerb_translation_entry_t> apertureNumberTable;
@@ -989,7 +991,8 @@ gerbv_image_copy_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t 
 }
 
 void
-gerbv_image_delete_net (gerbv_net_t *currentNet) {
+gerbv_net::mark_deleted() {
+	gerbv_net_t *const currentNet = this;
 	gerbv_net_t *tempNet;
 	
 	assert (currentNet);
@@ -1019,8 +1022,9 @@ gerbv_image_delete_net (gerbv_net_t *currentNet) {
 }
 
 void
-gerbv_image_create_rectangle_object (gerbv_image_t *image, double coordinateX,
+gerbv_image::create_rectangle_object (double coordinateX,
 		double coordinateY, double width, double height) {
+	gerbv_image_t *const image = this;
 	gerbv_net_t *currentNet;
 	
 	/* run through and find last net pointer */
@@ -1118,9 +1122,10 @@ gerb_image_return_aperture_index (gerbv_image_t *image, double lineWidth, int *a
 }
 
 void
-gerbv_image_create_arc_object (gerbv_image_t *image, double centerX, double centerY,
+gerbv_image::create_arc_object (double centerX, double centerY,
 		double radius, double startAngle, double endAngle, double lineWidth,
 		gerbv_aperture_type_t apertureType) {
+	gerbv_image_t *const image = this;
 	int apertureIndex;
 	gerbv_net_t *currentNet;
 	gerbv_cirseg_t cirSeg = {centerX, centerY, radius, radius, startAngle, endAngle};
@@ -1161,8 +1166,9 @@ gerbv_image_create_arc_object (gerbv_image_t *image, double centerX, double cent
 }
 
 void
-gerbv_image_create_line_object (gerbv_image_t *image, double startX, double startY,
+gerbv_image::create_line_object (double startX, double startY,
 		double endX, double endY, double lineWidth, gerbv_aperture_type_t apertureType) {
+	gerbv_image_t *const image = this;
 	int apertureIndex;
 	gerbv_net_t *currentNet;
 	
@@ -1194,30 +1200,9 @@ gerbv_image_create_line_object (gerbv_image_t *image, double startX, double star
 	return;
 }
 
-void
-gerbv_image_create_window_pane_objects (gerbv_image_t *image, double lowerLeftX,
-		double lowerLeftY, double width, double height, double areaReduction,
-		int paneRows, int paneColumns, double paneSeparation){
-	int i,j;
-	double startX,startY,boxWidth,boxHeight;
-	
-	startX = lowerLeftX + (areaReduction * width) / 2.0;
-	startY = lowerLeftY + (areaReduction * height) / 2.0;
-	boxWidth = (width * (1.0 - areaReduction) - (paneSeparation * (paneColumns - 1))) / paneColumns;
-	boxHeight = (height * (1.0 - areaReduction) - (paneSeparation * (paneRows - 1))) / paneRows;
-	
-	for (i=0; i<paneColumns; i++){
-		for (j=0; j<paneRows; j++) {
-			gerbv_image_create_rectangle_object (image, startX + (i * (boxWidth + paneSeparation)),
-				startY + (j * (boxHeight + paneSeparation)),boxWidth, boxHeight);
-		}
-	}
-
-	return;
-}
-
 gerbv_net_t *
-gerbv_image_return_next_renderable_object (gerbv_net_t *oldNet) {
+gerbv_net::next_renderable_object() {
+	gerbv_net_t *const oldNet = this;
 	gerbv_net_t *currentNet=oldNet;
 	
 	if (currentNet->interpolation == GERBV_INTERPOLATION_PAREA_START) {
@@ -1235,7 +1220,8 @@ gerbv_image_return_next_renderable_object (gerbv_net_t *oldNet) {
 }
 
 void
-gerbv_image_create_dummy_apertures (gerbv_image_t *parsed_image) {
+gerbv_image::create_dummy_apertures() {
+	gerbv_image_t *const parsed_image = this;
 	gerbv_net_t *currentNet;
 		
 	/* run through and find last net pointer */

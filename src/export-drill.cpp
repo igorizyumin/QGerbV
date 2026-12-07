@@ -56,7 +56,7 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 	}
 	
 	/* duplicate the image, cleaning it in the process */
-	gerbv_image_t *image = gerbv_image_duplicate_image (inputImage, transform);
+	gerbv_image_t *image = inputImage->duplicate_image(transform);
 	
 	/* write header info */
 	fprintf(fd, "M48\n");

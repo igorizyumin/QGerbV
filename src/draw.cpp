@@ -920,7 +920,7 @@ draw_calc_pnp_mark_coords(struct gerbv_net *start_net,
 						/* 0.01 default line width */
 		}
 	} while (NULL !=
-			(net = gerbv_image_return_next_renderable_object(net)));
+			(net = net->next_renderable_object()));
 
 	*label_x = x;
 	*label_y = y;
@@ -1242,7 +1242,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 	const char *pnp_net_label_str_prev = NULL;
 
 	for (net = image->netlist->next; net != NULL;
-			net = gerbv_image_return_next_renderable_object(net)) {
+			net = net->next_renderable_object()) {
 
 		/* check if this is a new layer */
 		if (net->layer != oldLayer){

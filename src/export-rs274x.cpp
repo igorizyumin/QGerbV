@@ -221,7 +221,7 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 	}
 	
 	/* duplicate the image, cleaning it in the process */
-	gerbv_image_t *image = gerbv_image_duplicate_image (inputImage, thisTransform);
+	gerbv_image_t *image = inputImage->duplicate_image(thisTransform);
 	
 	/* write header info */
 	fprintf(fd, "G04 This is an RS-274x file exported by *\n");

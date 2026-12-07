@@ -445,7 +445,7 @@ gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t 
 	    GERB_COMPILE_WARNING(_("Missing apertures/drill sizes...trying to load anyways\n"));
 	    /* step through the file and check for aperture references. For each one found, create
 	       a dummy aperture holder to visually draw something on the screen */
-	    gerbv_image_create_dummy_apertures (parsed_image);
+	    parsed_image->create_dummy_apertures();
 	}
 	if (error & GERB_IMAGE_MISSING_INFO)
 	    GERB_COMPILE_WARNING(_("Missing info...trying to load anyways\n"));

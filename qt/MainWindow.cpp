@@ -1110,7 +1110,7 @@ void MainWindow::exportGeometryForLayer(gerbvExport::Type type, int index,
     }
     const QByteArray name = filename.toUtf8();
     gerbv_image_t *image =
-        gerbv_image_duplicate_image(file->image, &file->transform);
+        file->image->duplicate_image(&file->transform);
     switch (type) {
     case gerbvExport::Type::Rs274x:
         gerbv_export_rs274x_file_from_image(name.constData(), image,
@@ -1170,10 +1170,9 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
             continue;
         }
         if (!merged) {
-            merged = gerbv_image_duplicate_image(file->image,
-                                                 &file->transform);
+            merged = file->image->duplicate_image(&file->transform);
         } else {
-            gerbv_image_copy_image(file->image, &file->transform, merged);
+            file->image->copy_image(&file->transform, merged);
         }
     }
     if (!merged) {

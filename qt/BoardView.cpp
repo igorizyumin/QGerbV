@@ -402,7 +402,7 @@ int BoardView::deleteSelectedObjects()
         }
         file->layer_dirty = true;
         selection_clear_item_by_index(&m_selection, i);
-        gerbv_image_delete_net(static_cast<gerbv_net_t *>(item.net));
+        static_cast<gerbv_net_t *>(item.net)->mark_deleted();
         ++deleted;
     }
     if (deleted > 0) {

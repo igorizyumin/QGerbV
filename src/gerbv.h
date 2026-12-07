@@ -671,6 +671,8 @@ typedef struct gerbv_net {
     std::string label; /*!< a label string for this net */
     gerbv_layer_t *layer; /*!< the RS274X layer this net belongs to */
     gerbv_netstate_t *state; /*!< the RS274X state this net belongs to */
+  void mark_deleted();
+  gerbv_net_t *next_renderable_object();
 } gerbv_net_t;
 
 /*! Struct holding info about interpreting the Gerber files read
@@ -734,6 +736,17 @@ typedef struct gerbv_image {
   gerbv_stats_t *gerbv_stats; /*!< RS274X statistics for the layer */
   gerbv_drill_stats_t *drill_stats;  /*!< Excellon drill statistics for the layer */
   ~gerbv_image(); /*!< RAII: releases apertures, macros, format, info, netlist, layers, states, stats */
+  void create_line_object(double startX, double startY, double endX,
+		double endY, double lineWidth, gerbv_aperture_type_t apertureType);
+  void create_arc_object(double centerX, double centerY, double radius,
+		double startAngle, double endAngle, double lineWidth,
+		gerbv_aperture_type_t apertureType);
+  void create_rectangle_object(double coordinateX, double coordinateY,
+		double width, double height);
+  void create_dummy_apertures();
+  gerbv_image_t *duplicate_image(gerbv_user_transformation_t *transform);
+  void copy_image(gerbv_user_transformation_t *transform,
+		gerbv_image_t *destinationImage);
 } gerbv_image_t;
 
 /*!  An RGB color with 16-bit-per-component values, used throughout libgerbv.
@@ -807,28 +820,9 @@ gerbv_image_t *gerbv_create_image(gerbv_image_t *image, /*!< the old image to fr
 void gerbv_destroy_image(gerbv_image_t *image /*!< the image to free */
 );
 
-//! Copy an image into an existing image, effectively merging the two together
-void
-gerbv_image_copy_image (gerbv_image_t *sourceImage, /*!< the source image */
-	gerbv_user_transformation_t *transform, /*!< the transformation to apply to the new image, or NULL for none */
-	gerbv_image_t *destinationImage /*!< the destination image to copy to */
-);
 
-//! Duplicate an existing image and return the new copy
-//! \return the newly created image
-gerbv_image_t *
-gerbv_image_duplicate_image (gerbv_image_t *sourceImage, /*!< the source image */
-	gerbv_user_transformation_t *transform /*!< the transformation to apply to the new image, or NULL for none */
-);
 
-//! Delete a net in an existing image
-void
-gerbv_image_delete_net (gerbv_net_t *currentNet /*!< the net to delete */
-);
 
-//! Return the next net entry which corresponds to a unique visible object
-gerbv_net_t *
-gerbv_image_return_next_renderable_object (gerbv_net_t *oldNet);
 
 //! Create a new project structure and initialize some important variables
 gerbv_project_t *
@@ -1058,42 +1052,9 @@ gerbv_export_geda_pcb_file_from_image (const char *filename, /*!< the filename f
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );
 
-//! Draw a line on the specified image
-void
-gerbv_image_create_line_object (gerbv_image_t *image, /*!< the image to draw to */
-		double startX, /*!< the starting X coordinate */
-		double startY, /*!< the starting Y coordinate */
-		double endX, /*!< the ending X coordinate */
-		double endY, /*!< the ending Y coordinate */
-		double lineWidth, /*!< the width of the line to draw */
-		gerbv_aperture_type_t apertureType  /*!< the type of aperture to use (e.g. CIRCLE) */
-);
 
-//! Draw an arc on the specified image
-void
-gerbv_image_create_arc_object (gerbv_image_t *image, /*!< the image to draw to */
-		double centerX, /*!< the center X coordinate */
-		double centerY, /*!< the center Y coordinate */
-		double radius, /*!< the arc radius */
-		double startAngle, /*!< the start angle (in CCW degrees) */
-		double endAngle, /*!< the start angle (in CCW degrees) */
-		double lineWidth, /*!< the width of the line to draw */
-		gerbv_aperture_type_t apertureType  /*!< the type of aperture to use (e.g. CIRCLE) */
-);
 		
-//! Draw a filled rectangle on the specified image	
-void
-gerbv_image_create_rectangle_object (gerbv_image_t *image, /*!< the image to draw to */
-		double coordinateX, /*!< the X coordinate of the lower left corner */
-		double coordinateY, /*!< the Y coordinate of the lower left corner */
-		double width, /*!< the width of the drawn rectangle */
-		double height /*!< the height of the drawn rectangle */
-);
 
-//! Create any missing apertures in the specified image
-void
-gerbv_image_create_dummy_apertures (gerbv_image_t *parsed_image /*!< the image to repair */
-);
 		
 /*! Create new struct for holding drill stats */
 gerbv_drill_stats_t *

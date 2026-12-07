@@ -122,12 +122,10 @@ int exportProject(gerbv_project_t *project, Type type,
             return 1;
         }
 
-        gerbv_image_t *exportImage = gerbv_image_duplicate_image(
-            project->file[0]->image, &kIdentityTransform);
+        gerbv_image_t *exportImage = project->file[0]->image->duplicate_image(&kIdentityTransform);
         for (int i = project->last_loaded; i > 0; i--) {
             if (project->file[i]) {
-                gerbv_image_copy_image(project->file[i]->image,
-                                       &kIdentityTransform, exportImage);
+                project->file[i]->image->copy_image(&kIdentityTransform, exportImage);
             }
         }
 

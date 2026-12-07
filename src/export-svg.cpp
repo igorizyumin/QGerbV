@@ -910,7 +910,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	oldState = image->states;
 
 	for (net = image->netlist->next; net != NULL;
-			net = gerbv_image_return_next_renderable_object (net)) {
+			net = net->next_renderable_object()) {
 
 		/* Check for new layer */
 		if (net->layer != oldLayer) {

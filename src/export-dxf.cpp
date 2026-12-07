@@ -97,7 +97,7 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 	setlocale(LC_NUMERIC, "C");
 
 	/* Duplicate the image, cleaning it in the process */
-	img = gerbv_image_duplicate_image(input_img, trans);
+	img = input_img->duplicate_image(trans);
 
 	dxf->writeHeader(*dw);
 
