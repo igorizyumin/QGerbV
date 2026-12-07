@@ -384,13 +384,14 @@ typedef struct {
     double real_value;
 } gerbv_HID_Attr_Val;
 
+typedef enum {
+    HID_Label, HID_Integer, HID_Real, HID_String,
+    HID_Boolean, HID_Enum, HID_Mixed, HID_Path
+} gerbv_HID_Attribute_type_t;
 typedef struct {
     char *name;
     char *help_text;
-    enum
-	{ HID_Label, HID_Integer, HID_Real, HID_String,
-	  HID_Boolean, HID_Enum, HID_Mixed, HID_Path
-	} type;
+    gerbv_HID_Attribute_type_t type;
     int min_val, max_val;	/* for integer and real */
     gerbv_HID_Attr_Val default_val;	/* Also actual value for global attributes.  */
     const char **enumerations;

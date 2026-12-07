@@ -115,44 +115,44 @@ QJsonArray attributesToJson(const gerbv_image_t *image)
         QJsonObject object;
         object.insert(QStringLiteral("name"), QString::fromUtf8(attr.name));
         switch (attr.type) {
-        case gerbv_HID_Attribute::HID_Label:
+        case HID_Label:
             object.insert(QStringLiteral("type"), QStringLiteral("Label"));
             object.insert(QStringLiteral("value"),
                            QString::fromUtf8(attr.default_val.str_value
                                                  ? attr.default_val.str_value
                                                  : ""));
             break;
-        case gerbv_HID_Attribute::HID_Integer:
+        case HID_Integer:
             object.insert(QStringLiteral("type"), QStringLiteral("Integer"));
             object.insert(QStringLiteral("value"), attr.default_val.int_value);
             break;
-        case gerbv_HID_Attribute::HID_Real:
+        case HID_Real:
             object.insert(QStringLiteral("type"), QStringLiteral("Real"));
             object.insert(QStringLiteral("value"), attr.default_val.real_value);
             break;
-        case gerbv_HID_Attribute::HID_String:
+        case HID_String:
             object.insert(QStringLiteral("type"), QStringLiteral("String"));
             object.insert(QStringLiteral("value"),
                            QString::fromUtf8(attr.default_val.str_value
                                                  ? attr.default_val.str_value
                                                  : ""));
             break;
-        case gerbv_HID_Attribute::HID_Boolean:
+        case HID_Boolean:
             object.insert(QStringLiteral("type"), QStringLiteral("Boolean"));
             object.insert(QStringLiteral("value"), attr.default_val.int_value);
             break;
-        case gerbv_HID_Attribute::HID_Enum:
+        case HID_Enum:
             object.insert(QStringLiteral("type"), QStringLiteral("Enum"));
             object.insert(QStringLiteral("value"), attr.default_val.int_value);
             break;
-        case gerbv_HID_Attribute::HID_Path:
+        case HID_Path:
             object.insert(QStringLiteral("type"), QStringLiteral("Path"));
             object.insert(QStringLiteral("value"),
                            QString::fromUtf8(attr.default_val.str_value
                                                  ? attr.default_val.str_value
                                                  : ""));
             break;
-        case gerbv_HID_Attribute::HID_Mixed:
+        case HID_Mixed:
             GERB_MESSAGE("HID_Mixed attributes are not supported by the "
                            "project file format; \"%s\" skipped",
                          attr.name);
@@ -323,19 +323,19 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
                 char *copy = g_strdup(value.toString().toUtf8().constData());
                 ownedStrings.push_back(copy);
                 entry.default_val.str_value = copy;
-                entry.type = type == QLatin1String("Label")   ? gerbv_HID_Attribute::HID_Label
-                             : type == QLatin1String("String") ? gerbv_HID_Attribute::HID_String
-                                                               : gerbv_HID_Attribute::HID_Path;
+                entry.type = type == QLatin1String("Label")   ? HID_Label
+                             : type == QLatin1String("String") ? HID_String
+                                                               : HID_Path;
             } else if (type == QLatin1String("Integer")
                        || type == QLatin1String("Boolean")
                        || type == QLatin1String("Enum")) {
                 entry.default_val.int_value = value.toInt();
-                entry.type = type == QLatin1String("Integer") ? gerbv_HID_Attribute::HID_Integer
-                             : type == QLatin1String("Boolean") ? gerbv_HID_Attribute::HID_Boolean
-                                                                 : gerbv_HID_Attribute::HID_Enum;
+                entry.type = type == QLatin1String("Integer") ? HID_Integer
+                             : type == QLatin1String("Boolean") ? HID_Boolean
+                                                                 : HID_Enum;
             } else if (type == QLatin1String("Real")) {
                 entry.default_val.real_value = value.toDouble();
-                entry.type = gerbv_HID_Attribute::HID_Real;
+                entry.type = HID_Real;
             } else {
                 GERB_MESSAGE("Unknown attribute type \"%s\" in project "
                                "file \"%s\"; skipped",

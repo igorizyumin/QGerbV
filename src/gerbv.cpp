@@ -462,7 +462,9 @@ gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t 
     g = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].green*257;
     b = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].blue*257;
 
-    gerbv_color_t colorTemplate = {r, g, b};
+    gerbv_color_t colorTemplate = {static_cast<guint16>(r),
+				   static_cast<guint16>(g),
+				   static_cast<guint16>(b)};
     gerbvProject->file[idx]->color = colorTemplate;
     gerbvProject->file[idx]->alpha = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].alpha*257;
     gerbvProject->file[idx]->isVisible = TRUE;
@@ -555,7 +557,7 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
 				/* Non NULL pointer is used as "not to reload" mark */
 				// parsed_image2 = (void *)!NULL;
 				/// @todo Rip out this whole really really really bad code
-				parsed_image2 = (void *)1;
+				parsed_image2 = reinterpret_cast<gerbv_image_t *>(1);
 				pick_and_place_parse_file_to_images(fd, &parsed_image, &parsed_image2);
 				parsed_image2 = NULL;
 				break;
@@ -563,7 +565,7 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
 				/* Non NULL pointer is used as "not to reload" mark */
 				// parsed_image2 = (void *)!NULL;
 				/// @todo Rip out this whole really really really bad code
-				parsed_image2 = (void *)1;
+				parsed_image2 = reinterpret_cast<gerbv_image_t *>(1);
 				pick_and_place_parse_file_to_images(fd, &parsed_image2, &parsed_image);
 				parsed_image2 = NULL;
 				break;
@@ -1015,7 +1017,7 @@ gerbv_get_fileinfo_for_image(const gerbv_image_t *image,
 	return NULL;	
 }
 
-inline void
+void
 gerbv_rotate_coord(double *x, double *y, double rad)
 {
 	double x0 = *x;

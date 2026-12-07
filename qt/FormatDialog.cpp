@@ -63,7 +63,7 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
         bool isCheck = false;
 
         switch (attr.type) {
-        case gerbv_HID_Attribute::HID_Integer: {
+        case HID_Integer: {
             auto *spin = new QSpinBox(this);
             spin->setRange(attr.min_val, attr.max_val);
             spin->setValue((*intValues)[j]);
@@ -72,7 +72,7 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
             widget = spin;
             break;
         }
-        case gerbv_HID_Attribute::HID_Real: {
+        case HID_Real: {
             auto *spin = new QDoubleSpinBox(this);
             spin->setRange(attr.min_val, attr.max_val);
             spin->setDecimals(3);
@@ -85,8 +85,8 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
             widget = spin;
             break;
         }
-        case gerbv_HID_Attribute::HID_String:
-        case gerbv_HID_Attribute::HID_Path: {
+        case HID_String:
+        case HID_Path: {
             auto *entry = new QLineEdit((*stringValues)[j], this);
             connect(entry, &QLineEdit::textChanged, this,
                     [j, stringValues](const QString &text) {
@@ -95,7 +95,7 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
             widget = entry;
             break;
         }
-        case gerbv_HID_Attribute::HID_Boolean: {
+        case HID_Boolean: {
             auto *check = new QCheckBox(name, this);
             check->setChecked((*intValues)[j] != 0);
             connect(check, &QCheckBox::toggled, this,
@@ -104,7 +104,7 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
             isCheck = true;
             break;
         }
-        case gerbv_HID_Attribute::HID_Enum: {
+        case HID_Enum: {
             auto *combo = new QComboBox(this);
             for (int i = 0; attr.enumerations && attr.enumerations[i]; ++i) {
                 combo->addItem(QString::fromUtf8(attr.enumerations[i]));
@@ -117,7 +117,7 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
             widget = combo;
             break;
         }
-        case gerbv_HID_Attribute::HID_Label:
+        case HID_Label:
         default:
             widget = new QLabel(name, this);
             break;
@@ -130,7 +130,7 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
         if (isCheck) {
             layout->addWidget(widget);
         } else {
-            if (attr.type != gerbv_HID_Attribute::HID_Label) {
+            if (attr.type != HID_Label) {
                 row->addWidget(widget);
                 auto *nameLabel = new QLabel(name, this);
                 row->addWidget(nameLabel);
@@ -170,16 +170,16 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
             [this, attrs, nAttrs, intValues, realValues, stringValues] {
                 for (int j = 0; j < nAttrs; ++j) {
                     switch (attrs[j].type) {
-                    case gerbv_HID_Attribute::HID_Integer:
-                    case gerbv_HID_Attribute::HID_Boolean:
-                    case gerbv_HID_Attribute::HID_Enum:
+                    case HID_Integer:
+                    case HID_Boolean:
+                    case HID_Enum:
                         attrs[j].default_val.int_value = (*intValues)[j];
                         break;
-                    case gerbv_HID_Attribute::HID_Real:
+                    case HID_Real:
                         attrs[j].default_val.real_value = (*realValues)[j];
                         break;
-                    case gerbv_HID_Attribute::HID_String:
-                    case gerbv_HID_Attribute::HID_Path:
+                    case HID_String:
+                    case HID_Path:
                         g_free(attrs[j].default_val.str_value);
                         attrs[j].default_val.str_value = g_strdup(
                             (*stringValues)[j].toUtf8().constData());
