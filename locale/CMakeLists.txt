@@ -10,7 +10,7 @@ set(GETTEXT_SOURCES
      ${GERBV_BINARY_DIR}/config/bugs.c
      ../src/csv.cpp
      ../src/draw.cpp
-     ../src/drill.c
+     ../src/drill.cpp
      ../src/drill_stats.cpp
      ../src/export-drill.cpp
      ../src/export-image.cpp

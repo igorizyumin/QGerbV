@@ -1301,7 +1301,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			GERBV_MESSAGE_NOTE, -1,
 			_("Ignoring machine-only M%02d (%s) "
 			    "at line %u in file \"%s\""),
-			m_code, _(drill_m_code_name(m_code)),
+			m_code, _(drill_m_code_name(static_cast<drill_m_code_t>(m_code))),
 			file_line, fd->filename);
 		break;
 
@@ -1310,7 +1310,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unsupported M%02d (%s) code found "
 			    "at line %u in file \"%s\""),
-			m_code, _(drill_m_code_name(m_code)),
+			m_code, _(drill_m_code_name(static_cast<drill_m_code_t>(m_code))),
 			file_line, fd->filename);
 		break;
 	    } /* switch(m_code) */
@@ -1612,7 +1612,7 @@ drill_file_p(gerb_file_t *fd, gboolean *returnFoundBinary)
     gboolean found_Y = FALSE;
     gboolean end_comments=FALSE;
  
-    tbuf = g_malloc(MAXL);
+    tbuf = static_cast<char *>(g_malloc(MAXL));
     if (tbuf == NULL) {
 	GERB_FATAL_ERROR(
 		"malloc buf failed while checking for drill file in %s()",
@@ -2008,7 +2008,7 @@ drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
 
     DPRINTF("  Compare M-code \"%s\" at line %u\n", op, file_line);
 
-    switch (m_code = atoi(op)) {
+    switch (m_code = static_cast<drill_m_code_t>(atoi(op))) {
     case 0:
 	/* atoi() return 0 in case of error, recheck string */
 	if (0 != strncmp(op, "00", 2)) {
@@ -2501,7 +2501,7 @@ drill_parse_G_code(gerb_file_t *fd, gerbv_image_t *image, unsigned int file_line
 
     DPRINTF("  Compare G-code \"%s\" at line %u\n", op, file_line);
 
-    switch (g_code = atoi(op)) {
+    switch (g_code = static_cast<drill_g_code_t>(atoi(op))) {
     case 0:
 	/* atoi() return 0 in case of error, recheck string */
 	if (0 != strncmp(op, "00", 2)) {
