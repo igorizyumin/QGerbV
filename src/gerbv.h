@@ -810,6 +810,20 @@ typedef struct gerbv_project {
 		gerbv_render_info_t *renderInfo);
   gerbv_stats_t *analyze_stats();
   gerbv_drill_stats_t *analyze_drill_stats();
+  gerbv_render_info_t autoscale();
+  void export_png_autoscaled(int widthInPixels, int heightInPixels,
+		const char *filename);
+  void export_png(gerbv_render_info_t *renderInfo, const char *filename);
+  void export_pdf_autoscaled(const char *filename);
+  void export_pdf(gerbv_render_info_t *renderInfo, const char *filename);
+  void export_postscript_autoscaled(const char *filename);
+  void export_postscript(gerbv_render_info_t *renderInfo, const char *filename);
+  void export_svg_autoscaled(const char *filename);
+  void export_svg_autoscaled_with_options(const char *filename,
+		bool exportLayersAsSvgLayers);
+  void export_svg(gerbv_render_info_t *renderInfo, const char *filename);
+  void export_svg_with_options(gerbv_render_info_t *renderInfo,
+		const char *filename, bool exportLayersAsSvgLayers);
 } gerbv_project_t;
 
 /*! Color of layer */
@@ -884,84 +898,6 @@ int
 gerbv_process_tools_file(const char *toolFileName
 );
 
-//! Render a project to a PNG file, autoscaling the layers to fit inside the specified image dimensions
-void
-gerbv_export_png_file_from_project_autoscaled (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		int widthInPixels, /*!< the width of the rendered picture (in pixels) */
-		int heightInPixels, /*!< the height of the rendered picture (in pixels) */
-		const char * filename  /*!< the filename for the exported PNG file */
-);
-
-//! Render a project to a PNG file using user-specified render info
-void
-gerbv_export_png_file_from_project (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		const char * filename /*!< the filename for the exported PNG file */
-);
-
-//! Render a project to a PDF file, autoscaling the layers to fit inside the specified image dimensions
-void
-gerbv_export_pdf_file_from_project_autoscaled (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		const char * filename  /*!< the filename for the exported PDF file */
-);
-
-//! Render a project to a PDF file using user-specified render info
-void
-gerbv_export_pdf_file_from_project (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		const char * filename /*!< the filename for the exported PDF file */
-);
-
-//! Render a project to a Postscript file, autoscaling the layers to fit inside the specified image dimensions
-void
-gerbv_export_postscript_file_from_project_autoscaled (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		const char * filename  /*!< the filename for the exported Postscript file */
-);
-
-//! Render a project to a Postscript file using user-specified render info
-void
-gerbv_export_postscript_file_from_project (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		const char * filename /*!< the filename for the exported Postscript file */
-);
-
-//! Render a project to a SVG file, autoscaling the layers to fit inside the specified image dimensions
-void
-gerbv_export_svg_file_from_project_autoscaled (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		const char * filename  /*!< the filename for the exported   file */
-);
-
-//! Render a project to a SVG file, optionally exporting visible layers as Inkscape layers
-void
-gerbv_export_svg_file_from_project_autoscaled_with_options (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		const char * filename, /*!< the filename for the exported file */
-		bool exportLayersAsSvgLayers /*!< true to emit Inkscape layer groups */
-);
-
-//! Render a project to a   file using user-specified render info
-void
-gerbv_export_svg_file_from_project (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		const char * filename /*!< the filename for the exported   file */
-);
-
-//! Render a project to a SVG file using user-specified render info and export options
-void
-gerbv_export_svg_file_from_project_with_options (
-		gerbv_project_t *gerbvProject, /*!< the project to render */
-		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
-		const char * filename, /*!< the filename for the exported file */
-		bool exportLayersAsSvgLayers /*!< true to emit Inkscape layer groups */
-);
 
 //! Export an image to a new file in DXF format
 //! \return true if successful, or false if not

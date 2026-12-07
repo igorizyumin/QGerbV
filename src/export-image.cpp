@@ -214,7 +214,8 @@ void exportimage_render_to_surface_and_destroy (gerbv_project_t *gerbvProject,
 	cairo_surface_destroy (cSurface);
 }
 
-gerbv_render_info_t gerbv_export_autoscale_project (gerbv_project_t *gerbvProject) {
+gerbv_render_info_t gerbv_project::autoscale() {
+	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_size_t bb;
 	gerbvProject->get_boundingbox(&bb);
 	// add a border around the bounding box
@@ -233,21 +234,22 @@ gerbv_render_info_t gerbv_export_autoscale_project (gerbv_project_t *gerbvProjec
 	return renderInfo;
 }
 
-void gerbv_export_png_file_from_project_autoscaled (gerbv_project_t *gerbvProject, int widthInPixels,
-		int heightInPixels, const char* filename) {
+void gerbv_project::export_png_autoscaled(int widthInPixels, int heightInPixels, const char* filename) {
+	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_info_t renderInfo = {1, 1, 0, 0,
 		GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY,
 		widthInPixels, heightInPixels};
 
-	gerbv_render_zoom_to_fit_display (gerbvProject, &renderInfo);
-	gerbv_export_png_file_from_project (gerbvProject, &renderInfo, filename);
+	zoom_to_fit_display(&renderInfo);
+	export_png(&renderInfo, filename);
 }
 
-void gerbv_export_png_file_from_project (gerbv_project_t *gerbvProject, gerbv_render_info_t *renderInfo, const char* filename) {
+void gerbv_project::export_png(gerbv_render_info_t *renderInfo, const char* filename) {
+	gerbv_project_t *const gerbvProject = this;
 	cairo_surface_t *cSurface = cairo_image_surface_create  (CAIRO_FORMAT_ARGB32,
                                                          renderInfo->displayWidth, renderInfo->displayHeight);
 	cairo_t *cairoTarget = cairo_create (cSurface);
-	gerbv_render_all_layers_to_cairo_target (gerbvProject, cairoTarget, renderInfo);
+	render_all_layers_to_cairo_target(cairoTarget, renderInfo);
 	if (CAIRO_STATUS_SUCCESS != cairo_surface_write_to_png (cSurface, filename)) {
 		GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
 	}
@@ -255,51 +257,53 @@ void gerbv_export_png_file_from_project (gerbv_project_t *gerbvProject, gerbv_re
 	cairo_surface_destroy (cSurface);
 }
 
-void gerbv_export_pdf_file_from_project_autoscaled (gerbv_project_t *gerbvProject, const char* filename) {
-	gerbv_render_info_t renderInfo = gerbv_export_autoscale_project(gerbvProject);
-	gerbv_export_pdf_file_from_project (gerbvProject, &renderInfo, filename);
+void gerbv_project::export_pdf_autoscaled(const char* filename) {
+	gerbv_project_t *const gerbvProject = this;
+	gerbv_render_info_t renderInfo = autoscale();
+	export_pdf(&renderInfo, filename);
 }
 
-void gerbv_export_pdf_file_from_project (gerbv_project_t *gerbvProject, gerbv_render_info_t *renderInfo,
-		const char* filename) {
+void gerbv_project::export_pdf(gerbv_render_info_t *renderInfo, const char* filename) {
+	gerbv_project_t *const gerbvProject = this;
 	cairo_surface_t *cSurface = cairo_pdf_surface_create (filename, renderInfo->displayWidth,
 								renderInfo->displayHeight);
 
       exportimage_render_to_surface_and_destroy (gerbvProject, cSurface, renderInfo, filename);
 }
 
-void gerbv_export_postscript_file_from_project_autoscaled (gerbv_project_t *gerbvProject, const char* filename) {
-	gerbv_render_info_t renderInfo = gerbv_export_autoscale_project(gerbvProject);
-	gerbv_export_postscript_file_from_project (gerbvProject, &renderInfo, filename);
+void gerbv_project::export_postscript_autoscaled(const char* filename) {
+	gerbv_project_t *const gerbvProject = this;
+	gerbv_render_info_t renderInfo = autoscale();
+	export_postscript(&renderInfo, filename);
 }
 
-void gerbv_export_postscript_file_from_project (gerbv_project_t *gerbvProject, gerbv_render_info_t *renderInfo,
-		const char* filename) {
+void gerbv_project::export_postscript(gerbv_render_info_t *renderInfo, const char* filename) {
+	gerbv_project_t *const gerbvProject = this;
 	cairo_surface_t *cSurface = cairo_ps_surface_create (filename, renderInfo->displayWidth,
 								renderInfo->displayHeight);
       exportimage_render_to_surface_and_destroy (gerbvProject, cSurface, renderInfo, filename);
 }
 
-void gerbv_export_svg_file_from_project_autoscaled (gerbv_project_t *gerbvProject, const char* filename) {
-	gerbv_render_info_t renderInfo = gerbv_export_autoscale_project(gerbvProject);
-	gerbv_export_svg_file_from_project_with_options (gerbvProject, &renderInfo, filename, false);
+void gerbv_project::export_svg_autoscaled(const char* filename) {
+	gerbv_project_t *const gerbvProject = this;
+	gerbv_render_info_t renderInfo = autoscale();
+	export_svg_with_options(&renderInfo, filename, false);
 }
 
-void gerbv_export_svg_file_from_project (gerbv_project_t *gerbvProject, gerbv_render_info_t *renderInfo,
-		const char* filename) {
-	gerbv_export_svg_file_from_project_with_options (gerbvProject, renderInfo, filename, false);
+void gerbv_project::export_svg(gerbv_render_info_t *renderInfo, const char* filename) {
+	gerbv_project_t *const gerbvProject = this;
+	export_svg_with_options(renderInfo, filename, false);
 }
 
-void gerbv_export_svg_file_from_project_autoscaled_with_options (gerbv_project_t *gerbvProject,
-		const char* filename, bool exportLayersAsSvgLayers) {
-	gerbv_render_info_t renderInfo = gerbv_export_autoscale_project(gerbvProject);
-	gerbv_export_svg_file_from_project_with_options (gerbvProject, &renderInfo, filename,
-		exportLayersAsSvgLayers);
+void gerbv_project::export_svg_autoscaled_with_options(const char* filename, bool exportLayersAsSvgLayers) {
+	gerbv_project_t *const gerbvProject = this;
+	gerbv_render_info_t renderInfo = autoscale();
+	export_svg_with_options(&renderInfo, filename, exportLayersAsSvgLayers);
 }
 
-void gerbv_export_svg_file_from_project_with_options (gerbv_project_t *gerbvProject,
-		gerbv_render_info_t *renderInfo, const char* filename,
+void gerbv_project::export_svg_with_options(gerbv_render_info_t *renderInfo, const char* filename,
 		bool exportLayersAsSvgLayers) {
+	gerbv_project_t *const gerbvProject = this;
 	/* Use the optimized SVG writer unless Cairo SVG is explicitly requested */
 	if (!gerbvProject->use_cairo_svg) {
 		export_svg_render_project (gerbvProject, renderInfo, filename,

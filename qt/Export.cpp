@@ -94,20 +94,19 @@ int exportProject(gerbv_project_t *project, Type type,
 
         switch (type) {
         case Type::Png:
-            gerbv_export_png_file_from_project(project, &renderInfo,
+            project->export_png(&renderInfo,
                                                 fileNameUtf8.constData());
             break;
         case Type::Pdf:
-            gerbv_export_pdf_file_from_project(project, &renderInfo,
+            project->export_pdf(&renderInfo,
                                                 fileNameUtf8.constData());
             break;
         case Type::Svg:
-            gerbv_export_svg_file_from_project_with_options(
-                project, &renderInfo, fileNameUtf8.constData(),
+            project->export_svg_with_options(&renderInfo, fileNameUtf8.constData(),
                 options.svgLayers);
             break;
         case Type::Ps:
-            gerbv_export_postscript_file_from_project(project, &renderInfo,
+            project->export_postscript(&renderInfo,
                                                       fileNameUtf8.constData());
             break;
         default:
