@@ -71,6 +71,7 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <glib.h>
 #include <cairo.h>
 #include "gerbv_log.h"
+#include <vector>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -587,7 +588,7 @@ typedef struct {
 	gdouble lowerLeftY;
 	gdouble upperRightX;
 	gdouble upperRightY;
-	GArray *selectedNodeArray;
+	std::vector<gerbv_selection_item_t> selectedNodeArray;
 } gerbv_selection_info_t;
 
 /*!  Stores image transformation information, used to modify the rendered
@@ -827,14 +828,6 @@ gerbv_image_duplicate_image (gerbv_image_t *sourceImage, /*!< the source image *
 void
 gerbv_image_delete_net (gerbv_net_t *currentNet /*!< the net to delete */
 );
-
-gboolean
-gerbv_image_reduce_area_of_selected_objects (GArray *selectionArray, gdouble areaReduction, gint paneRows,
-		gint paneColumns, gdouble paneSeparation);
-
-gboolean
-gerbv_image_move_selected_objects (GArray *selectionArray, gdouble translationX,
-		gdouble translationY);
 
 //! Return the next net entry which corresponds to a unique visible object
 gerbv_net_t *

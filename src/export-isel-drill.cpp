@@ -47,7 +47,7 @@ gboolean
 gerbv_export_isel_drill_file_from_image (const gchar *filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform) {
 	FILE *fd;
-	GArray *apertureTable = g_array_new(FALSE,FALSE,sizeof(int));
+	std::vector<int> apertureTable;
 	gerbv_net_t *currentNet;
 
 	/* force gerbv to output decimals as dots (not commas for other locales) */
@@ -110,7 +110,7 @@ gerbv_export_isel_drill_file_from_image (const gchar *filename, gerbv_image_t *i
 			fprintf(fd, "; TOOL %d - Diameter %1.3f mm\r\n",
 				i + 1,
 				COORD2MMS(currentAperture->parameter[0]));
-			g_array_append_val (apertureTable, i);
+			apertureTable.push_back(i);
 
 			break;
 		default:
@@ -120,8 +120,8 @@ gerbv_export_isel_drill_file_from_image (const gchar *filename, gerbv_image_t *i
 
 	/* write rest of image */
 
-	for (guint i=0; i<apertureTable->len; i++) {
-		int currentAperture=g_array_index (apertureTable, int, i);
+	for (guint i=0; i<apertureTable.size(); i++) {
+		int currentAperture=apertureTable[i];
 
 		/* write tool change */
 		fprintf(fd, "GETTOOL %d\r\n",currentAperture+1);
@@ -153,7 +153,6 @@ gerbv_export_isel_drill_file_from_image (const gchar *filename, gerbv_image_t *i
 			}
 		}
 	}
-	g_array_free (apertureTable, TRUE);
 	/* write footer */
 	fprintf(fd, "PROGEND\r\n");
 	gerbv_destroy_image (image);

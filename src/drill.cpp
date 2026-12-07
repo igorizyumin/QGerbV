@@ -137,7 +137,7 @@ typedef struct drill_state {
 
     /* Pattern recording state (M25/M01/M02) */
     gboolean in_pattern;
-    GArray *pattern_buffer;   /* Array of drill_pattern_entry_t */
+    std::vector<drill_pattern_entry_t> pattern_buffer;   /* Array of drill_pattern_entry_t */
 
     /* Axis transform state (M70/M80/M90) — toggles */
     gboolean swap_axis;   /* M70 */
@@ -1174,12 +1174,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		break;
 	    case DRILL_M_PATTERN:    /* M25 — begin pattern recording */
 		state->in_pattern = TRUE;
-		if (state->pattern_buffer) {
-		    g_array_set_size(state->pattern_buffer, 0);
-		} else {
-		    state->pattern_buffer = g_array_new(FALSE, FALSE,
-			    sizeof(drill_pattern_entry_t));
-		}
+		state->pattern_buffer.clear();
 		break;
 
 	    case DRILL_M_PATTERNEND:    /* M01 — end pattern recording */
@@ -1205,15 +1200,13 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		}
 
 		/* Replay buffered drills at offset */
-		if (state->pattern_buffer && state->pattern_buffer->len > 0) {
+		if (!state->pattern_buffer.empty()) {
 		    double save_x = state->curr_x;
 		    double save_y = state->curr_y;
 		    saved_tool = state->current_tool;
 
-		    for (guint i = 0; i < state->pattern_buffer->len; i++) {
-			drill_pattern_entry_t *e = &g_array_index(
-				state->pattern_buffer,
-				drill_pattern_entry_t, i);
+		    for (guint i = 0; i < state->pattern_buffer.size(); i++) {
+			drill_pattern_entry_t *e = &state->pattern_buffer[i];
 			state->current_tool = e->tool;
 			state->curr_x = e->x + offset_x;
 			state->curr_y = e->y + offset_y;
@@ -1381,7 +1374,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			state->curr_x, state->curr_y,
 			0, 0, state->current_tool, FALSE
 		    };
-		    g_array_append_val(state->pattern_buffer, entry);
+		    state->pattern_buffer.push_back(entry);
 		}
 	      }
 
@@ -1452,7 +1445,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			state->curr_x, state->curr_y,
 			prev_x, prev_y, state->current_tool, TRUE
 		    };
-		    g_array_append_val(state->pattern_buffer, entry);
+		    state->pattern_buffer.push_back(entry);
 		}
 	    } else {
 		/* Drill mode (default): create flash hole */
@@ -1462,7 +1455,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			state->curr_x, state->curr_y,
 			0, 0, state->current_tool, FALSE
 		    };
-		    g_array_append_val(state->pattern_buffer, entry);
+		    state->pattern_buffer.push_back(entry);
 		}
 	    }
 	    break;
@@ -1580,8 +1573,6 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	break;
     }
 
-    if (state->pattern_buffer)
-	g_array_free(state->pattern_buffer, TRUE);
     g_free(state);
 
     return image;

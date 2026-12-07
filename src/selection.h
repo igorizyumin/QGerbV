@@ -39,7 +39,6 @@ enum selection_action {
 	SELECTION_ADD,
 	SELECTION_TOGGLE,
 };
-GArray *selection_new_array (void);
 guint selection_length (gerbv_selection_info_t *sel_info);
 void selection_add_item (gerbv_selection_info_t *sel_info,
 					gerbv_selection_item_t *item);

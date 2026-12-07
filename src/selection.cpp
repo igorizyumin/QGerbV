@@ -1,23 +1,20 @@
-/*
- * gEDA - GNU Electronic Design Automation
- *
- * selection.c -- this file is a part of gerbv.
+/* selection.c -- this file is a part of gerbv.
  *
  *   Copyright (C) 2014 Sergey Alyoshin <alyoshin.s@gmail.com>
  *
  * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the Free
- * Software Foundation; either version 2 of the License, or (at your option)
- * any later version.
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for
- * more details.
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, write to the Free Software Foundation, Inc., 51
- * Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+ * You should have received a copy of the GNU General Public License along
+ * with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
 /** \file selection.c
@@ -28,60 +25,45 @@
 #include "gerbv.h"
 #include "selection.h"
 
-GArray *selection_new_array (void)
-{
-	return g_array_new (FALSE, FALSE, sizeof (gerbv_selection_item_t));
-}
-
-gchar *selection_free_array (gerbv_selection_info_t *sel_info)
-{
-	return g_array_free (sel_info->selectedNodeArray, FALSE);
-}
-
 guint selection_length (gerbv_selection_info_t *sel_info)
 {
-	return sel_info->selectedNodeArray->len;
+	return static_cast<guint>(sel_info->selectedNodeArray.size());
 }
 
 gerbv_selection_item_t selection_get_item_by_index (
 			gerbv_selection_info_t *sel_info, guint idx)
 {
-	return g_array_index (sel_info->selectedNodeArray,
-				gerbv_selection_item_t, idx);
+	return sel_info->selectedNodeArray[idx];
 }
 
 void selection_clear_item_by_index (
 			gerbv_selection_info_t *sel_info, guint idx)
 {
-	g_array_remove_index (sel_info->selectedNodeArray, idx);
+	sel_info->selectedNodeArray.erase(sel_info->selectedNodeArray.begin()
+					  + idx);
 }
 
 void
 selection_remove_items_of_image (gerbv_selection_info_t *sel_info,
 				 gerbv_image_t *image)
 {
-	guint i;
-
-	for (i = 0; i < selection_length (sel_info);) {
-		gerbv_selection_item_t sItem =
-			selection_get_item_by_index (sel_info, i);
-
-		if (image == (gerbv_image_t *) sItem.image)
-			selection_clear_item_by_index (sel_info, i);
-		else
+	auto &items = sel_info->selectedNodeArray;
+	for (guint i = 0; i < items.size();) {
+		if (image == static_cast<gerbv_image_t *>(items[i].image)) {
+			items.erase(items.begin() + i);
+		} else {
 			i++;
+		}
 	}
 }
 
 void selection_clear (gerbv_selection_info_t *sel_info)
 {
-	if (selection_length(sel_info))
-		g_array_remove_range (sel_info->selectedNodeArray, 0,
-				sel_info->selectedNodeArray->len);
+	sel_info->selectedNodeArray.clear();
 }
 
 void selection_add_item (gerbv_selection_info_t *sel_info,
-				gerbv_selection_item_t *item)
+			 gerbv_selection_item_t *item)
 {
-	g_array_append_val (sel_info->selectedNodeArray, *item);
+	sel_info->selectedNodeArray.push_back(*item);
 }

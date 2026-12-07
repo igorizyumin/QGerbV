@@ -223,7 +223,7 @@ pick_and_place_screen_for_delimiter(char *str, int n)
    @return the initial node of the pnp_state netlist
  */
 
-GArray *
+static std::vector<PnpPartData>
 pick_and_place_parse_file(gerb_file_t *fd)
 {
     PnpPartData   pnpPartData;
@@ -235,7 +235,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
     char          def_unit[41] = {0,};
     double        tmp_x, tmp_y;
     gerbv_transf_t *tr_rot = gerb_transf_new();
-    GArray 	*pnpParseDataArray = g_array_new (FALSE, FALSE, sizeof(PnpPartData));
+    std::vector<PnpPartData> pnpParseDataArray;
     gboolean foundValidDataRow = FALSE;
     /* Unit declaration for "PcbXY Version 1.0" files as exported by pcb */
     const char *def_unit_prefix = "# X,Y in ";
@@ -277,14 +277,12 @@ pick_and_place_parse_file(gerb_file_t *fd)
 
 	/* Abort if we see a G54 */
 	if ((len > 4) && (strncmp(buf,"G54 ", 4) == 0)) {
-	    g_array_free (pnpParseDataArray, TRUE);
-	    return NULL;  
+	    return std::vector<PnpPartData>();
 	}
 
 	/* abort if we see a G04 code */
 	if ((len > 4) && (strncmp(buf,"G04 ", 4) == 0)) {
-	    g_array_free (pnpParseDataArray, TRUE);
-	    return NULL;  
+	    return std::vector<PnpPartData>();
 	}
 
 	/* this accepts file both with and without quotes */
@@ -338,8 +336,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
 		/* CVE-2021-40403
 		 */
 		if (1 != rc) {
-			g_array_free (pnpParseDataArray, TRUE);
-			return NULL;  
+			return std::vector<PnpPartData>();
 		}
 	    }
 	}
@@ -366,8 +363,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	     */
 	    int const rc = sscanf(row[5], "%lf", &pnpPartData.rotation); // no units, always deg
 	    if (1 != rc) {
-		g_array_free (pnpParseDataArray, TRUE);
-		return NULL;  
+		return std::vector<PnpPartData>();
 	    }
 	} else {
 	    continue;
@@ -398,7 +394,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
 		pnpPartData.shape = PART_SHAPE_UNKNOWN;
 	    }
 	}  
-	g_array_append_val (pnpParseDataArray, pnpPartData);
+	pnpParseDataArray.push_back(pnpPartData);
 	parsedLines += 1;
     }   
     gerb_transf_free(tr_rot);
@@ -409,8 +405,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
     if ((((float) parsedLines / (float) lineCounter) < 0.3) ||
 	(!foundValidDataRow)) {
 	/* this doesn't look like a valid PNP file, so return error */
-	g_array_free (pnpParseDataArray, TRUE);
-	return NULL;
+	return std::vector<PnpPartData>();
     }     
     return pnpParseDataArray;
 } /* pick_and_place_parse_file */
@@ -554,7 +549,8 @@ pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
  *	------------------------------------------------------------------
  */
 gerbv_image_t *
-pick_and_place_convert_pnp_data_to_image(GArray *parsedPickAndPlaceData, gint boardSide) 
+pick_and_place_convert_pnp_data_to_image(
+		const std::vector<PnpPartData> &parsedPickAndPlaceData, gint boardSide)
 {
     gerbv_image_t *image = NULL;
     gerbv_net_t *curr_net = NULL;
@@ -565,8 +561,8 @@ pick_and_place_convert_pnp_data_to_image(GArray *parsedPickAndPlaceData, gint bo
 
     /* step through and make sure we have an element on the layer before
        we actually create a new image for it and fill it */
-    for (guint i = 0; i < parsedPickAndPlaceData->len; i++) {
-	PnpPartData partData = g_array_index(parsedPickAndPlaceData, PnpPartData, i);
+    for (guint i = 0; i < parsedPickAndPlaceData.size(); i++) {
+	PnpPartData partData = parsedPickAndPlaceData[i];
 	
 	if ((boardSide == 0) && !((partData.layer[0]=='b') || (partData.layer[0]=='B')))
 		continue;
@@ -617,8 +613,8 @@ pick_and_place_convert_pnp_data_to_image(GArray *parsedPickAndPlaceData, gint bo
     image->aperture[0]->parameter[0] = draw_width;
     image->aperture[0]->nuf_parameters = 1;
 
-    for (guint i = 0; i < parsedPickAndPlaceData->len; i++) {
-	PnpPartData partData = g_array_index(parsedPickAndPlaceData, PnpPartData, i);
+    for (guint i = 0; i < parsedPickAndPlaceData.size(); i++) {
+	PnpPartData partData = parsedPickAndPlaceData[i];
 	float radius,labelOffset;  
 
 	curr_net = pnp_new_net(curr_net);
@@ -806,17 +802,20 @@ void
 pick_and_place_parse_file_to_images(gerb_file_t *fd, gerbv_image_t **topImage,
 			gerbv_image_t **bottomImage) 
 { 
-	GArray *parsedPickAndPlaceData = pick_and_place_parse_file (fd);
+	std::vector<PnpPartData> parsedPickAndPlaceData =
+		pick_and_place_parse_file(fd);
 
-	if (parsedPickAndPlaceData != NULL) {
-		/* Non NULL pointer is used as "not to reload" mark */
-		if (*bottomImage == NULL)
-			*bottomImage = pick_and_place_convert_pnp_data_to_image(parsedPickAndPlaceData, 0);
-
-		if (*topImage == NULL)
-			*topImage = pick_and_place_convert_pnp_data_to_image(parsedPickAndPlaceData, 1);
-
-		g_array_free (parsedPickAndPlaceData, TRUE);
+	if (!parsedPickAndPlaceData.empty()) {
+		if (*bottomImage == NULL) {
+			*bottomImage =
+				pick_and_place_convert_pnp_data_to_image(
+					parsedPickAndPlaceData, 0);
+		}
+		if (*topImage == NULL) {
+			*topImage =
+				pick_and_place_convert_pnp_data_to_image(
+					parsedPickAndPlaceData, 1);
+		}
 	}
 } /* pick_and_place_parse_file_to_images */
 

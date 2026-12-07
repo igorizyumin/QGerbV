@@ -418,7 +418,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		gerbv_image_t *destImage, gerbv_layer_t *lastLayer,
 		gerbv_netstate_t *lastState, gerbv_net_t *lastNet,
 		gerbv_user_transformation_t *trans,
-		GArray *translationTable)
+		const std::vector<gerb_translation_entry_t> &translationTable)
 {
 	/* NOTE: destImage already contains apertures and data,
 	 * latest data is: lastLayer, lastState, lastNet. */
@@ -518,20 +518,16 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		lastNet = newNet;
 
 		/* Check if we need to translate the aperture number */
-		if (translationTable) {
-			for (guint i = 0; i < translationTable->len; i++) {
-				gerb_translation_entry_t translationEntry;
+		for (guint i = 0; i < translationTable.size(); i++) {
+			gerb_translation_entry_t translationEntry;
 
-				translationEntry =
-					g_array_index (translationTable,
-						gerb_translation_entry_t, i);
+			translationEntry = translationTable[i];
 
-				if (translationEntry.oldAperture ==
-						newNet->aperture) {
-					newNet->aperture =
-						translationEntry.newAperture;
-					break;
-				}
+			if (translationEntry.oldAperture ==
+					newNet->aperture) {
+				newNet->aperture =
+					translationEntry.newAperture;
+				break;
 			}
 		}
 
@@ -933,7 +929,7 @@ gerbv_image_duplicate_image (gerbv_image_t *sourceImage, gerbv_user_transformati
     gerbv_image_t *newImage = gerbv_create_image(NULL, sourceImage->info->type);
     int i;
     int lastUsedApertureNumber = APERTURE_MIN - 1;
-    GArray *apertureNumberTable = g_array_new(FALSE,FALSE,sizeof(gerb_translation_entry_t));
+    std::vector<gerb_translation_entry_t> apertureNumberTable;
     
     newImage->layertype = sourceImage->layertype;
 
@@ -963,7 +959,7 @@ gerbv_image_duplicate_image (gerbv_image_t *sourceImage, gerbv_user_transformati
 	  lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, newImage);
 	  /* store the aperture numbers (new and old) in the translation table */
 	  gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
-	  g_array_append_val (apertureNumberTable,translationEntry);
+	  apertureNumberTable.push_back(translationEntry);
 
 	  newImage->aperture[lastUsedApertureNumber] = newAperture;
 	}
@@ -972,7 +968,6 @@ gerbv_image_duplicate_image (gerbv_image_t *sourceImage, gerbv_user_transformati
     /* step through all nets and create new layers and states on the fly, since
        we really don't have any other way to figure out where states and layers are used */
     gerbv_image_copy_all_nets (sourceImage, newImage, newImage->layers, newImage->states, NULL, transform, apertureNumberTable);
-    g_array_free (apertureNumberTable, TRUE);
     return newImage;
 }
 
@@ -980,7 +975,7 @@ void
 gerbv_image_copy_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t *transform, gerbv_image_t *destinationImage) {
     int lastUsedApertureNumber = APERTURE_MIN - 1;
     int i;
-    GArray *apertureNumberTable = g_array_new(FALSE,FALSE,sizeof(gerb_translation_entry_t));
+    std::vector<gerb_translation_entry_t> apertureNumberTable;
     
     /* copy apertures over */
     for (i = 0; i < APERTURE_MAX; i++) {
@@ -991,7 +986,7 @@ gerbv_image_copy_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t 
 	     we want, just use it instead */
 	  if (existingAperture > 0) {
 	  	gerb_translation_entry_t translationEntry={i,existingAperture};
-	 	g_array_append_val (apertureNumberTable,translationEntry);
+	 	apertureNumberTable.push_back(translationEntry);
 	  }
 	  /* else, create a new aperture and put it in the destination image */
 	  else {
@@ -1000,7 +995,7 @@ gerbv_image_copy_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t 
 	  	lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, destinationImage);
 	  	/* store the aperture numbers (new and old) in the translation table */
 	  	gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
-	  	g_array_append_val (apertureNumberTable,translationEntry);
+	  	apertureNumberTable.push_back(translationEntry);
 
 	  	destinationImage->aperture[lastUsedApertureNumber] = newAperture;
 	  }
@@ -1017,7 +1012,6 @@ gerbv_image_copy_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t 
     
     /* and then copy them all to the destination image, using the aperture translation table we just built */
     gerbv_image_copy_all_nets (sourceImage, destinationImage, lastLayer, lastState, lastNet, transform, apertureNumberTable);
-    g_array_free (apertureNumberTable, TRUE);
 }
 
 void
@@ -1246,132 +1240,6 @@ gerbv_image_create_window_pane_objects (gerbv_image_t *image, gdouble lowerLeftX
 	}
 
 	return;
-}
-		
-gboolean
-gerbv_image_reduce_area_of_selected_objects (GArray *selectionArray,
-		gdouble areaReduction, gint paneRows, gint paneColumns, gdouble paneSeparation){
-	gdouble minX,minY,maxX,maxY;
-	
-	for (guint i=0; i<selectionArray->len; i++) {
-		gerbv_selection_item_t sItem = g_array_index (selectionArray,gerbv_selection_item_t, i);
-		gerbv_image_t *image = static_cast<gerbv_image_t *>(sItem.image);
-		gerbv_net_t *currentNet = static_cast<gerbv_net_t *>(sItem.net);
-		
-		/* determine the object type first */
-		minX = HUGE_VAL;
-		maxX = -HUGE_VAL;
-		minY = HUGE_VAL;
-		maxY = -HUGE_VAL;
-		
-		switch (currentNet->interpolation) {
-		case GERBV_INTERPOLATION_PAREA_START:
-			/* if it's a polygon, just determine the overall area of it and delete it */
-			currentNet->interpolation = GERBV_INTERPOLATION_DELETED;
-			
-			for (currentNet = currentNet->next; currentNet; currentNet = currentNet->next){
-				if (currentNet->interpolation == GERBV_INTERPOLATION_PAREA_END)
-					break;
-				currentNet->interpolation = GERBV_INTERPOLATION_DELETED;
-				if (currentNet->stop_x < minX)
-					minX = currentNet->stop_x;
-				if (currentNet->stop_y < minY)
-					minY = currentNet->stop_y;
-				if (currentNet->stop_x > maxX)
-					maxX = currentNet->stop_x;
-				if (currentNet->stop_y > maxY)
-					maxY = currentNet->stop_y;
-			}
-			currentNet->interpolation = GERBV_INTERPOLATION_DELETED;
-
-			break;
-
-		case GERBV_INTERPOLATION_LINEARx1:
-		case GERBV_INTERPOLATION_LINEARx10:
-		case GERBV_INTERPOLATION_LINEARx01:
-		case GERBV_INTERPOLATION_LINEARx001: {
-			gdouble dx=0,dy=0;
-			gerbv_aperture_t *apert =
-				image->aperture[currentNet->aperture];
-
-			/* figure out the overall size of this element */
-			switch (apert->type) {
-			case GERBV_APTYPE_CIRCLE :
-			case GERBV_APTYPE_OVAL :
-			case GERBV_APTYPE_POLYGON :
-				dx = dy = apert->parameter[0];
-				break;
-			case GERBV_APTYPE_RECTANGLE :
-				dx = apert->parameter[0]/2;
-				dy = apert->parameter[1]/2;
-				break;
-			default :
-				break;
-			}
-			if (currentNet->start_x-dx < minX)
-				minX = currentNet->start_x-dx;
-			if (currentNet->start_y-dy < minY)
-				minY = currentNet->start_y-dy;
-			if (currentNet->start_x+dx > maxX)
-				maxX = currentNet->start_x+dx;
-			if (currentNet->start_y+dy > maxY)
-				maxY = currentNet->start_y+dy;
-				
-			if (currentNet->stop_x-dx < minX)
-				minX = currentNet->stop_x-dx;
-			if (currentNet->stop_y-dy < minY)
-				minY = currentNet->stop_y-dy;
-			if (currentNet->stop_x+dx > maxX)
-				maxX = currentNet->stop_x+dx;
-			if (currentNet->stop_y+dy > maxY)
-				maxY = currentNet->stop_y+dy;
-			
-			/* finally, delete node */
-			currentNet->interpolation = GERBV_INTERPOLATION_DELETED;
-
-			break;
-		}
-
-		default:
-			/* we don't current support arcs */
-			return FALSE;
-		}
-		
-		/* create new structures */
-		gerbv_image_create_window_pane_objects (image, minX, minY, maxX - minX, maxY - minY,
-			areaReduction, paneRows, paneColumns, paneSeparation);
-	}
-	return TRUE;
-}
-
-gboolean
-gerbv_image_move_selected_objects (GArray *selectionArray, gdouble translationX,
-		gdouble translationY)
-{
-	for (guint i=0; i<selectionArray->len; i++) {
-		gerbv_selection_item_t sItem = g_array_index (selectionArray,gerbv_selection_item_t, i);
-		gerbv_net_t *currentNet = static_cast<gerbv_net_t *>(sItem.net);
-
-		if (currentNet->interpolation == GERBV_INTERPOLATION_PAREA_START) {
-			/* if it's a polygon, step through every vertex and translate the point */
-			for (currentNet = currentNet->next; currentNet; currentNet = currentNet->next){
-				if (currentNet->interpolation == GERBV_INTERPOLATION_PAREA_END)
-					break;
-				currentNet->start_x += translationX;
-				currentNet->start_y += translationY;
-				currentNet->stop_x += translationX;
-				currentNet->stop_y += translationY;
-			}
-		}
-		else {
-			/* otherwise, just move the single element */
-			currentNet->start_x += translationX;
-			currentNet->start_y += translationY;
-			currentNet->stop_x += translationX;
-			currentNet->stop_y += translationY;
-		}
-	}
-	return TRUE;
 }
 
 gerbv_net_t *

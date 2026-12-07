@@ -46,7 +46,6 @@ BoardView::BoardView(QWidget *parent)
     m_renderInfo.scaleFactorX = 1.0;
     m_renderInfo.scaleFactorY = 1.0;
 
-    m_selection.selectedNodeArray = selection_new_array();
 }
 
 void BoardView::setProject(gerbv_project_t *project)

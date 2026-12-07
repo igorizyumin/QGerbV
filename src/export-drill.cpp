@@ -42,7 +42,7 @@ gboolean
 gerbv_export_drill_file_from_image (const gchar *filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform) {
 	FILE *fd;
-	GArray *apertureTable = g_array_new(FALSE, FALSE, sizeof(int));
+	std::vector<int> apertureTable;
 	gerbv_net_t *net;
 	
 	/* force gerbv to output decimals as dots (not commas for other locales) */
@@ -76,7 +76,7 @@ gerbv_export_drill_file_from_image (const gchar *filename, gerbv_image_t *inputI
 		case GERBV_APTYPE_CIRCLE:
 			fprintf(fd, "T%dC%1.3f\n", i, aperture->parameter[0]);
 			/* add the "approved" aperture to our valid list */
-			g_array_append_val(apertureTable, i);
+			apertureTable.push_back(i);
 			break;
 		default:
 			break;
@@ -86,8 +86,8 @@ gerbv_export_drill_file_from_image (const gchar *filename, gerbv_image_t *inputI
 	fprintf(fd, "%%\n");
 	/* write rest of image */
 	
-	for (guint i = 0; i < apertureTable->len; i++) {
-		int aperture_idx = g_array_index(apertureTable, int, i);
+	for (guint i = 0; i < apertureTable.size(); i++) {
+		int aperture_idx = apertureTable[i];
 		
 		/* write tool change */
 		fprintf(fd, "T%d\n", aperture_idx);
@@ -115,7 +115,6 @@ gerbv_export_drill_file_from_image (const gchar *filename, gerbv_image_t *inputI
 			}
 		}
 	}
-	g_array_free (apertureTable, TRUE);
 
 	/* write footer */
 	fprintf(fd, "M30\n\n");

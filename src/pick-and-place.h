@@ -62,8 +62,6 @@ typedef struct {
     unsigned int nuf_push;  /* Nuf pushes to estimate stack size */
 } PnpPartData;
 
-GArray *pick_and_place_parse_file (gerb_file_t *fd);
-
 gerbv_image_t *pick_and_place_parse_file_to_image (gerb_file_t *fd);
 
 void
