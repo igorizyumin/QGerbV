@@ -28,6 +28,7 @@
 */
 
 #include "gerbv.h"
+#include <cstdint>
 
 #include <assert.h>
 #include <stdio.h>
@@ -181,26 +182,26 @@ static gerbv_layer_color defaultColors[NUMBER_OF_DEFAULT_COLORS] = {
 
 /* ------------------------------------------------------------------ */
 static gerbv_user_transformation_t defaultTransformations[NUMBER_OF_DEFAULT_TRANSFORMATIONS] = {
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},	
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},		
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},	
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
-	{0,0,1,1,0,FALSE,FALSE,FALSE},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},	
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},		
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},	
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
+	{0,0,1,1,0,false,false,false},
 };
 
 /* ------------------------------------------------------------------ */
@@ -214,8 +215,8 @@ gerbv_create_project (void) {
 	/* Will be updated to 0 when first Gerber is loaded */
 	returnProject->last_loaded = -1;
 	returnProject->max_files = 1;
-	returnProject->check_before_delete = TRUE;
-	returnProject->file = g_new0 (gerbv_fileinfo_t *, returnProject->max_files);
+	returnProject->check_before_delete = true;
+	returnProject->file = new gerbv_fileinfo_t *[returnProject->max_files]();
 
 	return returnProject;
 }
@@ -234,7 +235,7 @@ gerbv_destroy_project (gerbv_project_t *gerbvProject)
 		}
 	}
 	/* destroy the fileinfo array */
-	g_free (gerbvProject->file);
+	delete[] gerbvProject->file;
 	delete gerbvProject;
 }
 
@@ -250,37 +251,37 @@ gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo){
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_open_layer_from_filename(gerbv_project_t *gerbvProject, gchar const* filename)
+gerbv_open_layer_from_filename(gerbv_project_t *gerbvProject, const char* filename)
 {
-  gint idx_loaded;
+  int idx_loaded;
   DPRINTF("Opening filename = %s\n", filename);
   
-  if (gerbv_open_image(gerbvProject, filename, ++gerbvProject->last_loaded, FALSE, NULL, 0, TRUE) == -1) {
+  if (gerbv_open_image(gerbvProject, filename, ++gerbvProject->last_loaded, false, NULL, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
 		    filename, gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
   } else {
     idx_loaded = gerbvProject->last_loaded;
-    gerbvProject->file[idx_loaded]->layer_dirty = FALSE;
+    gerbvProject->file[idx_loaded]->layer_dirty = false;
     DPRINTF("     Successfully opened file!\n");	
   }
 } /* gerbv_open_layer_from_filename */
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, gchar const* filename,
-		guint16 red, guint16 green, guint16 blue, guint16 alpha)
+gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, const char* filename,
+		uint16_t red, uint16_t green, uint16_t blue, uint16_t alpha)
 {
-  gint idx_loaded;
+  int idx_loaded;
   DPRINTF("Opening filename = %s\n", filename);
   
-  if (gerbv_open_image(gerbvProject, filename, ++gerbvProject->last_loaded, FALSE, NULL, 0, TRUE) == -1) {
+  if (gerbv_open_image(gerbvProject, filename, ++gerbvProject->last_loaded, false, NULL, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
 		    filename, gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
   } else {
     idx_loaded = gerbvProject->last_loaded;
-    gerbvProject->file[idx_loaded]->layer_dirty = FALSE;
+    gerbvProject->file[idx_loaded]->layer_dirty = false;
     gerbv_color_t colorTemplate = {red, green, blue};
     gerbvProject->file[idx_loaded]->color = colorTemplate;
     gerbvProject->file[idx_loaded]->alpha = alpha;
@@ -289,8 +290,8 @@ gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, gchar c
 } /* gerbv_open_layer_from_filename_with_color */  
     
 /* ------------------------------------------------------------------ */
-gboolean 
-gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, const char *filename) 
+bool 
+gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, int index, const char *filename) 
 {
 	gerbv_fileinfo_t *file = gerbvProject->file[index];
 	gerbv_user_transformation_t *trans = &file->transform;
@@ -302,14 +303,14 @@ gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, const cha
 			if (trans->mirrorAroundX || trans->mirrorAroundY) {
 				GERB_COMPILE_ERROR(_("Exporting mirrored file "
 							"is not supported!"));
-				return FALSE;
+				return false;
 			}
 
 			/* NOTE: inverted file is not yet supported */
 			if (trans->inverted) {
 				GERB_COMPILE_ERROR(_("Exporting inverted file "
 							"is not supported!"));
-				return FALSE;
+				return false;
 			}
 		}
 
@@ -323,7 +324,7 @@ gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, const cha
 			if (trans->inverted) {
 				GERB_COMPILE_ERROR(_("Exporting inverted file "
 							"is not supported!"));
-				return FALSE;
+				return false;
 			}
 		}
 
@@ -331,12 +332,12 @@ gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, const cha
 				file->image, trans);
 		break;
 	default:
-		return FALSE;
+		return false;
 	}
 
-	file->layer_dirty = FALSE;
+	file->layer_dirty = false;
 
-	return TRUE;
+	return true;
 }
 
 
@@ -345,8 +346,8 @@ int
 gerbv_revert_file(gerbv_project_t *gerbvProject, int idx){
   int rv;
   
-  rv = gerbv_open_image(gerbvProject, gerbvProject->file[idx]->fullPathname.c_str(), idx, TRUE, NULL, 0, TRUE);
-  gerbvProject->file[idx]->layer_dirty = FALSE;
+  rv = gerbv_open_image(gerbvProject, gerbvProject->file[idx]->fullPathname.c_str(), idx, true, NULL, 0, true);
+  gerbvProject->file[idx]->layer_dirty = false;
   return rv;
 }
 
@@ -359,7 +360,7 @@ gerbv_revert_all_files(gerbv_project_t *gerbvProject)
   for (idx = 0; idx <= gerbvProject->last_loaded; idx++) {
     if (gerbvProject->file[idx] && !gerbvProject->file[idx]->fullPathname.empty()) {
       (void) gerbv_revert_file (gerbvProject, idx);
-      gerbvProject->file[idx]->layer_dirty = FALSE;
+      gerbvProject->file[idx]->layer_dirty = false;
     }
   }
 } /* gerbv_revert_all_files */
@@ -368,7 +369,7 @@ gerbv_revert_all_files(gerbv_project_t *gerbvProject)
 void 
 gerbv_unload_layer(gerbv_project_t *gerbvProject, int index) 
 {
-    gint i;
+    int i;
 
     gerbv_destroy_fileinfo (gerbvProject->file[index]);
     delete gerbvProject->file[index];
@@ -400,7 +401,7 @@ gerbv_unload_all_layers (gerbv_project_t *gerbvProject)
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_change_layer_order(gerbv_project_t *gerbvProject, gint oldPosition, gint newPosition) 
+gerbv_change_layer_order(gerbv_project_t *gerbvProject, int oldPosition, int newPosition) 
 {
     gerbv_fileinfo_t *temp_file;
     int index;
@@ -421,9 +422,9 @@ gerbv_change_layer_order(gerbv_project_t *gerbvProject, gint oldPosition, gint n
 
 
 /* ------------------------------------------------------------------ */
-gint
+int
 gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t *parsed_image,
-			gchar const* filename, gchar const* baseName, int idx, int reload){
+			const char* filename, const char* baseName, int idx, int reload){
     gerb_verify_error_t error = GERB_IMAGE_OK;
     int r, g, b; 
     
@@ -439,15 +440,15 @@ gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t 
 	/* if the error was one of the following, try to open up the file anyways in case
 	   the file is a poorly formatted RS-274X file */
 	if (error & GERB_IMAGE_MISSING_FORMAT)
-	    g_warning(_("Missing format in file...trying to load anyways\n"));
+	    GERB_COMPILE_WARNING(_("Missing format in file...trying to load anyways\n"));
 	if (error & GERB_IMAGE_MISSING_APERTURES) {
-	    g_warning(_("Missing apertures/drill sizes...trying to load anyways\n"));
+	    GERB_COMPILE_WARNING(_("Missing apertures/drill sizes...trying to load anyways\n"));
 	    /* step through the file and check for aperture references. For each one found, create
 	       a dummy aperture holder to visually draw something on the screen */
 	    gerbv_image_create_dummy_apertures (parsed_image);
 	}
 	if (error & GERB_IMAGE_MISSING_INFO)
-	    g_warning(_("Missing info...trying to load anyways\n"));
+	    GERB_COMPILE_WARNING(_("Missing info...trying to load anyways\n"));
     }
     
     /*
@@ -475,12 +476,12 @@ gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t 
     g = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].green*257;
     b = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].blue*257;
 
-    gerbv_color_t colorTemplate = {static_cast<guint16>(r),
-				   static_cast<guint16>(g),
-				   static_cast<guint16>(b)};
+    gerbv_color_t colorTemplate = {static_cast<uint16_t>(r),
+				   static_cast<uint16_t>(g),
+				   static_cast<uint16_t>(b)};
     gerbvProject->file[idx]->color = colorTemplate;
     gerbvProject->file[idx]->alpha = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].alpha*257;
-    gerbvProject->file[idx]->isVisible = TRUE;
+    gerbvProject->file[idx]->isVisible = true;
     gerbvProject->file[idx]->transform = defaultTransformations[defaultColorIndex % NUMBER_OF_DEFAULT_TRANSFORMATIONS];
     /* update the number of files if we need to */
     if (gerbvProject->last_loaded <= idx) {
@@ -492,13 +493,13 @@ gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t 
 
 /* ------------------------------------------------------------------ */
 int
-gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, int reload,
-		gerbv_HID_Attribute *fattr, int n_fattr, gboolean forceLoadFile)
+gerbv_open_image(gerbv_project_t *gerbvProject, const char* filename, int idx, int reload,
+		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile)
 {
     gerb_file_t *fd;
     gerbv_image_t *parsed_image = NULL, *parsed_image2 = NULL;
-    gint retv = -1;
-    gboolean isPnpFile = FALSE, foundBinary;
+    int retv = -1;
+    bool isPnpFile = false, foundBinary;
     gerbv_HID_Attribute *attr_list = NULL;
     int n_attr = 0;
     /* If we're reloading, we'll pass in our file format attribute list
@@ -586,13 +587,13 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
 			}
 		}
 			
-		isPnpFile = TRUE;
+		isPnpFile = true;
 	}
     } else if (gerber_is_rs274d_p(fd)) {
 	std::string str = gerbv_format(_("Most likely found a RS-274D file "
 			"\"%s\" ... trying to open anyways\n"), filename);
 	DPRINTF("%s", str.c_str());
-	g_warning("%s", str.c_str());
+	GERB_COMPILE_WARNING("%s", str.c_str());
 
 	if (!foundBinary || forceLoadFile) {
 		/* figure out the directory path in case parse_gerb needs to
@@ -638,8 +639,8 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
     	retv = gerbv_add_parsed_image_to_project (gerbvProject, parsed_image, filename, displayedName.c_str(), idx, reload);
     }
 
-    /* Set layer_dirty flag to FALSE */
-    gerbvProject->file[idx]->layer_dirty = FALSE;
+    /* Set layer_dirty flag to false */
+    gerbvProject->file[idx]->layer_dirty = false;
 
     /* for PNP place files, we may need to add a second image for the other
        board side */
@@ -653,17 +654,17 @@ gerbv_open_image(gerbv_project_t *gerbvProject, gchar const* filename, int idx, 
     return retv;
 } /* open_image */
 
-gboolean
+bool
 gerbv_is_loadable_file(const char *filename)
 {
     gerb_file_t *fd;
-    gboolean foundBinary;
+    bool foundBinary;
 
     fd = gerb_fopen(filename);
     if (fd == NULL)
-	return FALSE;
+	return false;
 
-    gboolean loadable = gerber_is_rs274x_p(fd, &foundBinary)
+    bool loadable = gerber_is_rs274x_p(fd, &foundBinary)
 		     || drill_file_p(fd, &foundBinary)
 		     || pick_and_place_check_file_type(fd, &foundBinary)
 		     || gerber_is_rs274d_p(fd);
@@ -673,7 +674,7 @@ gerbv_is_loadable_file(const char *filename)
 }
 
 gerbv_image_t *
-gerbv_create_excellon_image_from_filename (const gchar *filename)
+gerbv_create_excellon_image_from_filename (const char *filename)
 {
     gerbv_image_t *returnImage;
     gerb_file_t *fd;
@@ -690,7 +691,7 @@ gerbv_create_excellon_image_from_filename (const gchar *filename)
 } /* gerbv_create_excellon_image_from_filename */
 
 gerbv_image_t *
-gerbv_create_rs274x_image_from_filename (gchar const* filename){
+gerbv_create_rs274x_image_from_filename (const char* filename){
 	gerbv_image_t *returnImage;
 	gerb_file_t *fd;
 	
@@ -719,7 +720,7 @@ gerbv_render_get_boundingbox(gerbv_project_t *gerbvProject, gerbv_render_size_t 
 	double x1=HUGE_VAL,y1=HUGE_VAL, x2=-HUGE_VAL,y2=-HUGE_VAL;
 	int i;
 	gerbv_image_info_t *info;
-	gdouble minX, minY, maxX, maxY;
+	double minX, minY, maxX, maxY;
 	
 	for(i = 0; i <= gerbvProject->last_loaded; i++) {
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible){
@@ -748,8 +749,8 @@ gerbv_render_get_boundingbox(gerbv_project_t *gerbvProject, gerbv_render_size_t 
 			cairo_matrix_translate (&fullMatrix, gerbvProject->file[i]->transform.translateX,
 				gerbvProject->file[i]->transform.translateY);
 			// don't use mirroring for the scale matrix
-			gdouble scaleX = gerbvProject->file[i]->transform.scaleX;
-			gdouble scaleY = gerbvProject->file[i]->transform.scaleY;
+			double scaleX = gerbvProject->file[i]->transform.scaleX;
+			double scaleY = gerbvProject->file[i]->transform.scaleY;
 			if (gerbvProject->file[i]->transform.mirrorAroundX)
 				scaleY *= -1;
 			if (gerbvProject->file[i]->transform.mirrorAroundY)
@@ -811,9 +812,9 @@ gerbv_render_zoom_to_fit_display (gerbv_project_t *gerbvProject, gerbv_render_in
 	* Take the scale that fits both directions with some extra checks
 	*/
 	renderInfo->scaleFactorX = MIN(x_scale, y_scale);
-	renderInfo->scaleFactorX = MIN((gdouble)GERBV_SCALE_MAX,
+	renderInfo->scaleFactorX = MIN((double)GERBV_SCALE_MAX,
 			renderInfo->scaleFactorX);
-	renderInfo->scaleFactorX = MAX((gdouble)GERBV_SCALE_MIN,
+	renderInfo->scaleFactorX = MAX((double)GERBV_SCALE_MIN,
 			renderInfo->scaleFactorX);
 	renderInfo->scaleFactorY = renderInfo->scaleFactorX;
 	renderInfo->lowerLeftX = ((bb.left + bb.right) / 2.0) -
@@ -868,7 +869,7 @@ gerbv_render_all_layers_to_cairo_target_for_vector_output (
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible) {
 			gerbv_render_layer_to_cairo_target_without_transforming(
 					cr, gerbvProject->file[i],
-					renderInfo, FALSE);
+					renderInfo, false);
 		}
 	}
 }
@@ -904,13 +905,13 @@ void
 gerbv_render_layer_to_cairo_target (cairo_t *cr, gerbv_fileinfo_t *fileInfo,
 						gerbv_render_info_t *renderInfo) {
 	gerbv_render_cairo_set_scale_and_translation(cr, renderInfo);
-	gerbv_render_layer_to_cairo_target_without_transforming(cr, fileInfo, renderInfo, TRUE);
+	gerbv_render_layer_to_cairo_target_without_transforming(cr, fileInfo, renderInfo, true);
 }
 
 /* ------------------------------------------------------------------ */
 void
 gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *renderInfo){
-	gdouble translateX, translateY;
+	double translateX, translateY;
 	
 	translateX = (renderInfo->lowerLeftX * renderInfo->scaleFactorX);
 	translateY = (renderInfo->lowerLeftY * renderInfo->scaleFactorY);
@@ -935,7 +936,7 @@ gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *r
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, gboolean pixelOutput) {
+gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, bool pixelOutput) {
 	cairo_set_source_rgba (cr, (double) fileInfo->color.red/G_MAXUINT16,
 		(double) fileInfo->color.green/G_MAXUINT16,
 		(double) fileInfo->color.blue/G_MAXUINT16, 1);
@@ -945,7 +946,7 @@ gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_filei
 	
 	draw_image_to_cairo_target (cr, fileInfo->image,
 		1.0/MAX(renderInfo->scaleFactorX, renderInfo->scaleFactorY), DRAW_IMAGE, NULL,
-		renderInfo, TRUE, fileInfo->transform, pixelOutput);
+		renderInfo, true, fileInfo->transform, pixelOutput);
 	cairo_restore (cr);
 }
 
@@ -1037,11 +1038,11 @@ gerbv_transform_coord_for_image(double *x, double *y,
 	return 0;
 }
 
-gboolean
+bool
 gerbv_endswith(const char *path, const char *ext) {
     int plen = strlen(path);
     int elen = strlen(ext);
-    if ( plen < elen ) return FALSE;                    // false if string too short to check
-    return (strcmp(path+plen-elen, ext) == 0) ? TRUE    // true if last chars match extension
-                                              : FALSE;
+    if ( plen < elen ) return false;                    // false if string too short to check
+    return (strcmp(path+plen-elen, ext) == 0) ? true    // true if last chars match extension
+                                              : false;
 }

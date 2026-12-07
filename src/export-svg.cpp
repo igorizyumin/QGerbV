@@ -40,15 +40,15 @@
 
 /** Format a coordinate value with reduced precision and stripped trailing zeros */
 static void
-svg_fmt_coord (std::string &out, gdouble val)
+svg_fmt_coord (std::string &out, double val)
 {
-	gchar buf[32];
+	char buf[32];
 
 	g_snprintf (buf, sizeof (buf), "%.*f", SVG_COORD_PRECISION, val);
 
 	/* Strip trailing zeros after decimal point */
 	if (strchr (buf, '.')) {
-		gchar *end = buf + strlen (buf) - 1;
+		char *end = buf + strlen (buf) - 1;
 
 		while (*end == '0')
 			*end-- = '\0';
@@ -62,7 +62,7 @@ svg_fmt_coord (std::string &out, gdouble val)
 
 /** Append "x,y" formatted coordinate pair */
 static void
-svg_fmt_xy (std::string &out, gdouble x, gdouble y)
+svg_fmt_xy (std::string &out, double x, double y)
 {
 	svg_fmt_coord (out, x);
 	out += ',';
@@ -74,9 +74,9 @@ svg_fmt_xy (std::string &out, gdouble x, gdouble y)
 /* ------------------------------------------------------------------ */
 
 static void
-svg_indent (std::string &out, gint level)
+svg_indent (std::string &out, int level)
 {
-	for (gint i = 0; i < level; i++)
+	for (int i = 0; i < level; i++)
 		out += "  ";
 }
 
@@ -88,13 +88,13 @@ svg_indent (std::string &out, gint level)
  * Find or create a style class for the given fill color.
  * Returns the class name (e.g. "c0").
  */
-static const gchar *
+static const char *
 svg_style_register_fill (svg_writer_ctx_t *ctx,
-		gdouble r, gdouble g, gdouble b)
+		double r, double g, double b)
 {
 	svg_style_registry_t *reg = &ctx->styles;
 
-	for (gint i = 0; i < reg->count; i++) {
+	for (int i = 0; i < reg->count; i++) {
 		svg_style_class_t *sc = &reg->classes[i];
 
 		if (sc->has_fill && !sc->has_stroke
@@ -111,8 +111,8 @@ svg_style_register_fill (svg_writer_ctx_t *ctx,
 	sc->fill_r = r;
 	sc->fill_g = g;
 	sc->fill_b = b;
-	sc->has_fill = TRUE;
-	sc->has_stroke = FALSE;
+	sc->has_fill = true;
+	sc->has_stroke = false;
 	g_snprintf (sc->class_name, sizeof (sc->class_name), "c%d", reg->count);
 	reg->count++;
 
@@ -122,14 +122,14 @@ svg_style_register_fill (svg_writer_ctx_t *ctx,
 /**
  * Find or create a style class for a stroke with given color, width, and linecap.
  */
-static const gchar *
+static const char *
 svg_style_register_stroke (svg_writer_ctx_t *ctx,
-		gdouble r, gdouble g, gdouble b,
-		gdouble width, gint linecap)
+		double r, double g, double b,
+		double width, int linecap)
 {
 	svg_style_registry_t *reg = &ctx->styles;
 
-	for (gint i = 0; i < reg->count; i++) {
+	for (int i = 0; i < reg->count; i++) {
 		svg_style_class_t *sc = &reg->classes[i];
 
 		if (sc->has_stroke
@@ -138,7 +138,7 @@ svg_style_register_stroke (svg_writer_ctx_t *ctx,
 		&&  fabs (sc->stroke_b - b) < 0.001
 		&&  fabs (sc->stroke_width - width) < 0.0001
 		&&  sc->stroke_linecap == linecap
-		&&  sc->has_fill == FALSE)
+		&&  sc->has_fill == false)
 			return sc->class_name;
 	}
 
@@ -151,8 +151,8 @@ svg_style_register_stroke (svg_writer_ctx_t *ctx,
 	sc->stroke_b = b;
 	sc->stroke_width = width;
 	sc->stroke_linecap = linecap;
-	sc->has_fill = FALSE;
-	sc->has_stroke = TRUE;
+	sc->has_fill = false;
+	sc->has_stroke = true;
 	g_snprintf (sc->class_name, sizeof (sc->class_name), "c%d", reg->count);
 	reg->count++;
 
@@ -164,22 +164,22 @@ static void
 svg_emit_style_block (svg_writer_ctx_t *ctx)
 {
 	svg_style_registry_t *reg = &ctx->styles;
-	static const gchar *cap_names[] = { "butt", "round", "square" };
+	static const char *cap_names[] = { "butt", "round", "square" };
 
 	if (reg->count == 0)
 		return;
 
 	ctx->defs += "  <style>\n";
 
-	for (gint i = 0; i < reg->count; i++) {
+	for (int i = 0; i < reg->count; i++) {
 		svg_style_class_t *sc = &reg->classes[i];
 
 		ctx->defs += gerbv_format("    .%s{", sc->class_name);
 
 		if (sc->has_fill) {
-			gint ri = (gint)(sc->fill_r * 255 + 0.5);
-			gint gi = (gint)(sc->fill_g * 255 + 0.5);
-			gint bi = (gint)(sc->fill_b * 255 + 0.5);
+			int ri = (int)(sc->fill_r * 255 + 0.5);
+			int gi = (int)(sc->fill_g * 255 + 0.5);
+			int bi = (int)(sc->fill_b * 255 + 0.5);
 
 			ctx->defs += gerbv_format(
 				"fill:rgb(%d,%d,%d);", ri, gi, bi);
@@ -188,10 +188,10 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
 		}
 
 		if (sc->has_stroke) {
-			gint ri = (gint)(sc->stroke_r * 255 + 0.5);
-			gint gi = (gint)(sc->stroke_g * 255 + 0.5);
-			gint bi = (gint)(sc->stroke_b * 255 + 0.5);
-			gint cap = CLAMP (sc->stroke_linecap, 0, 2);
+			int ri = (int)(sc->stroke_r * 255 + 0.5);
+			int gi = (int)(sc->stroke_g * 255 + 0.5);
+			int bi = (int)(sc->stroke_b * 255 + 0.5);
+			int cap = CLAMP (sc->stroke_linecap, 0, 2);
 
 			ctx->defs += gerbv_format(
 				"stroke:rgb(%d,%d,%d);", ri, gi, bi);
@@ -217,25 +217,25 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
  * due to parameterization), we inline the shapes at the flash point.
  */
 static void
-svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
-		gerbv_simplified_amacro_t *s, gint usesClearPrimitive)
+svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
+		gerbv_simplified_amacro_t *s, int usesClearPrimitive)
 {
 	gerbv_simplified_amacro_t *ls = s;
 
 	while (ls != NULL) {
-		gboolean isClear = FALSE;
+		bool isClear = false;
 
 		switch (ls->type) {
 		case GERBV_APTYPE_MACRO_CIRCLE: {
 			isClear = (ls->parameter[CIRCLE_EXPOSURE] == 0.0);
-			const gchar *cls = isClear ?
+			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			gdouble cx = ls->parameter[CIRCLE_CENTER_X];
-			gdouble cy = ls->parameter[CIRCLE_CENTER_Y];
-			gdouble dia = ls->parameter[CIRCLE_DIAMETER];
-			gdouble rot = ls->parameter[CIRCLE_ROTATION];
+			double cx = ls->parameter[CIRCLE_CENTER_X];
+			double cy = ls->parameter[CIRCLE_CENTER_Y];
+			double dia = ls->parameter[CIRCLE_DIAMETER];
+			double rot = ls->parameter[CIRCLE_ROTATION];
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -265,13 +265,13 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 		}
 		case GERBV_APTYPE_MACRO_OUTLINE: {
 			isClear = (ls->parameter[OUTLINE_EXPOSURE] == 0.0);
-			const gchar *cls = isClear ?
+			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			gdouble rot = ls->parameter[
+			double rot = ls->parameter[
 				OUTLINE_ROTATION_IDX(ls->parameter)];
-			gint npoints = (gint)ls->parameter[
+			int npoints = (int)ls->parameter[
 				OUTLINE_NUMBER_OF_POINTS];
 
 			if (fabs (rot) > 0.001) {
@@ -287,7 +287,7 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 			ctx->body += gerbv_format(
 				"<polygon class=\"%s\" points=\"", cls);
 
-			for (gint pt = 0; pt <= npoints; pt++) {
+			for (int pt = 0; pt <= npoints; pt++) {
 				if (pt > 0)
 					ctx->body += ' ';
 
@@ -307,25 +307,25 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 		}
 		case GERBV_APTYPE_MACRO_POLYGON: {
 			isClear = (ls->parameter[POLYGON_EXPOSURE] == 0.0);
-			const gchar *cls = isClear ?
+			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			gdouble cx = ls->parameter[POLYGON_CENTER_X];
-			gdouble cy = ls->parameter[POLYGON_CENTER_Y];
-			gdouble dia = ls->parameter[POLYGON_DIAMETER];
-			gint nsides = (gint)ls->parameter[POLYGON_NUMBER_OF_POINTS];
-			gdouble rot = ls->parameter[POLYGON_ROTATION];
+			double cx = ls->parameter[POLYGON_CENTER_X];
+			double cy = ls->parameter[POLYGON_CENTER_Y];
+			double dia = ls->parameter[POLYGON_DIAMETER];
+			int nsides = (int)ls->parameter[POLYGON_NUMBER_OF_POINTS];
+			double rot = ls->parameter[POLYGON_ROTATION];
 
 			svg_indent (ctx->body, ctx->indent);
 			ctx->body += gerbv_format(
 				"<polygon class=\"%s\" points=\"", cls);
 
-			for (gint i = 0; i < nsides; i++) {
-				gdouble angle = DEG2RAD(rot) +
-					((gdouble)i) * 2.0 * M_PI / nsides;
-				gdouble px = cx + cos (angle) * dia / 2.0;
-				gdouble py = cy + sin (angle) * dia / 2.0;
+			for (int i = 0; i < nsides; i++) {
+				double angle = DEG2RAD(rot) +
+					((double)i) * 2.0 * M_PI / nsides;
+				double px = cx + cos (angle) * dia / 2.0;
+				double py = cy + sin (angle) * dia / 2.0;
 
 				if (i > 0)
 					ctx->body += ' ';
@@ -337,18 +337,18 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_MOIRE: {
-			gdouble cx = ls->parameter[MOIRE_CENTER_X];
-			gdouble cy = ls->parameter[MOIRE_CENTER_Y];
-			gdouble rot = ls->parameter[MOIRE_ROTATION];
-			gdouble outsideDia = ls->parameter[MOIRE_OUTSIDE_DIAMETER];
-			gdouble thickness = ls->parameter[MOIRE_CIRCLE_THICKNESS];
-			gdouble gap = ls->parameter[MOIRE_GAP_WIDTH];
-			gint numCircles = (gint)ls->parameter[MOIRE_NUMBER_OF_CIRCLES];
-			gdouble crossThick = ls->parameter[MOIRE_CROSSHAIR_THICKNESS];
-			gdouble crossLen = ls->parameter[MOIRE_CROSSHAIR_LENGTH];
+			double cx = ls->parameter[MOIRE_CENTER_X];
+			double cy = ls->parameter[MOIRE_CENTER_Y];
+			double rot = ls->parameter[MOIRE_ROTATION];
+			double outsideDia = ls->parameter[MOIRE_OUTSIDE_DIAMETER];
+			double thickness = ls->parameter[MOIRE_CIRCLE_THICKNESS];
+			double gap = ls->parameter[MOIRE_GAP_WIDTH];
+			int numCircles = (int)ls->parameter[MOIRE_NUMBER_OF_CIRCLES];
+			double crossThick = ls->parameter[MOIRE_CROSSHAIR_THICKNESS];
+			double crossLen = ls->parameter[MOIRE_CROSSHAIR_LENGTH];
 
 			/* Register stroke style for concentric circles */
-			const gchar *circle_cls = svg_style_register_stroke (
+			const char *circle_cls = svg_style_register_stroke (
 				ctx, ctx->bg_r, ctx->bg_g, ctx->bg_b,
 				thickness, 0);
 
@@ -366,11 +366,11 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 			ctx->indent++;
 
 			/* Concentric ring strokes */
-			gdouble diameter = outsideDia - thickness;
-			gdouble diaDiff = 2.0 * (gap + thickness);
+			double diameter = outsideDia - thickness;
+			double diaDiff = 2.0 * (gap + thickness);
 
-			for (gint c = 0; c < numCircles; c++) {
-				gdouble dia = diameter - diaDiff * c;
+			for (int c = 0; c < numCircles; c++) {
+				double dia = diameter - diaDiff * c;
 
 				if (dia <= 0)
 					continue;
@@ -384,10 +384,10 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 			}
 
 			/* Crosshair lines */
-			const gchar *cross_cls = svg_style_register_stroke (
+			const char *cross_cls = svg_style_register_stroke (
 				ctx, ctx->bg_r, ctx->bg_g, ctx->bg_b,
 				crossThick, 0);
-			gdouble halfCross = crossLen / 2.0;
+			double halfCross = crossLen / 2.0;
 
 			svg_indent (ctx->body, ctx->indent);
 			ctx->body += gerbv_format(
@@ -411,17 +411,17 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_THERMAL: {
-			gdouble cx = ls->parameter[THERMAL_CENTER_X];
-			gdouble cy = ls->parameter[THERMAL_CENTER_Y];
-			gdouble outerDia = ls->parameter[THERMAL_OUTSIDE_DIAMETER];
-			gdouble innerDia = ls->parameter[THERMAL_INSIDE_DIAMETER];
-			gdouble crossThick = ls->parameter[THERMAL_CROSSHAIR_THICKNESS];
-			gdouble rot = ls->parameter[THERMAL_ROTATION];
+			double cx = ls->parameter[THERMAL_CENTER_X];
+			double cy = ls->parameter[THERMAL_CENTER_Y];
+			double outerDia = ls->parameter[THERMAL_OUTSIDE_DIAMETER];
+			double innerDia = ls->parameter[THERMAL_INSIDE_DIAMETER];
+			double crossThick = ls->parameter[THERMAL_CROSSHAIR_THICKNESS];
+			double rot = ls->parameter[THERMAL_ROTATION];
 
-			gdouble startAngle1 = asin (crossThick / innerDia);
-			gdouble endAngle1 = M_PI_2 - startAngle1;
-			gdouble endAngle2 = asin (crossThick / outerDia);
-			gdouble startAngle2 = M_PI_2 - endAngle2;
+			double startAngle1 = asin (crossThick / innerDia);
+			double endAngle1 = M_PI_2 - startAngle1;
+			double endAngle2 = asin (crossThick / outerDia);
+			double startAngle2 = M_PI_2 - endAngle2;
 
 			svg_indent (ctx->body, ctx->indent);
 			ctx->body +=
@@ -437,23 +437,23 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 				")\" class=\"%s\">\n", fill_class);
 			ctx->indent++;
 
-			gdouble ri = innerDia / 2.0;
-			gdouble ro = outerDia / 2.0;
+			double ri = innerDia / 2.0;
+			double ro = outerDia / 2.0;
 
-			for (gint q = 0; q < 4; q++) {
-				gdouble qrot = q * M_PI_2;
+			for (int q = 0; q < 4; q++) {
+				double qrot = q * M_PI_2;
 				/* Inner arc start */
-				gdouble ix1 = ri * cos (startAngle1 + qrot);
-				gdouble iy1 = ri * sin (startAngle1 + qrot);
+				double ix1 = ri * cos (startAngle1 + qrot);
+				double iy1 = ri * sin (startAngle1 + qrot);
 				/* Inner arc end */
-				gdouble ix2 = ri * cos (endAngle1 + qrot);
-				gdouble iy2 = ri * sin (endAngle1 + qrot);
+				double ix2 = ri * cos (endAngle1 + qrot);
+				double iy2 = ri * sin (endAngle1 + qrot);
 				/* Outer arc start (from endAngle perspective) */
-				gdouble ox1 = ro * cos (startAngle2 + qrot);
-				gdouble oy1 = ro * sin (startAngle2 + qrot);
+				double ox1 = ro * cos (startAngle2 + qrot);
+				double oy1 = ro * sin (startAngle2 + qrot);
 				/* Outer arc end */
-				gdouble ox2 = ro * cos (endAngle2 + qrot);
-				gdouble oy2 = ro * sin (endAngle2 + qrot);
+				double ox2 = ro * cos (endAngle2 + qrot);
+				double oy2 = ro * sin (endAngle2 + qrot);
 
 				svg_indent (ctx->body, ctx->indent);
 				ctx->body += "<path d=\"M ";
@@ -482,13 +482,13 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 		}
 		case GERBV_APTYPE_MACRO_LINE20: {
 			isClear = (ls->parameter[LINE20_EXPOSURE] == 0.0);
-			const gchar *cls = isClear ?
+			const char *cls = isClear ?
 				svg_style_register_stroke (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b,
 					ls->parameter[LINE20_LINE_WIDTH], 0) :
 				svg_style_register_stroke (ctx, 0, 0, 0,
 					ls->parameter[LINE20_LINE_WIDTH], 0);
-			gdouble rot = ls->parameter[LINE20_ROTATION];
+			double rot = ls->parameter[LINE20_ROTATION];
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -524,15 +524,15 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 		}
 		case GERBV_APTYPE_MACRO_LINE21: {
 			isClear = (ls->parameter[LINE21_EXPOSURE] == 0.0);
-			const gchar *cls = isClear ?
+			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			gdouble w = ls->parameter[LINE21_WIDTH];
-			gdouble h = ls->parameter[LINE21_HEIGHT];
-			gdouble cx = ls->parameter[LINE21_CENTER_X];
-			gdouble cy = ls->parameter[LINE21_CENTER_Y];
-			gdouble rot = ls->parameter[LINE21_ROTATION];
+			double w = ls->parameter[LINE21_WIDTH];
+			double h = ls->parameter[LINE21_HEIGHT];
+			double cx = ls->parameter[LINE21_CENTER_X];
+			double cy = ls->parameter[LINE21_CENTER_Y];
+			double rot = ls->parameter[LINE21_ROTATION];
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -564,15 +564,15 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
 		}
 		case GERBV_APTYPE_MACRO_LINE22: {
 			isClear = (ls->parameter[LINE22_EXPOSURE] == 0.0);
-			const gchar *cls = isClear ?
+			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			gdouble w = ls->parameter[LINE22_WIDTH];
-			gdouble h = ls->parameter[LINE22_HEIGHT];
-			gdouble llx = ls->parameter[LINE22_LOWER_LEFT_X];
-			gdouble lly = ls->parameter[LINE22_LOWER_LEFT_Y];
-			gdouble rot = ls->parameter[LINE22_ROTATION];
+			double w = ls->parameter[LINE22_WIDTH];
+			double h = ls->parameter[LINE22_HEIGHT];
+			double llx = ls->parameter[LINE22_LOWER_LEFT_X];
+			double lly = ls->parameter[LINE22_LOWER_LEFT_Y];
+			double rot = ls->parameter[LINE22_ROTATION];
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -621,12 +621,12 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const gchar *fill_class,
  */
 static void
 svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
-		gdouble sr_x, gdouble sr_y, const gchar *fill_class,
-		gboolean isClear)
+		double sr_x, double sr_y, const char *fill_class,
+		bool isClear)
 {
 	gerbv_net_t *currentNet;
-	gboolean haveFirst = FALSE;
-	const gchar *cls;
+	bool haveFirst = false;
+	const char *cls;
 
 	if (isClear)
 		cls = svg_style_register_fill (ctx,
@@ -639,13 +639,13 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 
 	for (currentNet = oldNet->next; currentNet != NULL;
 			currentNet = currentNet->next) {
-		gdouble x2 = currentNet->stop_x + sr_x;
-		gdouble y2 = currentNet->stop_y + sr_y;
+		double x2 = currentNet->stop_x + sr_x;
+		double y2 = currentNet->stop_y + sr_y;
 
 		if (!haveFirst) {
 			ctx->body += "M ";
 			svg_fmt_xy (ctx->body, x2, y2);
-			haveFirst = TRUE;
+			haveFirst = true;
 			continue;
 		}
 
@@ -663,32 +663,32 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 			if (!currentNet->cirseg)
 				break;
 
-			gdouble cp_x = currentNet->cirseg->cp_x + sr_x;
-			gdouble cp_y = currentNet->cirseg->cp_y + sr_y;
-			gdouble rx = currentNet->cirseg->width / 2.0;
-			gdouble ry = currentNet->cirseg->height / 2.0;
-			gdouble a1 = currentNet->cirseg->angle1;
-			gdouble a2 = currentNet->cirseg->angle2;
+			double cp_x = currentNet->cirseg->cp_x + sr_x;
+			double cp_y = currentNet->cirseg->cp_y + sr_y;
+			double rx = currentNet->cirseg->width / 2.0;
+			double ry = currentNet->cirseg->height / 2.0;
+			double a1 = currentNet->cirseg->angle1;
+			double a2 = currentNet->cirseg->angle2;
 
 			/* Determine arc direction */
-			gint sweep;
-			gint large_arc;
+			int sweep;
+			int large_arc;
 
 			if (a2 > a1) {
 				/* cairo_arc (positive direction) */
-				gdouble delta = a2 - a1;
+				double delta = a2 - a1;
 				sweep = 1;
 				large_arc = (delta > 180.0) ? 1 : 0;
 			} else {
 				/* cairo_arc_negative */
-				gdouble delta = a1 - a2;
+				double delta = a1 - a2;
 				sweep = 0;
 				large_arc = (delta > 180.0) ? 1 : 0;
 			}
 
 			/* Endpoint (computed from cirseg center + angle2) */
-			gdouble ex = cp_x + rx * cos (DEG2RAD(a2));
-			gdouble ey = cp_y + ry * sin (DEG2RAD(a2));
+			double ex = cp_x + rx * cos (DEG2RAD(a2));
+			double ey = cp_y + ry * sin (DEG2RAD(a2));
 
 			ctx->body += " A ";
 			svg_fmt_coord (ctx->body, rx);
@@ -721,7 +721,7 @@ static std::string
 svg_netstate_transform (gerbv_netstate_t *state)
 {
 	std::string t;
-	gboolean hasTransform = FALSE;
+	bool hasTransform = false;
 
 	if (fabs (state->scaleA - 1.0) > 0.0001 ||
 	    fabs (state->scaleB - 1.0) > 0.0001) {
@@ -730,7 +730,7 @@ svg_netstate_transform (gerbv_netstate_t *state)
 		t += ',';
 		svg_fmt_coord (t, state->scaleB);
 		t += ") ";
-		hasTransform = TRUE;
+		hasTransform = true;
 	}
 
 	if (fabs (state->offsetA) > 0.0001 ||
@@ -740,21 +740,21 @@ svg_netstate_transform (gerbv_netstate_t *state)
 		t += ',';
 		svg_fmt_coord (t, state->offsetB);
 		t += ") ";
-		hasTransform = TRUE;
+		hasTransform = true;
 	}
 
 	switch (state->mirrorState) {
 	case GERBV_MIRROR_STATE_FLIPA:
 		t += "scale(-1,1) ";
-		hasTransform = TRUE;
+		hasTransform = true;
 		break;
 	case GERBV_MIRROR_STATE_FLIPB:
 		t += "scale(1,-1) ";
-		hasTransform = TRUE;
+		hasTransform = true;
 		break;
 	case GERBV_MIRROR_STATE_FLIPAB:
 		t += "scale(-1,-1) ";
-		hasTransform = TRUE;
+		hasTransform = true;
 		break;
 	default:
 		break;
@@ -762,7 +762,7 @@ svg_netstate_transform (gerbv_netstate_t *state)
 
 	if (state->axisSelect == GERBV_AXIS_SELECT_SWAPAB) {
 		t += "rotate(270) scale(1,-1) ";
-		hasTransform = TRUE;
+		hasTransform = true;
 	}
 
 	if (!hasTransform) {
@@ -784,23 +784,23 @@ svg_netstate_transform (gerbv_netstate_t *state)
 static void
 svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 		gerbv_user_transformation_t transform,
-		gdouble color_r, gdouble color_g, gdouble color_b)
+		double color_r, double color_g, double color_b)
 {
 	gerbv_net_t *net;
 	gerbv_netstate_t *oldState;
 	gerbv_layer_t *oldLayer;
-	gboolean invertPolarity = FALSE;
-	gdouble scaleX = transform.scaleX;
-	gdouble scaleY = transform.scaleY;
-	gint stateGroupOpen = 0;
-	gint layerGroupOpen = 0;
+	bool invertPolarity = false;
+	double scaleX = transform.scaleX;
+	double scaleY = transform.scaleY;
+	int stateGroupOpen = 0;
+	int layerGroupOpen = 0;
 
 	/* The fill class for this layer's color */
-	const gchar *darkFillClass = svg_style_register_fill (ctx,
+	const char *darkFillClass = svg_style_register_fill (ctx,
 		color_r, color_g, color_b);
-	const gchar *clearFillClass = svg_style_register_fill (ctx,
+	const char *clearFillClass = svg_style_register_fill (ctx,
 		ctx->bg_r, ctx->bg_g, ctx->bg_b);
-	const gchar *currentFillClass;
+	const char *currentFillClass;
 
 	if (transform.mirrorAroundX)
 		scaleY *= -1;
@@ -947,8 +947,8 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 			/* Handle knockout areas */
 			gerbv_knockout_t *ko = &net->layer->knockout;
-			if (ko->firstInstance == TRUE) {
-				const gchar *koClass;
+			if (ko->firstInstance == true) {
+				const char *koClass;
 
 				if (ko->polarity == GERBV_POLARITY_CLEAR) {
 					koClass = clearFillClass;
@@ -1019,18 +1019,18 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 		/* Step and repeat */
 		gerbv_step_and_repeat_t *sr = &net->layer->stepAndRepeat;
 
-		for (gint ix = 0; ix < sr->X; ix++) {
-			for (gint iy = 0; iy < sr->Y; iy++) {
-				gdouble sr_x = ix * sr->dist_X;
-				gdouble sr_y = iy * sr->dist_Y;
+		for (int ix = 0; ix < sr->X; ix++) {
+			for (int iy = 0; iy < sr->Y; iy++) {
+				double sr_x = ix * sr->dist_X;
+				double sr_y = iy * sr->dist_Y;
 
-				gdouble x1 = net->start_x + sr_x;
-				gdouble y1 = net->start_y + sr_y;
-				gdouble x2 = net->stop_x + sr_x;
-				gdouble y2 = net->stop_y + sr_y;
+				double x1 = net->start_x + sr_x;
+				double y1 = net->start_y + sr_y;
+				double x2 = net->stop_x + sr_x;
+				double y2 = net->stop_y + sr_y;
 
 				/* Determine if we're in clear mode */
-				gboolean isClearOp =
+				bool isClearOp =
 					((net->layer->polarity == GERBV_POLARITY_CLEAR)
 					 ^ invertPolarity);
 
@@ -1053,9 +1053,9 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 				case GERBV_APERTURE_STATE_ON: {
 					/* Stroke operations */
 					gerbv_aperture_t *ap = image->aperture[net->aperture];
-					gdouble lineWidth = ap->parameter[0];
-					const gchar *strokeClass;
-					gint linecap;
+					double lineWidth = ap->parameter[0];
+					const char *strokeClass;
+					int linecap;
 
 					switch (net->interpolation) {
 					case GERBV_INTERPOLATION_LINEARx1:
@@ -1090,9 +1090,9 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						case GERBV_APTYPE_RECTANGLE: {
 							/* Rectangle stroke draws a filled polygon */
-							gdouble dx = ap->parameter[0] / 2.0;
-							gdouble dy = ap->parameter[1] / 2.0;
-							const gchar *cls;
+							double dx = ap->parameter[0] / 2.0;
+							double dy = ap->parameter[1] / 2.0;
+							const char *cls;
 
 							if (x1 > x2) dx = -dx;
 							if (y1 > y2) dy = -dy;
@@ -1158,27 +1158,27 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 						if (!net->cirseg)
 							break;
 
-						gdouble cp_x = net->cirseg->cp_x + sr_x;
-						gdouble cp_y = net->cirseg->cp_y + sr_y;
-						gdouble a1 = net->cirseg->angle1;
-						gdouble a2 = net->cirseg->angle2;
-						gdouble rw = net->cirseg->width / 2.0;
-						gdouble rh = net->cirseg->height / 2.0;
+						double cp_x = net->cirseg->cp_x + sr_x;
+						double cp_y = net->cirseg->cp_y + sr_y;
+						double a1 = net->cirseg->angle1;
+						double a2 = net->cirseg->angle2;
+						double rw = net->cirseg->width / 2.0;
+						double rh = net->cirseg->height / 2.0;
 
 						/* Start point from angle1 */
-						gdouble sx = cp_x + rw * cos (DEG2RAD(a1));
-						gdouble sy = cp_y + rh * sin (DEG2RAD(a1));
+						double sx = cp_x + rw * cos (DEG2RAD(a1));
+						double sy = cp_y + rh * sin (DEG2RAD(a1));
 						/* End point from angle2 */
-						gdouble ex = cp_x + rw * cos (DEG2RAD(a2));
-						gdouble ey = cp_y + rh * sin (DEG2RAD(a2));
+						double ex = cp_x + rw * cos (DEG2RAD(a2));
+						double ey = cp_y + rh * sin (DEG2RAD(a2));
 
-						gint sweep, large_arc;
+						int sweep, large_arc;
 						if (a2 > a1) {
-							gdouble delta = a2 - a1;
+							double delta = a2 - a1;
 							sweep = 1;
 							large_arc = (delta > 180.0) ? 1 : 0;
 						} else {
-							gdouble delta = a1 - a2;
+							double delta = a1 - a2;
 							sweep = 0;
 							large_arc = (delta > 180.0) ? 1 : 0;
 						}
@@ -1217,8 +1217,8 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 				case GERBV_APERTURE_STATE_FLASH: {
 					gerbv_aperture_t *ap = image->aperture[net->aperture];
-					gdouble *p = ap->parameter;
-					const gchar *cls;
+					double *p = ap->parameter;
+					const char *cls;
 
 					if (isClearOp)
 						cls = clearFillClass;
@@ -1239,7 +1239,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						/* Aperture hole */
 						if (p[1] > 0) {
-							const gchar *holeCls = isClearOp ?
+							const char *holeCls = isClearOp ?
 								currentFillClass : clearFillClass;
 
 							if (p[2] > 0) {
@@ -1285,7 +1285,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						/* Aperture hole */
 						if (p[2] > 0) {
-							const gchar *holeCls = isClearOp ?
+							const char *holeCls = isClearOp ?
 								currentFillClass : clearFillClass;
 
 							if (p[3] > 0) {
@@ -1321,8 +1321,8 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 							"<path class=\"%s\" d=\"", cls);
 
 						if (p[0] < p[1]) {
-							gdouble r = p[0] / 2.0;
-							gdouble hs = (p[1] - p[0]) / 2.0;
+							double r = p[0] / 2.0;
+							double hs = (p[1] - p[0]) / 2.0;
 
 							ctx->body += "M ";
 							svg_fmt_xy (ctx->body, x2 + r, y2 + hs);
@@ -1341,8 +1341,8 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 							ctx->body += " 0 1,0 ";
 							svg_fmt_xy (ctx->body, x2 + r, y2 - hs);
 						} else {
-							gdouble r = p[1] / 2.0;
-							gdouble hs = (p[0] - p[1]) / 2.0;
+							double r = p[1] / 2.0;
+							double hs = (p[0] - p[1]) / 2.0;
 
 							ctx->body += "M ";
 							svg_fmt_xy (ctx->body, x2 + hs, y2 + r);
@@ -1366,7 +1366,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						/* Aperture hole */
 						if (p[2] > 0) {
-							const gchar *holeCls = isClearOp ?
+							const char *holeCls = isClearOp ?
 								currentFillClass : clearFillClass;
 
 							if (p[3] > 0) {
@@ -1396,18 +1396,18 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 						break;
 					}
 					case GERBV_APTYPE_POLYGON: {
-						gint n = (gint)p[1];
-						gdouble rot = DEG2RAD(p[2]);
+						int n = (int)p[1];
+						double rot = DEG2RAD(p[2]);
 
 						svg_indent (ctx->body, ctx->indent);
 						ctx->body += gerbv_format(
 							"<polygon class=\"%s\" points=\"", cls);
 
-						for (gint i = 0; i < n; i++) {
-							gdouble angle = rot +
-								((gdouble)i) * 2.0 * M_PI / n;
-							gdouble px = x2 + cos (angle) * p[0] / 2.0;
-							gdouble py = y2 + sin (angle) * p[0] / 2.0;
+						for (int i = 0; i < n; i++) {
+							double angle = rot +
+								((double)i) * 2.0 * M_PI / n;
+							double px = x2 + cos (angle) * p[0] / 2.0;
+							double py = y2 + sin (angle) * p[0] / 2.0;
 
 							if (i > 0)
 								ctx->body += ' ';
@@ -1419,7 +1419,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						/* Aperture hole */
 						if (p[3] > 0) {
-							const gchar *holeCls = isClearOp ?
+							const char *holeCls = isClearOp ?
 								currentFillClass : clearFillClass;
 
 							if (p[4] > 0) {
@@ -1459,7 +1459,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						svg_draw_amacro (ctx, currentFillClass,
 							ap->simplified,
-							(gint)p[0]);
+							(int)p[0]);
 
 						ctx->indent--;
 						svg_indent (ctx->body, ctx->indent);
@@ -1526,8 +1526,8 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 void
 export_svg_render_project (gerbv_project_t *project,
 		gerbv_render_info_t *renderInfo,
-		const gchar *filename,
-		gboolean exportLayersAsSvgLayers)
+		const char *filename,
+		bool exportLayersAsSvgLayers)
 {
 	svg_writer_ctx_t ctx = {};
 	gerbv_color_t *bg = &project->background;
@@ -1537,24 +1537,24 @@ export_svg_render_project (gerbv_project_t *project,
 	ctx.indent = 1;
 
 	/* Background color (normalized to 0..1) */
-	ctx.bg_r = (gdouble)bg->red / G_MAXUINT16;
-	ctx.bg_g = (gdouble)bg->green / G_MAXUINT16;
-	ctx.bg_b = (gdouble)bg->blue / G_MAXUINT16;
+	ctx.bg_r = (double)bg->red / G_MAXUINT16;
+	ctx.bg_g = (double)bg->green / G_MAXUINT16;
+	ctx.bg_b = (double)bg->blue / G_MAXUINT16;
 
 	/* Global transform: replicate gerbv_render_cairo_set_scale_and_translation */
-	gdouble translateX = renderInfo->lowerLeftX * renderInfo->scaleFactorX;
-	gdouble translateY = renderInfo->lowerLeftY * renderInfo->scaleFactorY;
+	double translateX = renderInfo->lowerLeftX * renderInfo->scaleFactorX;
+	double translateY = renderInfo->lowerLeftY * renderInfo->scaleFactorY;
 
 	/* Render each visible layer (back to front, matching Cairo path) */
-	for (gint i = project->last_loaded; i >= 0; i--) {
+	for (int i = project->last_loaded; i >= 0; i--) {
 		gerbv_fileinfo_t *fileInfo = project->file[i];
 
 		if (fileInfo == NULL || !fileInfo->isVisible)
 			continue;
 
-		gdouble lr = (gdouble)fileInfo->color.red / G_MAXUINT16;
-		gdouble lg = (gdouble)fileInfo->color.green / G_MAXUINT16;
-		gdouble lb = (gdouble)fileInfo->color.blue / G_MAXUINT16;
+		double lr = (double)fileInfo->color.red / G_MAXUINT16;
+		double lg = (double)fileInfo->color.green / G_MAXUINT16;
+		double lb = (double)fileInfo->color.blue / G_MAXUINT16;
 
 		if (exportLayersAsSvgLayers) {
 			std::string labelEscaped = gerbv_xml_escape (

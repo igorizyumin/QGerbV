@@ -32,9 +32,6 @@
 #include <stdio.h>
 
 #include <string>
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 typedef struct file {
     FILE *fd;     /* File descriptor */

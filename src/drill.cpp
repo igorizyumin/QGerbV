@@ -85,7 +85,7 @@ typedef struct drill_pattern_entry {
     double prev_x;      /* start point for route segments */
     double prev_y;
     int tool;
-    gboolean is_route;  /* FALSE = drill hole, TRUE = route segment */
+    bool is_route;  /* false = drill hole, true = route segment */
 } drill_pattern_entry_t;
 
 typedef struct drill_state {
@@ -125,7 +125,7 @@ typedef struct drill_state {
 
     /* Routing mode state (G00/G01 + M15/M16/M17) */
     drill_g_code_t route_mode;  /* DRILL_G_DRILL (default), DRILL_G_ROUT, or DRILL_G_LINEARMOVE */
-    gboolean       tool_down;   /* TRUE after M15, FALSE after M16/M17 */
+    bool       tool_down;   /* true after M15, false after M16/M17 */
 
     /* Arc center offsets for G02/G03 (I/J values, relative to start) */
     double delta_cp_x;
@@ -133,16 +133,16 @@ typedef struct drill_state {
 
     /* Arc radius for G02/G03 (A value) — alternative to I/J */
     double   arc_radius;
-    gboolean found_arc_radius;
+    bool found_arc_radius;
 
     /* Pattern recording state (M25/M01/M02) */
-    gboolean in_pattern;
+    bool in_pattern;
     std::vector<drill_pattern_entry_t> pattern_buffer;   /* Array of drill_pattern_entry_t */
 
     /* Axis transform state (M70/M80/M90) — toggles */
-    gboolean swap_axis;   /* M70 */
-    gboolean mirror_x;    /* M80 */
-    gboolean mirror_y;    /* M90 */
+    bool swap_axis;   /* M70 */
+    bool mirror_x;    /* M80 */
+    bool mirror_y;    /* M90 */
 
 } drill_state_t;
 
@@ -180,7 +180,7 @@ static gerbv_net_t *drill_add_circle_segment(gerbv_image_t *image,
 				gerbv_net_t *curr_net,
 				double start_x, double start_y,
 				double center_x, double center_y,
-				gboolean cw);
+				bool cw);
 static double read_double(gerb_file_t *fd, number_fmt_t fmt,
 				gerbv_omit_zeros_t omit_zeros, int decimals);
 static void eat_line(gerb_file_t *fd);
@@ -485,7 +485,7 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
 	    delta_cp_y = cp_y - start_y;
 	}
 
-	state->found_arc_radius = FALSE;
+	state->found_arc_radius = false;
     }
 
     curr_net->start_x = start_x;
@@ -498,7 +498,7 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
     curr_net->interpolation = cw ? GERBV_INTERPOLATION_CW_CIRCULAR
 				 : GERBV_INTERPOLATION_CCW_CIRCULAR;
 
-    curr_net->cirseg = g_new0(gerbv_cirseg_t, 1);
+    curr_net->cirseg = new gerbv_cirseg_t{};
     if (curr_net->cirseg == NULL)
 	GERB_FATAL_ERROR("malloc cirseg failed in %s()", __FUNCTION__);
 
@@ -568,7 +568,7 @@ static gerbv_net_t *
 drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
 	gerbv_drill_stats_t *stats, gerbv_net_t *curr_net,
 	double start_x, double start_y,
-	double center_x, double center_y, gboolean cw)
+	double center_x, double center_y, bool cw)
 {
     gerbv_render_size_t *bbox;
     double r, tool_r;
@@ -605,7 +605,7 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
 				 : GERBV_INTERPOLATION_CCW_CIRCULAR;
 
     /* Populate cirseg for full 360 degree circle */
-    curr_net->cirseg = g_new0(gerbv_cirseg_t, 1);
+    curr_net->cirseg = new gerbv_cirseg_t{};
     if (curr_net->cirseg == NULL)
 	GERB_FATAL_ERROR("malloc cirseg failed in %s()", __FUNCTION__);
 
@@ -654,7 +654,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
     gerbv_net_t *curr_net = NULL;
     gerbv_HID_Attribute *hid_attrs;
     int read;
-    gboolean parsing_done = FALSE;
+    bool parsing_done = false;
     gerbv_drill_stats_t *stats;
     std::string tmps;
     unsigned int file_line = 1;
@@ -710,7 +710,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	GERB_FATAL_ERROR("malloc state failed in %s()", __FUNCTION__);
     }
 
-    image->format = g_new0(gerbv_format_t, 1);
+    image->format = new gerbv_format_t{};
     if (image->format == NULL) {
 	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
     }
@@ -848,7 +848,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    case DRILL_G_DRILL :
 		/* Drill mode - reset routing state */
 		state->route_mode = DRILL_G_DRILL;
-		state->tool_down = FALSE;
+		state->tool_down = false;
 		break;
 
 	    case DRILL_G_ROUT :         /* G00 - rapid positioning */
@@ -1147,12 +1147,12 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			tmps.c_str(), file_line, fd->filename.c_str());
 		break;
 	    case DRILL_M_PATTERN:    /* M25 — begin pattern recording */
-		state->in_pattern = TRUE;
+		state->in_pattern = true;
 		state->pattern_buffer.clear();
 		break;
 
 	    case DRILL_M_PATTERNEND:    /* M01 — end pattern recording */
-		state->in_pattern = FALSE;
+		state->in_pattern = false;
 		break;
 
 	    case DRILL_M_REPEATPATTERNOFFSET: {    /* M02 — repeat pattern at offset */
@@ -1179,7 +1179,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		    double save_y = state->curr_y;
 		    saved_tool = state->current_tool;
 
-		    for (guint i = 0; i < state->pattern_buffer.size(); i++) {
+		    for (unsigned int i = 0; i < state->pattern_buffer.size(); i++) {
 			drill_pattern_entry_t *e = &state->pattern_buffer[i];
 			state->current_tool = e->tool;
 			state->curr_x = e->x + offset_x;
@@ -1208,11 +1208,11 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 	    case DRILL_M_ZAXISROUTEPOSITIONDEPTHCTRL: /* M14 */
 	    case DRILL_M_ZAXISROUTEPOSITION:          /* M15 */
-		state->tool_down = TRUE;
+		state->tool_down = true;
 		break;
 	    case DRILL_M_RETRACTCLAMPING:             /* M16 */
 	    case DRILL_M_RETRACTNOCLAMPING:           /* M17 */
-		state->tool_down = FALSE;
+		state->tool_down = false;
 		break;
 
 	    case DRILL_M_SWAPAXIS:                    /* M70 */
@@ -1232,7 +1232,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		[[fallthrough]];
 
 	    case DRILL_M_ENDREWIND :
-		parsing_done = TRUE;
+		parsing_done = true;
 		break;
 
 	    case DRILL_M_UNKNOWN:
@@ -1345,7 +1345,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
 			state->curr_x, state->curr_y,
-			0, 0, state->current_tool, FALSE
+			0, 0, state->current_tool, false
 		    };
 		    state->pattern_buffer.push_back(entry);
 		}
@@ -1364,7 +1364,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	case 'T':
 	    drill_parse_T_code(fd, state, image, file_line);
 	    state->route_mode = DRILL_G_DRILL;
-	    state->tool_down = FALSE;
+	    state->tool_down = false;
 	    state->delta_cp_x = 0;
 	    state->delta_cp_y = 0;
 	    break;
@@ -1395,7 +1395,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		/* Routing mode, tool up: reposition only, no geometry */
 		state->delta_cp_x = 0;
 		state->delta_cp_y = 0;
-		state->found_arc_radius = FALSE;
+		state->found_arc_radius = false;
 		break;
 	    }
 
@@ -1406,7 +1406,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			curr_net, prev_x, prev_y);
 		state->delta_cp_x = 0;
 		state->delta_cp_y = 0;
-		state->found_arc_radius = FALSE;
+		state->found_arc_radius = false;
 	    } else if ((state->route_mode == DRILL_G_LINEARMOVE ||
 		 state->route_mode == DRILL_G_ROUT) && state->tool_down) {
 		/* Routing mode, tool down: create line segment */
@@ -1415,7 +1415,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
 			state->curr_x, state->curr_y,
-			prev_x, prev_y, state->current_tool, TRUE
+			prev_x, prev_y, state->current_tool, true
 		    };
 		    state->pattern_buffer.push_back(entry);
 		}
@@ -1425,7 +1425,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
 			state->curr_x, state->curr_y,
-			0, 0, state->current_tool, FALSE
+			0, 0, state->current_tool, false
 		    };
 		    state->pattern_buffer.push_back(entry);
 		}
@@ -1553,10 +1553,10 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 /* -------------------------------------------------------------- */
 /*
  * Checks for signs that this is a drill file
- * Returns TRUE if it is, FALSE if not.
+ * Returns true if it is, false if not.
  */
-gboolean
-drill_file_p(gerb_file_t *fd, gboolean *returnFoundBinary)
+bool
+drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 {
     char tbuf[MAXL];
     char *buf = tbuf;
@@ -1566,27 +1566,27 @@ drill_file_p(gerb_file_t *fd, gboolean *returnFoundBinary)
     int zero = 48; /* ascii 0 */
     int nine = 57; /* ascii 9 */
     int i;
-    gboolean found_binary = FALSE;
-    gboolean found_M48 = FALSE;
-    gboolean found_M30 = FALSE;
-    gboolean found_percent = FALSE;
-    gboolean found_T = FALSE;
-    gboolean found_X = FALSE;
-    gboolean found_Y = FALSE;
-    gboolean end_comments=FALSE;
+    bool found_binary = false;
+    bool found_M48 = false;
+    bool found_M30 = false;
+    bool found_percent = false;
+    bool found_T = false;
+    bool found_X = false;
+    bool found_Y = false;
+    bool end_comments=false;
  
     while (fgets(tbuf, MAXL, fd->fd) != NULL) {
 	len = strlen(tbuf);
 	buf = tbuf;
 	/* check for comments at top of file.  */
 	if(!end_comments){
-		if(g_strstr_len(buf, len, ";")!=NULL){/* comments at top of file  */
+		if(strstr(buf, ";")!=NULL){/* comments at top of file  */
 			for (i = 0; i < len-1; ++i) {
 				if (buf[i] == '\n'
 				&&  buf[i+1] != ';'
 				&&  buf[i+1] != '\r'
 				&&  buf[i+1] != '\n') {
-					end_comments = TRUE;
+					end_comments = true;
 					/* Set rest of parser to end of
 					 * comments */
 					buf = &tbuf[i+1];
@@ -1597,7 +1597,7 @@ drill_file_p(gerb_file_t *fd, gboolean *returnFoundBinary)
 				continue;
 			}
 		} else {
-			end_comments=TRUE;
+			end_comments=true;
 		}
 	}
 
@@ -1607,51 +1607,51 @@ drill_file_p(gerb_file_t *fd, gboolean *returnFoundBinary)
 	for (i = 0; i < len; i++) {
 	    ascii = (int) buf[i];
 	    if ((ascii > 128) || (ascii < 0)) {
-		found_binary = TRUE;
+		found_binary = true;
 	    }
 	}
 
 	/* Check for M48 = start of drill header */
-	if (g_strstr_len(buf, len, "M48")) {
-	    found_M48 = TRUE; 
+	if (strstr(buf, "M48")) {
+	    found_M48 = true; 
 	}
 
 	/* Check for M30 = end of drill program */
-	if (g_strstr_len(buf, len, "M30")) {
+	if (strstr(buf, "M30")) {
 	    if (found_percent) {
-		found_M30 = TRUE; /* Found M30 after % = good */
+		found_M30 = true; /* Found M30 after % = good */
 	    }
 	}
 
 	/* Check for % on its own line at end of header */
-	if ((letter = g_strstr_len(buf, len, "%")) != NULL) {
+	if ((letter = strstr(buf, "%")) != NULL) {
 	    if ((letter[1] ==  '\r') || (letter[1] ==  '\n')) {
-		found_percent = TRUE;
+		found_percent = true;
 	    }
 	}
 
 	/* Check for T<number> */
-	if ((letter = g_strstr_len(buf, len, "T")) != NULL) {
+	if ((letter = strstr(buf, "T")) != NULL) {
 	    if (!found_T && (found_X || found_Y)) {
-		found_T = FALSE;  /* Found first T after X or Y */
+		found_T = false;  /* Found first T after X or Y */
 	    } else {
 		if (isdigit( (int) letter[1])) { /* verify next char is digit */
-		    found_T = TRUE;
+		    found_T = true;
 		}
 	    }
 	}
 
 	/* look for X<number> or Y<number> */
-	if ((letter = g_strstr_len(buf, len, "X")) != NULL) {
+	if ((letter = strstr(buf, "X")) != NULL) {
 	    ascii = (int) letter[1]; /* grab char after X */
 	    if ((ascii >= zero) && (ascii <= nine)) {
-		found_X = TRUE;
+		found_X = true;
 	    }
 	}
-	if ((letter = g_strstr_len(buf, len, "Y")) != NULL) {
+	if ((letter = strstr(buf, "Y")) != NULL) {
 	    ascii = (int) letter[1]; /* grab char after Y */
 	    if ((ascii >= zero) && (ascii <= nine)) {
-		found_Y = TRUE;
+		found_Y = true;
 	    }
 	}
     } /* while (fgets(buf, MAXL, fd->fd) */
@@ -1662,13 +1662,13 @@ drill_file_p(gerb_file_t *fd, gboolean *returnFoundBinary)
     /* Now form logical expression determining if this is a drill file */
     if ( ((found_X || found_Y) && found_T) &&
 	 (found_M48 || (found_percent && found_M30)) ) {
-	return TRUE;
+	return true;
     } else if (found_M48 && found_percent && found_M30) {
 	/* Pathological case of drill file with valid header
 	   and EOF but no drill XY locations. */
-	return TRUE;
+	return true;
     } else {
-	return FALSE;
+	return false;
     }
 } /* drill_file_p */
 
@@ -1682,7 +1682,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 			gerbv_image_t *image, unsigned int file_line)
 {
     int tool_num;
-    gboolean done = FALSE;
+    bool done = false;
     int temp;
     double size;
     gerbv_drill_stats_t *stats = image->drill_stats;
@@ -1823,7 +1823,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 		    }
 		} else {
 		    apert = image->aperture[tool_num] =
-						g_new0(gerbv_aperture_t, 1);
+						new gerbv_aperture_t{};
 		    if (apert == NULL) {
 			GERB_FATAL_ERROR("malloc tool failed in %s()",
 					__FUNCTION__);
@@ -1859,7 +1859,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	    /* Stop when finding anything but what's expected
 	       (and put it back) */
 	    gerb_ungetc(fd);
-	    done = TRUE;
+	    done = true;
 	    break;
 	}  /* switch((char)temp) */
 
@@ -1881,7 +1881,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     if (apert == NULL) {
         double dia;
 
-	apert = image->aperture[tool_num] = g_new0(gerbv_aperture_t, 1);
+	apert = image->aperture[tool_num] = new gerbv_aperture_t{};
 	if (apert == NULL) {
 	    GERB_FATAL_ERROR("malloc tool failed in %s()", __FUNCTION__);
 	}
@@ -2075,7 +2075,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
     }
 
     for (;;) {
-	gboolean found_junk = FALSE;
+	bool found_junk = false;
 
 	if (',' != gerb_fgetc(fd)) {
 	    gerb_ungetc(fd);
@@ -2088,7 +2088,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 	case 'T':
 	case 'L':
 	    if ('Z' != gerb_fgetc(fd)) {
-		found_junk = TRUE;
+		found_junk = true;
 		break;
 	    }
 
@@ -2135,7 +2135,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 	case '0':
 	    if ('0' != gerb_fgetc(fd)
 	    ||  '0' != gerb_fgetc(fd)) {
-		found_junk = TRUE;
+		found_junk = true;
 		break;
 	    }
 
@@ -2146,7 +2146,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 	    op[2] = '\0';
 	    if (EOF == op[0]
 	    ||  EOF == op[1]) {
-		found_junk = TRUE;
+		found_junk = true;
 		break;
 	    }
 
@@ -2155,7 +2155,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 		   two trailing 0s must follow */
 		if ('0' != gerb_fgetc(fd)
 		||  '0' != gerb_fgetc(fd)) {
-		    found_junk = TRUE;
+		    found_junk = true;
 		    break;
 		}
 
@@ -2169,14 +2169,14 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 	    }
 
 	    if (0 != strcmp(op, ".0")) {
-		found_junk = TRUE;
+		found_junk = true;
 		break;
 	    }
 
 	    /* Must be either FMT_000_000 or FMT_000_00, depending
 	     * on whether one or two 0s are following */
 	    if ('0' != gerb_fgetc(fd)) {
-		found_junk = TRUE;
+		found_junk = true;
 		break;
 	    }
 
@@ -2205,7 +2205,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 	    break;
 
 	default:
-	    found_junk = TRUE;
+	    found_junk = true;
 	    break;
 	}
 
@@ -2527,32 +2527,32 @@ drill_parse_coordinate(gerb_file_t *fd, char firstchar,
     gerbv_drill_stats_t *stats = image->drill_stats;
 
     double x = 0;
-    gboolean found_x = FALSE;
+    bool found_x = false;
     double y = 0;
-    gboolean found_y = FALSE;
+    bool found_y = false;
     double i_val = 0;
-    gboolean found_i = FALSE;
+    bool found_i = false;
     double j_val = 0;
-    gboolean found_j = FALSE;
+    bool found_j = false;
 
 
-    while (TRUE) {
+    while (true) {
       if (firstchar == 'X') {
         x = read_double(fd, state->number_format, image->format->omit_zeros, state->decimals);
-        found_x = TRUE;
+        found_x = true;
       } else if (firstchar == 'Y') {
         y = read_double(fd, state->number_format, image->format->omit_zeros, state->decimals);
-        found_y = TRUE;
+        found_y = true;
       } else if (firstchar == 'I') {
         i_val = read_double(fd, state->number_format, image->format->omit_zeros, state->decimals);
-        found_i = TRUE;
+        found_i = true;
       } else if (firstchar == 'J') {
         j_val = read_double(fd, state->number_format, image->format->omit_zeros, state->decimals);
-        found_j = TRUE;
+        found_j = true;
       } else if (firstchar == 'A') {
         state->arc_radius = read_double(fd, state->number_format,
                                         image->format->omit_zeros, state->decimals);
-        state->found_arc_radius = TRUE;
+        state->found_arc_radius = true;
       } else {
         gerb_ungetc(fd);
         break;
@@ -2563,7 +2563,7 @@ drill_parse_coordinate(gerb_file_t *fd, char firstchar,
     /* Apply axis transforms (M70/M80/M90) to raw parsed values */
     if (state->swap_axis) {
       double tmp = x;  x = y;  y = tmp;
-      gboolean ftmp = found_x;  found_x = found_y;  found_y = ftmp;
+      bool ftmp = found_x;  found_x = found_y;  found_y = ftmp;
     }
     if (state->mirror_x && found_x)
       x = -x;
@@ -2617,7 +2617,7 @@ new_state(void)
 	state->autod = 1;
 	state->decimals = 4;
 	state->route_mode = DRILL_G_DRILL;
-	state->tool_down = FALSE;
+	state->tool_down = false;
     }
 
     return state;
@@ -2634,15 +2634,15 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
     char temp[DRILL_READ_DOUBLE_SIZE];
     unsigned int i = 0;
     double result;
-    gboolean decimal_point = FALSE;
-    gboolean sign_prepend = FALSE;
+    bool decimal_point = false;
+    bool sign_prepend = false;
 
     memset(temp, 0, sizeof(temp));
 
     read = gerb_fgetc(fd);
     while(read != EOF && i < (DRILL_READ_DOUBLE_SIZE -1) &&
 	  (isdigit(read) || read == '.' || read == ',' || read == '+' || read == '-')) {
-      if(read == ',' || read == '.') decimal_point = TRUE;
+      if(read == ',' || read == '.') decimal_point = true;
       
       /*
        * FIXME -- if we are going to do this, don't we need a
@@ -2653,7 +2653,7 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
       }
 
 	if(read == '-' || read == '+') {
-	    sign_prepend = TRUE;
+	    sign_prepend = true;
 	}
 
       temp[i++] = (char)read;

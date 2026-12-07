@@ -31,10 +31,8 @@
 #include "config.h"
 #endif
 
-#include <glib.h>
 #include <math.h>
 
-#include <glib/gstdio.h>
 #include "gerbv.h"
 #include "common.h"
 
@@ -43,8 +41,8 @@
 #define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
 #define round(x) floor(x+0.5)
 
-gboolean
-gerbv_export_isel_drill_file_from_image (const gchar *filename, gerbv_image_t *inputImage,
+bool
+gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform) {
 	FILE *fd;
 	std::vector<int> apertureTable;
@@ -53,11 +51,11 @@ gerbv_export_isel_drill_file_from_image (const gchar *filename, gerbv_image_t *i
 	/* force gerbv to output decimals as dots (not commas for other locales) */
 	setlocale(LC_NUMERIC, "C");
 
-	if ((fd = g_fopen(filename, "w")) == NULL) {
+	if ((fd = fopen(filename, "w")) == NULL) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
 				filename);
 
-		return FALSE;
+		return false;
 	}
 
 	/* duplicate the image, cleaning it in the process */
@@ -120,7 +118,7 @@ gerbv_export_isel_drill_file_from_image (const gchar *filename, gerbv_image_t *i
 
 	/* write rest of image */
 
-	for (guint i=0; i<apertureTable.size(); i++) {
+	for (unsigned int i=0; i<apertureTable.size(); i++) {
 		int currentAperture=apertureTable[i];
 
 		/* write tool change */
@@ -160,5 +158,5 @@ gerbv_export_isel_drill_file_from_image (const gchar *filename, gerbv_image_t *i
 
 	/* return to the default locale */
 	setlocale(LC_NUMERIC, "");
-	return TRUE;
+	return true;
 }

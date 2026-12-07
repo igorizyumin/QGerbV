@@ -30,7 +30,6 @@
 #include "gerbv.h"
 
 #include <math.h>
-#include <glib/gstdio.h>
 
 #include "common.h"
 
@@ -41,7 +40,7 @@
 
 void
 export_rs274x_write_macro (FILE *fd, gerbv_aperture_t *currentAperture,
-			gint apertureNumber) {
+			int apertureNumber) {
 	gerbv_simplified_amacro_t *ls = currentAperture->simplified;
 
 	/* write the macro portion first */
@@ -114,12 +113,12 @@ export_rs274x_write_macro (FILE *fd, gerbv_aperture_t *currentAperture,
 void
 export_rs274x_write_apertures (FILE *fd, gerbv_image_t *image) {
 	gerbv_aperture_t *currentAperture;
-	gint numberOfRequiredParameters=0,numberOfOptionalParameters=0,i,j;
+	int numberOfRequiredParameters=0,numberOfOptionalParameters=0,i,j;
 	
 	/* the image should already have been cleaned by a duplicate_image call, so we can safely
 	   assume the aperture range is correct */
 	for (i=APERTURE_MIN; i<APERTURE_MAX; i++) {
-		gboolean writeAperture=TRUE;
+		bool writeAperture=true;
 		
 		currentAperture = image->aperture[i];
 		
@@ -153,10 +152,10 @@ export_rs274x_write_apertures (FILE *fd, gerbv_image_t *image) {
 				break;
 			case GERBV_APTYPE_MACRO:
 				export_rs274x_write_macro (fd, currentAperture, i);
-				writeAperture=FALSE;
+				writeAperture=false;
 				break;
 			default:
-				writeAperture=FALSE;
+				writeAperture=false;
 				break;
 		}
 		if (writeAperture) {
@@ -192,15 +191,15 @@ export_rs274x_write_state_change (gerbv_netstate_t *oldState, gerbv_netstate_t *
 
 }
 
-gboolean
-gerbv_export_rs274x_file_from_image (const gchar *filename, gerbv_image_t *inputImage,
+bool
+gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform)
 {
 	const double decimal_coeff = 1e6;
 	FILE *fd;
 	gerbv_netstate_t *oldState;
 	gerbv_layer_t *oldLayer;
-	gboolean insidePolygon=FALSE;
+	bool insidePolygon=false;
 	gerbv_user_transformation_t *thisTransform;
 
 	// force gerbv to output decimals as dots (not commas for other locales)
@@ -210,13 +209,13 @@ gerbv_export_rs274x_file_from_image (const gchar *filename, gerbv_image_t *input
 		thisTransform = transform;
 	} else {
 		static gerbv_user_transformation_t identityTransform =
-						{0,0,1,1,0,FALSE,FALSE,FALSE};
+						{0,0,1,1,0,false,false,false};
 		thisTransform = &identityTransform;
 	}
-	if ((fd = g_fopen(filename, "w")) == NULL) {
+	if ((fd = fopen(filename, "w")) == NULL) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
 				filename);
-		return FALSE;
+		return false;
 	}
 	
 	/* duplicate the image, cleaning it in the process */
@@ -284,7 +283,7 @@ gerbv_export_rs274x_file_from_image (const gchar *filename, gerbv_image_t *input
 	
 	/* write rest of image */
 	fprintf(fd, "G04 --Start main section--*\n");
-	gint currentAperture = 0;
+	int currentAperture = 0;
 	gerbv_net_t *currentNet;
 	
 	oldLayer = image->layers;
@@ -373,11 +372,11 @@ gerbv_export_rs274x_file_from_image (const gchar *filename, gerbv_image_t *input
 				break;
 			case GERBV_INTERPOLATION_PAREA_START:
 				fprintf(fd, "G36*\n");
-				insidePolygon = TRUE;
+				insidePolygon = true;
 				break;
 			case GERBV_INTERPOLATION_PAREA_END:
 				fprintf(fd, "G37*\n");
-				insidePolygon = FALSE;
+				insidePolygon = false;
 				break;
 			default:
 				break;
@@ -391,5 +390,5 @@ gerbv_export_rs274x_file_from_image (const gchar *filename, gerbv_image_t *input
 	
 	// return to the default locale
 	setlocale(LC_NUMERIC, "");
-	return TRUE;
+	return true;
 }

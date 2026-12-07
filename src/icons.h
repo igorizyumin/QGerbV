@@ -1,8 +1,7 @@
-#include <glib.h>
 
 /* Raw RGBA icon data. Kept free of GTK/GDK so any frontend can use it. */
 typedef struct icon {
-  gboolean has_alpha;
+  bool has_alpha;
   int bits_per_sample;
   int width;
   int height;

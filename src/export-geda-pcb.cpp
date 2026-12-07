@@ -27,7 +27,6 @@
 #include "gerbv.h"
 #include "common.h"
 
-#include <glib/gstdio.h>
 
 static void
 write_line(FILE *fd, gerbv_net_t *net, double thick,
@@ -101,8 +100,8 @@ write_polygon(FILE *fd, gerbv_net_t *net,
 	fprintf(fd, "\n\t)\n");
 }
 
-gboolean
-gerbv_export_geda_pcb_file_from_image(const gchar *file_name,
+bool
+gerbv_export_geda_pcb_file_from_image(const char *file_name,
 		gerbv_image_t *input_img,
 		gerbv_user_transformation_t *trans)
 {
@@ -113,9 +112,9 @@ gerbv_export_geda_pcb_file_from_image(const gchar *file_name,
 	double thick, len;
 	FILE *fd;
 
-	if ((fd = g_fopen(file_name, "w")) == NULL) {
+	if ((fd = fopen(file_name, "w")) == NULL) {
 		GERB_MESSAGE(_("Can't open file for writing: %s"), file_name);
-		return FALSE;
+		return false;
 	}
 
 	/* Output decimals as dots for all locales */
@@ -279,5 +278,5 @@ gerbv_export_geda_pcb_file_from_image(const gchar *file_name,
 
 	setlocale(LC_NUMERIC, "");	/* Return to the default locale */
 
-	return TRUE;
+	return true;
 }

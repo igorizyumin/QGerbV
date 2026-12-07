@@ -31,12 +31,8 @@
 
 #include "gerb_file.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 #include <stdio.h>
-#include <glib.h>
 
 typedef struct gerb_state {
     int curr_x;
@@ -55,7 +51,7 @@ typedef struct gerb_state {
     gerbv_netstate_t *state;
     int in_parea_fill;
     int mq_on;		/* Is multiquadrant circular iterpolation */
-    gboolean in_block;			/* Recording an aperture block */
+    bool in_block;			/* Recording an aperture block */
     int block_aperture_num;		/* D-code for the block */
     gerbv_net_t *block_netlist;		/* Block net list head */
     gerbv_net_t *saved_curr_net;	/* Saved main chain tail */
@@ -65,29 +61,26 @@ typedef struct gerb_state {
  * parse gerber file pointed to by fd
  */
 gerbv_image_t *parse_gerb(gerb_file_t *fd, const char *directoryPath);
-gboolean gerber_is_rs274x_p(gerb_file_t *fd, gboolean *returnFoundBinary);
-gboolean gerber_is_rs274d_p(gerb_file_t *fd);
+bool gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary);
+bool gerber_is_rs274d_p(gerb_file_t *fd);
 gerbv_net_t *
 gerber_create_new_net (gerbv_net_t *currentNet, gerbv_layer_t *layer, gerbv_netstate_t *state);
 
-gboolean
+bool
 gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,
-		gerbv_aperture_type_t apertureType, gdouble parameter1, gdouble parameter2);
+		gerbv_aperture_type_t apertureType, double parameter1, double parameter2);
 		
 void gerber_update_image_min_max (gerbv_render_size_t *boundingBox, double repeat_off_X,
 		double repeat_off_Y, gerbv_image_t* image);
 void gerber_update_min_and_max(gerbv_render_size_t *boundingBox,
-			  gdouble x, gdouble y, gdouble apertureSizeX1,
-			  gdouble apertureSizeX2,gdouble apertureSizeY1,
-			  gdouble apertureSizeY2);
+			  double x, double y, double apertureSizeX1,
+			  double apertureSizeX2,double apertureSizeY1,
+			  double apertureSizeY2);
 void calc_cirseg_mq(struct gerbv_net *net, int cw,
 		    double delta_cp_x, double delta_cp_y);
 
 const char *gerber_d_code_name(int d_code);
 const char *gerber_g_code_name(int g_code);
 const char *gerber_m_code_name(int m_code);
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* GERBER_H */

@@ -8,6 +8,7 @@
     \brief Implementation of the main window. */
 
 #include "MainWindow.h"
+#include <cstdint>
 
 #include "AnalyzeDialog.h"
 #include "BoardView.h"
@@ -59,7 +60,6 @@
 
 #include <ctime>
 #include <functional>
-#include <glib.h>
 
 namespace {
 
@@ -94,7 +94,7 @@ QIcon zoomGlyphIcon(const QString &kind)
     return QIcon(pixmap);
 }
 
-QColor layerColorToQColor(const gerbv_color_t &color, guint16 alpha)
+QColor layerColorToQColor(const gerbv_color_t &color, uint16_t alpha)
 {
     return QColor(qBound(0, color.red * 255 / G_MAXUINT16, 255),
                   qBound(0, color.green * 255 / G_MAXUINT16, 255),
@@ -104,9 +104,9 @@ QColor layerColorToQColor(const gerbv_color_t &color, guint16 alpha)
 
 gerbv_color_t qColorToLayerColor(const QColor &color)
 {
-    return gerbv_color_t {static_cast<guint16>(color.red() * 257),
-                          static_cast<guint16>(color.green() * 257),
-                          static_cast<guint16>(color.blue() * 257)};
+    return gerbv_color_t {static_cast<uint16_t>(color.red() * 257),
+                          static_cast<uint16_t>(color.green() * 257),
+                          static_cast<uint16_t>(color.blue() * 257)};
 }
 
 /// Suggested export name like visible_file_name(): first visible layer name,
@@ -1181,8 +1181,8 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
                              tr("No visible layers of this type."));
         return;
     }
-    gerbv_user_transformation_t identity = {0, 0, 1, 1, 0, FALSE, FALSE,
-                                            FALSE};
+    gerbv_user_transformation_t identity = {0, 0, 1, 1, 0, false, false,
+                                            false};
     const QByteArray name = filename.toUtf8();
     switch (type) {
     case gerbvExport::Type::Rs274x:
@@ -1203,11 +1203,11 @@ void MainWindow::toggleLayerVisibility(int index)
 {
     if (index == -2) {
         for (int i = 0; i <= m_project->last_loaded; ++i) {
-            m_project->file[i]->isVisible = TRUE;
+            m_project->file[i]->isVisible = true;
         }
     } else if (index == -3) {
         for (int i = 0; i <= m_project->last_loaded; ++i) {
-            m_project->file[i]->isVisible = FALSE;
+            m_project->file[i]->isVisible = false;
         }
     } else {
         const int row = index == -1 ? activeLayer() : index;
@@ -1326,7 +1326,7 @@ void MainWindow::layerColorRequested(int index)
     }
     const QColor color = dialog.selectedColor();
     file->color = qColorToLayerColor(color);
-    file->alpha = static_cast<guint16>(color.alpha() * 257);
+    file->alpha = static_cast<uint16_t>(color.alpha() * 257);
     refreshLayers();
 }
 
@@ -1560,7 +1560,7 @@ void benchmarkMode(gerbv_project_t *project, gerbv_render_info_t &renderInfo,
 void MainWindow::updateAlignPossibility()
 {
     gerbv_selection_info_t &sel = m_view->selection();
-    const guint count = selection_length(&sel);
+    const unsigned int count = selection_length(&sel);
     int ids[2] = {-1, -1};
     if (count == 2) {
         gerbv_selection_item_t si[2] = {
@@ -1770,7 +1770,7 @@ void MainWindow::showObjectProperties()
     }
 
     showMessagesPanel();
-    for (guint i = 0; i < selection_length(&sel); ++i) {
+    for (unsigned int i = 0; i < selection_length(&sel); ++i) {
         const gerbv_selection_item_t item =
             selection_get_item_by_index(&sel, i);
         const auto *net = static_cast<gerbv_net_t *>(item.net);
@@ -1830,7 +1830,7 @@ bool MainWindow::confirmDeleteObjects()
         return false;
     }
     if (dontAsk->isChecked()) {
-        m_project->check_before_delete = FALSE;
+        m_project->check_before_delete = false;
     }
     return true;
 }

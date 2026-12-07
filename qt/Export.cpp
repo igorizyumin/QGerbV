@@ -29,8 +29,8 @@ constexpr int kNumTypes =
 } // namespace
 
 /// The core API takes a non-const transformation pointer.
-gerbv_user_transformation_t kIdentityTransform = {0, 0, 1, 1, 0, FALSE,
-                                                 FALSE, FALSE};
+gerbv_user_transformation_t kIdentityTransform = {0, 0, 1, 1, 0, false,
+                                                 false, false};
 
 const char *typeName(Type type)
 {

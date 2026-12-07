@@ -26,6 +26,8 @@
     \ingroup libgerbv
 */
 
+#include <cassert>
+
 #include "gerbv.h"
 
 #include <stdlib.h>
@@ -43,12 +45,12 @@ typedef struct {
 } gerb_translation_entry_t;
 
 gerbv_image_t *
-gerbv_create_image(gerbv_image_t *image, const gchar *type)
+gerbv_create_image(gerbv_image_t *image, const char *type)
 {
     gerbv_destroy_image(image);
     
     /* Malloc space for image */
-    if (NULL == (image = g_new0(gerbv_image_t, 1))) {
+    if (NULL == (image = new gerbv_image_t{})) {
 	return NULL;
     }
 
@@ -76,7 +78,7 @@ gerbv_create_image(gerbv_image_t *image, const gchar *type)
     image->layers->polarity = GERBV_POLARITY_DARK;
     
     /* create our first netstate and fill with non-zero default values */
-    image->states = g_new0 (gerbv_netstate_t, 1);
+    image->states = new gerbv_netstate_t{};
     image->states->scaleA = 1;
     image->states->scaleB = 1;
 
@@ -116,7 +118,7 @@ gerbv_destroy_image(gerbv_image_t *image)
 	if (image->aperture[i] != NULL) {
 	    for (sam = image->aperture[i]->simplified; sam != NULL; ){
 	      sam2 = sam->next;
-	    	g_free (sam);
+	    	delete sam;
 	    	sam = sam2;
 	    }
 	    /* Free block aperture net list */
@@ -125,13 +127,13 @@ gerbv_destroy_image(gerbv_image_t *image)
 		while (bnet != NULL) {
 		    gerbv_net_t *bnext = bnet->next;
 		    if (bnet->cirseg)
-			g_free (bnet->cirseg);
+			delete bnet->cirseg;
 		    delete bnet;
 		    bnet = bnext;
 		}
 	    }
 
-	    g_free(image->aperture[i]);
+	    delete image->aperture[i];
 	    image->aperture[i] = NULL;
 	}
 
@@ -147,7 +149,7 @@ gerbv_destroy_image(gerbv_image_t *image)
      * Free format
      */
     if (image->format)
-	g_free(image->format);
+	delete image->format;
     
     /*
      * Free info
@@ -164,7 +166,7 @@ gerbv_destroy_image(gerbv_image_t *image)
 	tmp = net; 
 	net = net->next; 
 	if (tmp->cirseg != NULL) {
-	    g_free(tmp->cirseg);
+	    delete tmp->cirseg;
 	    tmp->cirseg = NULL;
 	}
 	delete tmp;
@@ -180,7 +182,7 @@ gerbv_destroy_image(gerbv_image_t *image)
     	gerbv_netstate_t *tempState = state;
     	
     	state = static_cast<gerbv_netstate_t *>(state->next);
-    	g_free (tempState);
+    	delete tempState;
     }
     gerbv_stats_destroy(image->gerbv_stats);
     gerbv_drill_stats_destroy(image->drill_stats);
@@ -188,7 +190,7 @@ gerbv_destroy_image(gerbv_image_t *image)
     /*
      * Free and reset the final image
      */
-    g_free(image);
+    delete image;
     image = NULL;
     
     return;
@@ -211,8 +213,8 @@ gerbv_image_verify(gerbv_image_t const* image)
     int error = GERB_IMAGE_OK;
     int i;
     gerbv_net_t *net;
-    gboolean needs_aperture = FALSE;
-    gboolean in_parea = FALSE;
+    bool needs_aperture = false;
+    bool in_parea = false;
 
     if (image->netlist == NULL) error |= GERB_IMAGE_MISSING_NETLIST;
     if (image->format == NULL)  error |= GERB_IMAGE_MISSING_FORMAT;
@@ -225,13 +227,13 @@ gerbv_image_verify(gerbv_image_t const* image)
     if (image->netlist != NULL) {
       for (net = image->netlist->next ; net != NULL; net = net->next) {
 	if (net->interpolation == GERBV_INTERPOLATION_PAREA_START)
-	    in_parea = TRUE;
+	    in_parea = true;
 	else if (net->interpolation == GERBV_INTERPOLATION_PAREA_END)
-	    in_parea = FALSE;
+	    in_parea = false;
 	else if (!in_parea &&
 		 (net->aperture_state == GERBV_APERTURE_STATE_ON ||
 		  net->aperture_state == GERBV_APERTURE_STATE_FLASH))
-	    needs_aperture = TRUE;
+	    needs_aperture = true;
       }
     }
 
@@ -322,7 +324,7 @@ gerbv_image_return_new_layer (gerbv_layer_t *previousLayer)
 
     previousLayer->next = newLayer;
     /* clear this boolean so we only draw the knockout once */
-    newLayer->knockout.firstInstance = FALSE;
+    newLayer->knockout.firstInstance = false;
     newLayer->name.clear();
     newLayer->next = NULL;
     
@@ -333,7 +335,7 @@ gerbv_image_return_new_layer (gerbv_layer_t *previousLayer)
 gerbv_netstate_t *
 gerbv_image_return_new_netstate (gerbv_netstate_t *previousState)
 {
-    gerbv_netstate_t *newState = g_new0 (gerbv_netstate_t, 1);
+    gerbv_netstate_t *newState = new gerbv_netstate_t{};
     
     *newState = *previousState;
     previousState->next = newState;
@@ -363,7 +365,7 @@ gerbv_image_duplicate_layer (gerbv_layer_t *oldLayer) {
 static gerbv_netstate_t *
 gerbv_image_duplicate_state (gerbv_netstate_t *oldState)
 {
-	gerbv_netstate_t *newState = g_new (gerbv_netstate_t, 1);
+	gerbv_netstate_t *newState = new gerbv_netstate_t;
 
 	*newState = *oldState;
 	newState->next = NULL;
@@ -373,7 +375,7 @@ gerbv_image_duplicate_state (gerbv_netstate_t *oldState)
 static gerbv_aperture_t *
 gerbv_image_duplicate_aperture (gerbv_aperture_t *oldAperture)
 {
-    gerbv_aperture_t *newAperture = g_new0 (gerbv_aperture_t,1);
+    gerbv_aperture_t *newAperture = new gerbv_aperture_t{};
     gerbv_simplified_amacro_t *simplifiedMacro, *tempSimplified;
 
     *newAperture = *oldAperture;
@@ -386,7 +388,7 @@ gerbv_image_duplicate_aperture (gerbv_aperture_t *oldAperture)
     /* copy any simplified macros over */
     tempSimplified = NULL;
     for (simplifiedMacro = oldAperture->simplified; simplifiedMacro != NULL; simplifiedMacro = simplifiedMacro->next) {
-	gerbv_simplified_amacro_t *newSimplified = g_new0 (gerbv_simplified_amacro_t,1);
+	gerbv_simplified_amacro_t *newSimplified = new gerbv_simplified_amacro_t{};
 	*newSimplified = *simplifiedMacro;
 	if (tempSimplified)
 	  tempSimplified->next = newSimplified;
@@ -415,7 +417,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 	gerbv_simplified_amacro_t *sam;
 	int *trans_apers = NULL; /* Transformed apertures */
 	int aper_last_id = 0;
-	guint	err_scale_circle = 0,
+	unsigned int	err_scale_circle = 0,
 		err_scale_line_macro = 0,
 		err_scale_poly_macro = 0,
 		err_scale_thermo_macro = 0,
@@ -448,7 +450,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 				break;
 		}
 
-		trans_apers = g_new (int, aper_last_id + 1);
+		trans_apers = new int[aper_last_id + 1];
 		/* Initialize trans_apers array */
 		for (int i = 0; i < aper_last_id + 1; i++)
 			trans_apers[i] = -1;
@@ -482,7 +484,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		*newNet = *currentNet;
 
 		if (currentNet->cirseg) {
-			newNet->cirseg = g_new (gerbv_cirseg_t, 1);
+			newNet->cirseg = new gerbv_cirseg_t;
 			*(newNet->cirseg) = *(currentNet->cirseg);
 		}
 
@@ -499,7 +501,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		lastNet = newNet;
 
 		/* Check if we need to translate the aperture number */
-		for (guint i = 0; i < translationTable.size(); i++) {
+		for (unsigned int i = 0; i < translationTable.size(); i++) {
 			gerb_translation_entry_t translationEntry;
 
 			translationEntry = translationTable[i];
@@ -866,13 +868,13 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 			err_unknown_macro_aperture),
 				err_unknown_macro_aperture);
 
-	g_free (trans_apers);
+	delete[] trans_apers;
 }
 
-gint
+int
 gerbv_image_find_existing_aperture_match (gerbv_aperture_t *checkAperture, gerbv_image_t *imageToSearch) {
     int i,j;
-    gboolean isMatch;
+    bool isMatch;
     
     for (i = 0; i < APERTURE_MAX; i++) {
 	if (imageToSearch->aperture[i] != NULL) {
@@ -880,10 +882,10 @@ gerbv_image_find_existing_aperture_match (gerbv_aperture_t *checkAperture, gerbv
 	      (imageToSearch->aperture[i]->simplified == NULL) &&
 	      (imageToSearch->aperture[i]->unit == checkAperture->unit)) {
 	    /* check all parameters match too */
-	    isMatch=TRUE;
+	    isMatch=true;
 	    for (j=0; j<APERTURE_PARAMETERS_MAX; j++){
 	      if (imageToSearch->aperture[i]->parameter[j] != checkAperture->parameter[j])
-	        isMatch = FALSE;
+	        isMatch = false;
 	    }
 	    if (isMatch)
 	      return i;
@@ -953,7 +955,7 @@ gerbv_image_copy_image (gerbv_image_t *sourceImage, gerbv_user_transformation_t 
     /* copy apertures over */
     for (i = 0; i < APERTURE_MAX; i++) {
 	if (sourceImage->aperture[i] != NULL) {
-	  gint existingAperture = gerbv_image_find_existing_aperture_match (sourceImage->aperture[i], destinationImage);
+	  int existingAperture = gerbv_image_find_existing_aperture_match (sourceImage->aperture[i], destinationImage);
 	  
 	  /* if we already have an existing aperture in the destination image that matches what
 	     we want, just use it instead */
@@ -991,7 +993,7 @@ void
 gerbv_image_delete_net (gerbv_net_t *currentNet) {
 	gerbv_net_t *tempNet;
 	
-	g_assert (currentNet);
+	assert (currentNet);
 	/* we have a match, so just zero out all the important data fields */
 	currentNet->aperture = 0;
 	currentNet->aperture_state = GERBV_APERTURE_STATE_OFF;
@@ -1018,8 +1020,8 @@ gerbv_image_delete_net (gerbv_net_t *currentNet) {
 }
 
 void
-gerbv_image_create_rectangle_object (gerbv_image_t *image, gdouble coordinateX,
-		gdouble coordinateY, gdouble width, gdouble height) {
+gerbv_image_create_rectangle_object (gerbv_image_t *image, double coordinateX,
+		double coordinateY, double width, double height) {
 	gerbv_net_t *currentNet;
 	
 	/* run through and find last net pointer */
@@ -1085,7 +1087,7 @@ gerbv_image_create_rectangle_object (gerbv_image_t *image, gdouble coordinateX,
 }
 
 gerbv_net_t *
-gerb_image_return_aperture_index (gerbv_image_t *image, gdouble lineWidth, int *apertureIndex){
+gerb_image_return_aperture_index (gerbv_image_t *image, double lineWidth, int *apertureIndex){
 	gerbv_net_t *currentNet;
 	gerbv_aperture_t *aperture=NULL;
 	int i;
@@ -1110,15 +1112,15 @@ gerb_image_return_aperture_index (gerbv_image_t *image, gdouble lineWidth, int *
 		if (!gerber_create_new_aperture (image, apertureIndex,
 				GERBV_APTYPE_CIRCLE, lineWidth, 0)) {
 			/* if we didn't succeed, then return */
-			return FALSE;
+			return false;
 		}
 	}
 	return currentNet;
 }
 
 void
-gerbv_image_create_arc_object (gerbv_image_t *image, gdouble centerX, gdouble centerY,
-		gdouble radius, gdouble startAngle, gdouble endAngle, gdouble lineWidth,
+gerbv_image_create_arc_object (gerbv_image_t *image, double centerX, double centerY,
+		double radius, double startAngle, double endAngle, double lineWidth,
 		gerbv_aperture_type_t apertureType) {
 	int apertureIndex;
 	gerbv_net_t *currentNet;
@@ -1138,16 +1140,16 @@ gerbv_image_create_arc_object (gerbv_image_t *image, gdouble centerX, gdouble ce
 	currentNet->start_y = centerY + (sin(DEG2RAD(startAngle)) * radius);
 	currentNet->stop_x = centerX + (cos(DEG2RAD(endAngle)) * radius);
 	currentNet->stop_y = centerY + (sin(DEG2RAD(endAngle)) * radius);
-	currentNet->cirseg = g_new0 (gerbv_cirseg_t,1);
+	currentNet->cirseg = new gerbv_cirseg_t{};
 	*(currentNet->cirseg) = cirSeg;
 	
-	gdouble angleDiff = currentNet->cirseg->angle2 - currentNet->cirseg->angle1;
-	gint i, steps = fabs(angleDiff);
+	double angleDiff = currentNet->cirseg->angle2 - currentNet->cirseg->angle1;
+	int i, steps = fabs(angleDiff);
 	for (i=0; i<=steps; i++){
-		gdouble tempX = currentNet->cirseg->cp_x + currentNet->cirseg->width / 2.0 *
+		double tempX = currentNet->cirseg->cp_x + currentNet->cirseg->width / 2.0 *
 				cos (DEG2RAD(currentNet->cirseg->angle1 +
 						(i*angleDiff)/steps));
-		gdouble tempY = currentNet->cirseg->cp_y + currentNet->cirseg->width / 2.0 *
+		double tempY = currentNet->cirseg->cp_y + currentNet->cirseg->width / 2.0 *
 				sin (DEG2RAD(currentNet->cirseg->angle1 +
 						(i*angleDiff)/steps));
 		gerber_update_min_and_max (&currentNet->boundingBox,
@@ -1160,8 +1162,8 @@ gerbv_image_create_arc_object (gerbv_image_t *image, gdouble centerX, gdouble ce
 }
 
 void
-gerbv_image_create_line_object (gerbv_image_t *image, gdouble startX, gdouble startY,
-		gdouble endX, gdouble endY, gdouble lineWidth, gerbv_aperture_type_t apertureType) {
+gerbv_image_create_line_object (gerbv_image_t *image, double startX, double startY,
+		double endX, double endY, double lineWidth, gerbv_aperture_type_t apertureType) {
 	int apertureIndex;
 	gerbv_net_t *currentNet;
 	
@@ -1194,11 +1196,11 @@ gerbv_image_create_line_object (gerbv_image_t *image, gdouble startX, gdouble st
 }
 
 void
-gerbv_image_create_window_pane_objects (gerbv_image_t *image, gdouble lowerLeftX,
-		gdouble lowerLeftY, gdouble width, gdouble height, gdouble areaReduction,
-		gint paneRows, gint paneColumns, gdouble paneSeparation){
+gerbv_image_create_window_pane_objects (gerbv_image_t *image, double lowerLeftX,
+		double lowerLeftY, double width, double height, double areaReduction,
+		int paneRows, int paneColumns, double paneSeparation){
 	int i,j;
-	gdouble startX,startY,boxWidth,boxHeight;
+	double startX,startY,boxWidth,boxHeight;
 	
 	startX = lowerLeftX + (areaReduction * width) / 2.0;
 	startY = lowerLeftY + (areaReduction * height) / 2.0;
@@ -1240,7 +1242,7 @@ gerbv_image_create_dummy_apertures (gerbv_image_t *parsed_image) {
 	/* run through and find last net pointer */
 	for (currentNet = parsed_image->netlist; currentNet->next; currentNet = currentNet->next){
 		if (parsed_image->aperture[currentNet->aperture] == NULL) {
-			parsed_image->aperture[currentNet->aperture] = g_new0 (gerbv_aperture_t, 1);
+			parsed_image->aperture[currentNet->aperture] = new gerbv_aperture_t{};
 			parsed_image->aperture[currentNet->aperture]->type = GERBV_APTYPE_CIRCLE;
 			parsed_image->aperture[currentNet->aperture]->parameter[0] = 0;
 			parsed_image->aperture[currentNet->aperture]->parameter[1] = 0;

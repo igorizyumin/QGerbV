@@ -29,7 +29,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <glib/gstdio.h>
 
 #include "common.h"
 #include "gerbv.h"

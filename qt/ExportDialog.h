@@ -29,7 +29,7 @@ public:
 
     QString fileName() const;
     gerbvExport::Options options() const;
-    /// TRUE when the "use Cairo SVG (legacy)" box was checked (SVG only);
+    /// true when the "use Cairo SVG (legacy)" box was checked (SVG only);
     /// caller applies it to the project.
     bool useCairoSvg() const;
 

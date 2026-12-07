@@ -32,9 +32,6 @@
 #include "gerb_stats.h"
 #include "drill_stats.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 /*
  * Function prototypes
@@ -70,8 +67,5 @@ gerbv_netstate_t *
 gerbv_image_return_new_netstate (gerbv_netstate_t *previousState);
 
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* GERB_IMAGE_H */

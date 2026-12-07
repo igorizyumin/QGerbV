@@ -9,9 +9,6 @@
     existing flag-based consumers (colors, prefixes) keep working after
     GLib is dropped from the library. */
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 enum gerbv_log_level {
     GERBV_LOG_ERROR = 1,
@@ -37,7 +34,6 @@ void gerbv_log_write(int level, const char *fmt, ...)
     ;
 
 #ifdef __cplusplus
-}
 
 /// printf-style formatting into a std::string.
 std::string gerbv_format(const char *fmt, ...)

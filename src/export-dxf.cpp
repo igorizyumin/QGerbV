@@ -74,8 +74,8 @@ enum insunits {
 
 extern "C"
 {
-gboolean
-gerbv_export_dxf_file_from_image(const gchar *file_name,
+bool
+gerbv_export_dxf_file_from_image(const char *file_name,
 		gerbv_image_t *input_img,
 		gerbv_user_transformation_t *trans)
 {
@@ -92,7 +92,7 @@ gerbv_export_dxf_file_from_image(const gchar *file_name,
 
 	if (dw == NULL) {
 		GERB_MESSAGE(_("Can't open file for writing: %s"), file_name);
-		return FALSE;
+		return false;
 	}
 
 	/* Output decimals as dots for all locales */
@@ -395,6 +395,6 @@ gerbv_export_dxf_file_from_image(const gchar *file_name,
 
 	setlocale(LC_NUMERIC, "");	/* Return to the default locale */
 
-	return TRUE;
+	return true;
 }
 } /* extern "C" */

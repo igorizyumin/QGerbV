@@ -13,6 +13,7 @@
     GUI. */
 
 #include "Export.h"
+#include <cstdint>
 #include "LogHub.h"
 #include "MainWindow.h"
 
@@ -313,13 +314,13 @@ int main(int argc, char *argv[])
             gerbv_destroy_project(project);
             return 1;
         }
-        project->background = gerbv_color_t {static_cast<guint16>(r * 257),
-                                             static_cast<guint16>(g * 257),
-                                             static_cast<guint16>(b * 257)};
+        project->background = gerbv_color_t {static_cast<uint16_t>(r * 257),
+                                             static_cast<uint16_t>(g * 257),
+                                             static_cast<uint16_t>(b * 257)};
     }
 
     if (parser.isSet(svgCairoOption)) {
-        project->use_cairo_svg = TRUE;
+        project->use_cairo_svg = true;
     }
 
     if (parser.isSet(toolsOption)) {

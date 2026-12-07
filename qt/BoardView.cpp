@@ -173,7 +173,7 @@ void BoardView::rebuildSelectionOverlay()
             || (!m_project->show_invisible_selection && !file->isVisible)) {
             continue;
         }
-        for (guint j = 0; j < selection_length(&m_selection); ++j) {
+        for (unsigned int j = 0; j < selection_length(&m_selection); ++j) {
             const gerbv_selection_item_t item =
                 selection_get_item_by_index(&m_selection, j);
             if (file->image != item.image) {
@@ -192,8 +192,8 @@ void BoardView::rebuildSelectionOverlay()
             cairo_set_source_rgba(layerCr, 1.0, 1.0, 1.0, 0.85);
             draw_image_to_cairo_target(layerCr, file->image, pixelWidth,
                                        DRAW_SELECTIONS, &m_selection,
-                                       &m_renderInfo, TRUE, file->transform,
-                                       TRUE);
+                                       &m_renderInfo, true, file->transform,
+                                       true);
             cairo_destroy(layerCr);
             break;
         }
@@ -384,7 +384,7 @@ int BoardView::deleteSelectedObjects()
         return 0;
     }
     int deleted = 0;
-    for (guint i = 0; i < selection_length(&m_selection);) {
+    for (unsigned int i = 0; i < selection_length(&m_selection);) {
         const gerbv_selection_item_t item =
             selection_get_item_by_index(&m_selection, i);
         gerbv_fileinfo_t *file = nullptr;
@@ -399,7 +399,7 @@ int BoardView::deleteSelectedObjects()
             ++i;
             continue;
         }
-        file->layer_dirty = TRUE;
+        file->layer_dirty = true;
         selection_clear_item_by_index(&m_selection, i);
         gerbv_image_delete_net(static_cast<gerbv_net_t *>(item.net));
         ++deleted;
@@ -456,7 +456,7 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
                                  / std::max(m_renderInfo.scaleFactorX,
                                             m_renderInfo.scaleFactorY),
         action == SELECTION_TOGGLE ? FIND_SELECTIONS_TOGGLE : FIND_SELECTIONS,
-        &m_selection, &m_renderInfo, TRUE, file->transform, TRUE);
+        &m_selection, &m_renderInfo, true, file->transform, true);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);
 
@@ -464,13 +464,13 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
     update();
     emit selectionChanged();
 
-    const guint count = selection_length(&m_selection);
+    const unsigned int count = selection_length(&m_selection);
     if (qEnvironmentVariableIsSet("GERBV_SELECTION_TRACE")) {
         fprintf(stderr, "  find: action=%d post=%d active=%d", int(action),
                 int(count), m_activeLayer);
         for (int i = 0; i <= m_project->last_loaded; ++i) {
             int n = 0;
-            for (guint k = 0; k < count; ++k) {
+            for (unsigned int k = 0; k < count; ++k) {
                 n += selection_get_item_by_index(&m_selection, k).image
                      == m_project->file[i]->image;
             }

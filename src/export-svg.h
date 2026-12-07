@@ -27,9 +27,6 @@
 #ifndef EXPORT_SVG_H
 #define EXPORT_SVG_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 #include "gerbv.h"
 
 #define SVG_MAX_STYLES 256
@@ -37,19 +34,19 @@ extern "C" {
 
 /** A unique fill/stroke style, emitted once in <style> and referenced by class name */
 typedef struct svg_style_class {
-	gdouble fill_r, fill_g, fill_b;
-	gdouble stroke_r, stroke_g, stroke_b;
-	gdouble stroke_width;
-	gint    stroke_linecap;       /* 0=butt, 1=round, 2=square */
-	gboolean has_fill;
-	gboolean has_stroke;
-	gchar   class_name[16];       /* "c0", "c1", ... */
+	double fill_r, fill_g, fill_b;
+	double stroke_r, stroke_g, stroke_b;
+	double stroke_width;
+	int    stroke_linecap;       /* 0=butt, 1=round, 2=square */
+	bool has_fill;
+	bool has_stroke;
+	char   class_name[16];       /* "c0", "c1", ... */
 } svg_style_class_t;
 
 /** Registry of all unique styles discovered during rendering */
 typedef struct svg_style_registry {
 	svg_style_class_t classes[SVG_MAX_STYLES];
-	gint count;
+	int count;
 } svg_style_registry_t;
 
 /** Main context for the custom SVG writer */
@@ -58,18 +55,15 @@ typedef struct svg_writer_ctx {
 	std::string            defs;       /* <defs> content: styles + aperture symbols */
 	svg_style_registry_t  styles;
 	gerbv_render_info_t  *renderInfo;
-	gint                  id_counter;
-	gdouble               bg_r, bg_g, bg_b;
-	gint                  indent;
+	int                  id_counter;
+	double               bg_r, bg_g, bg_b;
+	int                  indent;
 } svg_writer_ctx_t;
 
 /** Render the entire project to an optimized SVG file */
 void export_svg_render_project (gerbv_project_t *project,
 		gerbv_render_info_t *renderInfo,
-		const gchar *filename,
-		gboolean exportLayersAsSvgLayers);
+		const char *filename,
+		bool exportLayersAsSvgLayers);
 
-#ifdef __cplusplus
-}
-#endif
 #endif /* EXPORT_SVG_H */

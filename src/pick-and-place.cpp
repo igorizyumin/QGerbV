@@ -46,7 +46,7 @@ static void pnp_init_net(gerbv_net_t *net, gerbv_image_t *image,
 
 void gerb_transf_free(gerbv_transf_t *transf)
 {
-    g_free(transf);
+    delete transf;
 }
 
 
@@ -66,7 +66,7 @@ gerbv_transf_t* gerb_transf_new(void)
 {
     gerbv_transf_t *transf;
 
-    transf = g_new(gerbv_transf_t, 1);
+    transf = new gerbv_transf_t;
     gerb_transf_reset(transf);
 
     return transf;
@@ -236,7 +236,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
     double        tmp_x, tmp_y;
     gerbv_transf_t *tr_rot = gerb_transf_new();
     std::vector<PnpPartData> pnpParseDataArray;
-    gboolean foundValidDataRow = FALSE;
+    bool foundValidDataRow = false;
     /* Unit declaration for "PcbXY Version 1.0" files as exported by pcb */
     const char *def_unit_prefix = "# X,Y in ";
     
@@ -295,7 +295,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	ret = csv_row_parse(buf, MAXL,  buf0, MAXL, row, 11, ',',   CSV_QUOTES);
 
 	if (ret > 0) {
-	    foundValidDataRow = TRUE;
+	    foundValidDataRow = true;
 	} else {
 	    continue;
 	}
@@ -410,29 +410,29 @@ pick_and_place_parse_file(gerb_file_t *fd)
  *	------------------------------------------------------------------
  *	Description: Tries to parse the given file into a pick-and-place
  *		data set. If it fails to read any good rows, then returns
- *		FALSE, otherwise it returns TRUE.
+ *		false, otherwise it returns true.
  *	Notes: 
  *	------------------------------------------------------------------
  */
-gboolean
-pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
+bool
+pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
 {
     char buf[MAXL];
     int len = 0;
     int i;
     char *letter;
     char *tmp;
-    gboolean found_binary = FALSE;
-    gboolean found_G54 = FALSE;
-    gboolean found_M0 = FALSE;
-    gboolean found_M2 = FALSE;
-    gboolean found_G2 = FALSE;
-    gboolean found_ADD = FALSE;
-    gboolean found_comma = FALSE;
-    gboolean found_R = FALSE;
-    gboolean found_U = FALSE;
-    gboolean found_C = FALSE;
-    gboolean found_boardside = FALSE;
+    bool found_binary = false;
+    bool found_G54 = false;
+    bool found_M0 = false;
+    bool found_M2 = false;
+    bool found_G2 = false;
+    bool found_ADD = false;
+    bool found_comma = false;
+    bool found_R = false;
+    bool found_U = false;
+    bool found_C = false;
+    bool found_boardside = false;
 
     while (fgets(buf, MAXL, fd->fd) != NULL) {
 	len = strlen(buf);
@@ -443,67 +443,67 @@ pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
 	for (i = 0; i < len; i++) {
 	    if (!isprint((int) buf[i]) && (buf[i] != '\r') && 
                 (buf[i] != '\n') && (buf[i] != '\t')) {
-		found_binary = TRUE;
+		found_binary = true;
 	    }
 	}
 	
-	if ((tmp = g_strstr_len(buf, len, "G54")) && (tmp - buf < 2)) {
-	    found_G54 = TRUE;
+	if ((tmp = strstr(buf, "G54")) && (tmp - buf < 2)) {
+	    found_G54 = true;
 	}
-	if ((tmp = g_strstr_len(buf, len, "M00")) && (tmp - buf < 2)) {
-	    found_M0 = TRUE;
+	if ((tmp = strstr(buf, "M00")) && (tmp - buf < 2)) {
+	    found_M0 = true;
 	}
-	if ((tmp = g_strstr_len(buf, len, "M02")) && (tmp - buf < 2)) {
-	    found_M2 = TRUE;
+	if ((tmp = strstr(buf, "M02")) && (tmp - buf < 2)) {
+	    found_M2 = true;
 	}
-	if ((tmp = g_strstr_len(buf, len, "G02")) && (tmp - buf < 2)) {
-	    found_G2 = TRUE;
+	if ((tmp = strstr(buf, "G02")) && (tmp - buf < 2)) {
+	    found_G2 = true;
 	}
-	if ((tmp = g_strstr_len(buf, len, "ADD")) && (tmp - buf < 2)) {
-	    found_ADD = TRUE;
+	if ((tmp = strstr(buf, "ADD")) && (tmp - buf < 2)) {
+	    found_ADD = true;
 	}
-	if (g_strstr_len(buf, len, ",")) {
-	    found_comma = TRUE;
+	if (strstr(buf, ",")) {
+	    found_comma = true;
 	}
 	/* Semicolon can be separator too */
-	if (g_strstr_len(buf, len, ";")) {
-	    found_comma = TRUE;
+	if (strstr(buf, ";")) {
+	    found_comma = true;
 	}
 	
 	/* Look for refdes -- This is dumb, but what else can we do? */
-	if ((letter = g_strstr_len(buf, len, "R")) != NULL) {
+	if ((letter = strstr(buf, "R")) != NULL) {
 	    if (isdigit((int) letter[1])) { /* grab char after R */
-		found_R = TRUE;
+		found_R = true;
 	    }
 	}
-	if ((letter = g_strstr_len(buf, len, "C")) != NULL) {
+	if ((letter = strstr(buf, "C")) != NULL) {
 	    if (isdigit((int) letter[1])) { /* grab char after C */
-		found_C = TRUE;
+		found_C = true;
 	    }
 	}
-	if ((letter = g_strstr_len(buf, len, "U")) != NULL) {
+	if ((letter = strstr(buf, "U")) != NULL) {
 	    if (isdigit((int) letter[1])) { /* grab char after U */
-		found_U = TRUE;
+		found_U = true;
 	    }
 	}
 	
 	/* Look for board side indicator since this is required
 	 * by many vendors */
-	if (g_strstr_len(buf, len, "top")) {
-	    found_boardside = TRUE;
+	if (strstr(buf, "top")) {
+	    found_boardside = true;
 	}
-	if (g_strstr_len(buf, len, "Top")) {
-	    found_boardside = TRUE;
+	if (strstr(buf, "Top")) {
+	    found_boardside = true;
 	}
-	if (g_strstr_len(buf, len, "TOP")) {
-	    found_boardside = TRUE;
+	if (strstr(buf, "TOP")) {
+	    found_boardside = true;
 	}
 	/* Also look for evidence of "Layer" in header.... */
-	if (g_strstr_len(buf, len, "ayer")) {
-	    found_boardside = TRUE;
+	if (strstr(buf, "ayer")) {
+	    found_boardside = true;
 	}
-	if (g_strstr_len(buf, len, "AYER")) {
-	    found_boardside = TRUE;
+	if (strstr(buf, "AYER")) {
+	    found_boardside = true;
 	}
 	
     }
@@ -512,20 +512,20 @@ pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
     /* Now form logical expression determining if this is a pick-place file */
     *returnFoundBinary = found_binary;
     if (found_G54) 
-	return FALSE;
+	return false;
     if (found_M0) 
-	return FALSE;
+	return false;
     if (found_M2) 
-	return FALSE;
+	return false;
     if (found_G2) 
-	return FALSE;
+	return false;
     if (found_ADD) 
-	return FALSE;
+	return false;
     if (found_comma && (found_R || found_C || found_U) && 
 	found_boardside) 
-	return TRUE;
+	return true;
     
-    return FALSE;
+    return false;
     
 } /* pick_and_place_check_file_type */
 
@@ -539,18 +539,18 @@ pick_and_place_check_file_type(gerb_file_t *fd, gboolean *returnFoundBinary)
  */
 gerbv_image_t *
 pick_and_place_convert_pnp_data_to_image(
-		const std::vector<PnpPartData> &parsedPickAndPlaceData, gint boardSide)
+		const std::vector<PnpPartData> &parsedPickAndPlaceData, int boardSide)
 {
     gerbv_image_t *image = NULL;
     gerbv_net_t *curr_net = NULL;
     gerbv_transf_t *tr_rot = gerb_transf_new();
     gerbv_drill_stats_t *stats;  /* Eventually replace with pick_place_stats */
-    gboolean foundElement = FALSE;
+    bool foundElement = false;
     const double draw_width = 0.01;
 
     /* step through and make sure we have an element on the layer before
        we actually create a new image for it and fill it */
-    for (guint i = 0; i < parsedPickAndPlaceData.size(); i++) {
+    for (unsigned int i = 0; i < parsedPickAndPlaceData.size(); i++) {
 	PnpPartData partData = parsedPickAndPlaceData[i];
 	
 	if ((boardSide == 0) && !((partData.layer[0]=='b') || (partData.layer[0]=='B')))
@@ -558,7 +558,7 @@ pick_and_place_convert_pnp_data_to_image(
 	if ((boardSide == 1) && !((partData.layer[0]=='t') || (partData.layer[0]=='T')))
 		continue;
 		
-	foundElement = TRUE;
+	foundElement = true;
     }
     if (!foundElement)
     	return NULL;
@@ -568,7 +568,7 @@ pick_and_place_convert_pnp_data_to_image(
 	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
     }
 
-    image->format = g_new0(gerbv_format_t, 1);
+    image->format = new gerbv_format_t{};
     if (image->format == NULL) {
 	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
     }
@@ -595,14 +595,14 @@ pick_and_place_convert_pnp_data_to_image(
     image->info->max_x = -HUGE_VAL;
     image->info->max_y = -HUGE_VAL;
 
-    image->aperture[0] = g_new0(gerbv_aperture_t, 1);
+    image->aperture[0] = new gerbv_aperture_t{};
     assert(image->aperture[0] != NULL);
     image->aperture[0]->type = GERBV_APTYPE_CIRCLE;
     image->aperture[0]->amacro = NULL;
     image->aperture[0]->parameter[0] = draw_width;
     image->aperture[0]->nuf_parameters = 1;
 
-    for (guint i = 0; i < parsedPickAndPlaceData.size(); i++) {
+    for (unsigned int i = 0; i < parsedPickAndPlaceData.size(); i++) {
 	PnpPartData partData = parsedPickAndPlaceData[i];
 	float radius,labelOffset;  
 
@@ -723,7 +723,7 @@ pick_and_place_convert_pnp_data_to_image(
 	    /* calculate a rough radius for the min/max screen calcs later */
 	    radius = MAX(partData.length/2, partData.width/2);
 	} else {
-	    gdouble tmp_x,tmp_y;
+	    double tmp_x,tmp_y;
 
 	    pnp_init_net(curr_net, image, partData.designator,
 			    GERBV_APERTURE_STATE_ON,
@@ -748,7 +748,7 @@ pick_and_place_convert_pnp_data_to_image(
 	    curr_net->stop_x = partData.pad_x;
 	    curr_net->stop_y = partData.pad_y;
 
-	    curr_net->cirseg = g_new0 (gerbv_cirseg_t, 1);
+	    curr_net->cirseg = new gerbv_cirseg_t{};
 	    curr_net->cirseg->angle1 = 0.0;
 	    curr_net->cirseg->angle2 = 360.0;
 	    curr_net->cirseg->cp_x = partData.mid_x;

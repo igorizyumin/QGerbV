@@ -51,7 +51,7 @@ gerbv_stats_new(void) {
     gerbv_aperture_list_t *D_code_list;
 
     /* Malloc space for new stats struct.  Return NULL if error. */
-    if (NULL == (stats = g_new0(gerbv_stats_t, 1))) {
+    if (NULL == (stats = new gerbv_stats_t{})) {
         return NULL;
     }
 
@@ -94,7 +94,7 @@ gerbv_destroy_aperture_list (gerbv_aperture_list_t *apertureList) {
 	
 	while (nextAperture) {
 		tempAperture = nextAperture->next;
-		g_free (nextAperture);
+		delete nextAperture;
 		nextAperture = tempAperture;
 	}
 }
@@ -107,7 +107,7 @@ gerbv_stats_destroy(gerbv_stats_t *stats) {
 	gerbv_destroy_error_list (stats->error_list);
 	gerbv_destroy_aperture_list (stats->aperture_list);
 	gerbv_destroy_aperture_list (stats->D_code_list);
-	g_free (stats);
+	delete stats;
 }	
 
 
@@ -367,7 +367,7 @@ gerbv_stats_new_aperture_list() {
 
     DPRINTF("Mallocing new gerb aperture list\n");
     /* Malloc space for new aperture_list struct.  Return NULL if error. */
-    if (NULL == (aperture_list = g_new(gerbv_aperture_list_t, 1))) {
+    if (NULL == (aperture_list = new gerbv_aperture_list_t)) {
         DPRINTF("malloc new gerb aperture list failed in %s()\n", __FUNCTION__);
         return NULL;
     }
@@ -429,7 +429,7 @@ gerbv_stats_add_aperture(gerbv_aperture_list_t *aperture_list_in,
     DPRINTF("     .... Aperture type = %d ... \n", type); 
 	
     /* Now malloc space for new aperture list element */
-    if (NULL == (aperture_list_new = g_new(gerbv_aperture_list_t, 1))) {
+    if (NULL == (aperture_list_new = new gerbv_aperture_list_t)) {
         GERB_FATAL_ERROR("malloc aperture_list failed in %s()", __FUNCTION__);
     }
 
@@ -486,7 +486,7 @@ gerbv_stats_add_to_D_list(gerbv_aperture_list_t *D_list_in,
     DPRINTF("     .... Adding another D code to D code list ... \n"); 
 	
     /* Malloc space for new aperture list element */
-    if (NULL == (D_list_new = g_new(gerbv_aperture_list_t, 1))) {
+    if (NULL == (D_list_new = new gerbv_aperture_list_t)) {
         GERB_FATAL_ERROR("malloc D_list failed in %s()", __FUNCTION__);
     }
 

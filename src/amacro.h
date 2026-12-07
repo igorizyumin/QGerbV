@@ -28,13 +28,7 @@
 
 #ifndef AMACRO_H
 #define AMACRO_H
-#ifdef __cplusplus
-extern "C" {
-#endif
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 /*
  * Parses the definition of an aperture macro
@@ -52,11 +46,5 @@ void free_amacro(gerbv_amacro_t *amacro);
 void print_program(gerbv_amacro_t *amacro);
 
 
-#ifdef __cplusplus
-}
-#endif
 
-#ifdef __cplusplus
-}
-#endif
 #endif /* AMACRO_H */

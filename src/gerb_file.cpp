@@ -45,7 +45,6 @@
 #include <sys/mman.h>
 #endif
 #include <errno.h>
-#include <glib/gstdio.h>
 
 #include "common.h"
 #include "gerbv.h"
@@ -67,7 +66,7 @@ gerb_fopen(char const * filename)
 
     DPRINTF("     Doing fopen\n");
     /* fopen() can't open files with non ASCII filenames on windows */
-    fd->fd = g_fopen(filename, "rb");
+    fd->fd = fopen(filename, "rb");
     if (fd->fd == NULL) {
 	int saved_errno = errno;
 	delete fd;

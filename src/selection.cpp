@@ -25,19 +25,19 @@
 #include "gerbv.h"
 #include "selection.h"
 
-guint selection_length (gerbv_selection_info_t *sel_info)
+unsigned int selection_length (gerbv_selection_info_t *sel_info)
 {
-	return static_cast<guint>(sel_info->selectedNodeArray.size());
+	return static_cast<unsigned int>(sel_info->selectedNodeArray.size());
 }
 
 gerbv_selection_item_t selection_get_item_by_index (
-			gerbv_selection_info_t *sel_info, guint idx)
+			gerbv_selection_info_t *sel_info, unsigned int idx)
 {
 	return sel_info->selectedNodeArray[idx];
 }
 
 void selection_clear_item_by_index (
-			gerbv_selection_info_t *sel_info, guint idx)
+			gerbv_selection_info_t *sel_info, unsigned int idx)
 {
 	sel_info->selectedNodeArray.erase(sel_info->selectedNodeArray.begin()
 					  + idx);
@@ -48,7 +48,7 @@ selection_remove_items_of_image (gerbv_selection_info_t *sel_info,
 				 gerbv_image_t *image)
 {
 	auto &items = sel_info->selectedNodeArray;
-	for (guint i = 0; i < items.size();) {
+	for (unsigned int i = 0; i < items.size();) {
 		if (image == static_cast<gerbv_image_t *>(items[i].image)) {
 			items.erase(items.begin() + i);
 		} else {

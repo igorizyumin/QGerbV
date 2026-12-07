@@ -68,13 +68,10 @@ For help with using the standalone Gerbv software, please refer to the man page
 # include "config.h"
 #endif
 
-#include <glib.h>
+#include <cstdint>
 #include <cairo.h>
 #include "gerbv_log.h"
 #include <vector>
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 #ifndef M_PI
 # define M_PI		3.14159265358979323846	/* pi */
@@ -86,9 +83,6 @@ extern "C" {
 # define M_1_PI		0.31830988618379067154	/* 1/pi */
 #endif
 
-#if defined(__cplusplus)
-extern "C" {
-#endif
 
 #define APERTURE_MIN 10
 #define APERTURE_MAX 9999
@@ -584,24 +578,24 @@ typedef struct {
 /*! Struct holding info about the last selection */
 typedef struct {
 	gerbv_selection_t type;
-	gdouble lowerLeftX;
-	gdouble lowerLeftY;
-	gdouble upperRightX;
-	gdouble upperRightY;
+	double lowerLeftX;
+	double lowerLeftY;
+	double upperRightX;
+	double upperRightY;
 	std::vector<gerbv_selection_item_t> selectedNodeArray;
 } gerbv_selection_info_t;
 
 /*!  Stores image transformation information, used to modify the rendered
 position/scale/etc of an image. */
 typedef struct {
-    gdouble translateX; /*!< the X translation (in inches) */
-    gdouble translateY; /*!< the Y translation (in inches) */
-    gdouble scaleX; /*!< the X scale factor (1.0 is default) */
-    gdouble scaleY; /*!< the Y scale factor (1.0 is default) */
-    gdouble rotation; /*!< the rotation of the layer around the origin (in radians) */
-    gboolean mirrorAroundX;  /*!< TRUE if the layer is mirrored around the X axis (vertical flip) */
-    gboolean mirrorAroundY;  /*!< TRUE if the layer is mirrored around the Y axis (vertical flip) */
-    gboolean inverted; /*!< TRUE if the image should be rendered "inverted" (light is dark and vice versa) */
+    double translateX; /*!< the X translation (in inches) */
+    double translateY; /*!< the Y translation (in inches) */
+    double scaleX; /*!< the X scale factor (1.0 is default) */
+    double scaleY; /*!< the Y scale factor (1.0 is default) */
+    double rotation; /*!< the rotation of the layer around the origin (in radians) */
+    bool mirrorAroundX;  /*!< true if the layer is mirrored around the X axis (vertical flip) */
+    bool mirrorAroundY;  /*!< true if the layer is mirrored around the Y axis (vertical flip) */
+    bool inverted; /*!< true if the image should be rendered "inverted" (light is dark and vice versa) */
 } gerbv_user_transformation_t;
 
 /*!  This defines a box location and size (used to rendering logic) */
@@ -629,21 +623,21 @@ typedef struct gerbv_step_and_repeat { /* SR parameters */
 } gerbv_step_and_repeat_t;
  
 typedef struct {
-    gboolean firstInstance;
+    bool firstInstance;
     gerbv_knockout_type_t type;
     gerbv_polarity_t polarity;
-    gdouble lowerLeftX;
-    gdouble lowerLeftY;
-    gdouble width;
-    gdouble height;
-    gdouble border;
+    double lowerLeftX;
+    double lowerLeftY;
+    double width;
+    double height;
+    double border;
 } gerbv_knockout_t;
  
 /*!  The structure used to keep track of RS274X layer groups */
 typedef struct {
     gerbv_step_and_repeat_t stepAndRepeat; /*!< the current step and repeat group (refer to RS274X spec) */
     gerbv_knockout_t knockout; /*!< the current knockout group (refer to RS274X spec) */
-    gdouble rotation; /*!< the current rotation around the origin */
+    double rotation; /*!< the current rotation around the origin */
     gerbv_polarity_t polarity; /*!< the polarity of this layer */
     std::string name; /*!< the layer name (empty for none) */
     gpointer next; /*!< the next layer group in the array */
@@ -654,11 +648,11 @@ typedef struct {
     gerbv_axis_select_t axisSelect; /*!< the AB to XY coordinate mapping (refer to RS274X spec) */
     gerbv_mirror_state_t mirrorState; /*!< any mirroring around the X or Y axis */
     gerbv_unit_t unit; /*!< the current length unit */
-    gdouble offsetA; /*!< the offset along the A axis (usually this is the X axis) */
-    gdouble offsetB; /*!< the offset along the B axis (usually this is the Y axis) */
-    gdouble scaleA; /*!< the scale factor in the A axis (usually this is the X axis) */
-    gdouble scaleB; /*!< the scale factor in the B axis (usually this is the Y axis) */
-    gdouble rotation; /*!< per-object rotation in radians (LR command) */
+    double offsetA; /*!< the offset along the A axis (usually this is the X axis) */
+    double offsetB; /*!< the offset along the B axis (usually this is the Y axis) */
+    double scaleA; /*!< the scale factor in the A axis (usually this is the X axis) */
+    double scaleB; /*!< the scale factor in the B axis (usually this is the Y axis) */
+    double rotation; /*!< per-object rotation in radians (LR command) */
     gpointer next; /*!< the next state group in the array */
 } gerbv_netstate_t;
 
@@ -709,10 +703,10 @@ typedef struct gerbv_image_info {
     double imageRotation;
     gerbv_image_justify_type_t imageJustifyTypeA;
     gerbv_image_justify_type_t imageJustifyTypeB;
-    gdouble imageJustifyOffsetA;
-    gdouble imageJustifyOffsetB;
-    gdouble imageJustifyOffsetActualA;
-    gdouble imageJustifyOffsetActualB;
+    double imageJustifyOffsetA;
+    double imageJustifyOffsetB;
+    double imageJustifyOffsetActualA;
+    double imageJustifyOffsetActualB;
     std::string plotterFilm;
 
     /* Descriptive string for the type of file (rs274-x, drill, etc)
@@ -744,22 +738,22 @@ typedef struct {
 /*!  An RGB color with 16-bit-per-component values, used throughout libgerbv.
     Replaces GdkColor so the core library does not depend on GTK/GDK. */
 typedef struct {
-  guint16 red;   /*!< red component (0-65535) */
-  guint16 green; /*!< green component (0-65535) */
-  guint16 blue;  /*!< blue component (0-65535) */
+  uint16_t red;   /*!< red component (0-65535) */
+  uint16_t green; /*!< green component (0-65535) */
+  uint16_t blue;  /*!< blue component (0-65535) */
 } gerbv_color_t;
 
 /*!  Holds information related to an individual layer that is part of a project */
 typedef struct {
   gerbv_image_t *image; /*!< the image holding all the geometry of the layer */
   gerbv_color_t color; /*!< the color to render this layer with */
-  guint16 alpha; /*!< the transparency to render this layer with */
-  gboolean isVisible; /*!< TRUE if this layer should be rendered with the project */
+  uint16_t alpha; /*!< the transparency to render this layer with */
+  bool isVisible; /*!< true if this layer should be rendered with the project */
   gpointer privateRenderData; /*!< private data holder for the rendering backend */
   std::string fullPathname; /*!< this full pathname to the file */
   std::string name; /*!< the name used when referring to this layer (e.g. in a layer selection menu) */
   gerbv_user_transformation_t transform; /*!< user-specified transformation for this layer (mirroring, translating, etc) */
-  gboolean layer_dirty;  /*!< True if layer has been modified since last save */
+  bool layer_dirty;  /*!< True if layer has been modified since last save */
 } gerbv_fileinfo_t;
 
 /*!  The top-level structure used in libgerbv.  A gerbv_project_t groups together
@@ -771,13 +765,13 @@ typedef struct {
   int curr_index; /*!< the index of the currently active fileinfo */
   int last_loaded; /*!< the (number-1) of fileinfos currently in the project */
   int renderType; /*!< the type of renderer to use */
-  gboolean check_before_delete;  /*!< TRUE to ask before deleting objects */
-  gboolean show_invisible_selection; /*!< TRUE to show selected objects on invisible files */
+  bool check_before_delete;  /*!< true to ask before deleting objects */
+  bool show_invisible_selection; /*!< true to show selected objects on invisible files */
   std::string path; /*!< the default path to load new files from */
   std::string execpath;    /*!< the path to executed version of Gerbv */
   std::string execname;    /*!< the path plus executible name for Gerbv */
   std::string project;     /*!< the default name for the private project file */
-  gboolean use_cairo_svg; /*!< TRUE to use Cairo's SVG surface instead of the optimized writer */
+  bool use_cairo_svg; /*!< true to use Cairo's SVG surface instead of the optimized writer */
 } gerbv_project_t;
 
 /*! Color of layer */
@@ -790,14 +784,14 @@ typedef struct{
 
 /*!  This contains the rendering info for a scene */
 typedef struct {
-	gdouble scaleFactorX; /*!< the X direction scale factor */
-	gdouble scaleFactorY; /*!< the Y direction scale factor */
-	gdouble lowerLeftX; /*!< the X coordinate of the lower left corner (in real world coordinates, in inches) */
-	gdouble lowerLeftY; /*!< the Y coordinate of the lower left corner (in real world coordinates, in inches) */
+	double scaleFactorX; /*!< the X direction scale factor */
+	double scaleFactorY; /*!< the Y direction scale factor */
+	double lowerLeftX; /*!< the X coordinate of the lower left corner (in real world coordinates, in inches) */
+	double lowerLeftY; /*!< the Y coordinate of the lower left corner (in real world coordinates, in inches) */
 	gerbv_render_types_t renderType; /*!< the type of rendering to use */
-	gint displayWidth; /*!< the width of the scene (in pixels, or points depending on the surface type) */
-	gint displayHeight; /*!< the height of the scene (in pixels, or points depending on the surface type) */
-	gboolean show_cross_on_drill_holes; /*!< TRUE to show cross on drill holes */
+	int displayWidth; /*!< the width of the scene (in pixels, or points depending on the surface type) */
+	int displayHeight; /*!< the height of the scene (in pixels, or points depending on the surface type) */
+	bool show_cross_on_drill_holes; /*!< true to show cross on drill holes */
 } gerbv_render_info_t;
 
 //! Allocate a new gerbv_image structure
@@ -853,10 +847,10 @@ gerbv_open_layer_from_filename (
 void 
 gerbv_open_layer_from_filename_with_color(gerbv_project_t *gerbvProject, /*!< the existing project to add the new layer to */
 	const char * filename, /*!< the full pathname of the file to be parsed */
-	guint16 red, /*!< the value for the red color component */
-	guint16 green, /*!< the value for the green color component */
-	guint16 blue, /*!< the value for the blue color component */
-	guint16 alpha /*!< the value for the alpha color component */
+	uint16_t red, /*!< the value for the red color component */
+	uint16_t green, /*!< the value for the green color component */
+	uint16_t blue, /*!< the value for the blue color component */
+	uint16_t alpha /*!< the value for the alpha color component */
 );
 
 //! Free a fileinfo structure
@@ -864,8 +858,8 @@ void
 gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo /*!< the fileinfo to free */
 );
 
-gboolean 
-gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, gint index, const char *filename);
+bool 
+gerbv_save_layer_from_index(gerbv_project_t *gerbvProject, int index, const char *filename);
 
 int
 gerbv_revert_file(gerbv_project_t *gerbvProject, int idx);
@@ -880,14 +874,14 @@ void
 gerbv_unload_all_layers (gerbv_project_t *gerbvProject);
 
 void 
-gerbv_change_layer_order(gerbv_project_t *gerbvProject, gint oldPosition, gint newPosition);
+gerbv_change_layer_order(gerbv_project_t *gerbvProject, int oldPosition, int newPosition);
 
-gint
+int
 gerbv_add_parsed_image_to_project (gerbv_project_t *gerbvProject, gerbv_image_t *parsed_image,
 			const char * filename, const char * baseName, int idx, int reload);
 int
 gerbv_open_image(gerbv_project_t *gerbvProject, const char * filename, int idx, int reload,
-		gerbv_HID_Attribute *fattr, int n_fattr, gboolean forceLoadFile);
+		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile);
 		
 void
 gerbv_render_get_boundingbox(gerbv_project_t *gerbvProject, gerbv_render_size_t *boundingbox);
@@ -920,7 +914,7 @@ void
 gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *renderInfo);
 
 void
-gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, gboolean pixelOutput );
+gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, bool pixelOutput );
 
 double
 gerbv_get_tool_diameter(int toolNumber
@@ -989,7 +983,7 @@ void
 gerbv_export_svg_file_from_project_autoscaled_with_options (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
 		const char * filename, /*!< the filename for the exported file */
-		gboolean exportLayersAsSvgLayers /*!< TRUE to emit Inkscape layer groups */
+		bool exportLayersAsSvgLayers /*!< true to emit Inkscape layer groups */
 );
 
 //! Render a project to a   file using user-specified render info
@@ -1006,12 +1000,12 @@ gerbv_export_svg_file_from_project_with_options (
 		gerbv_project_t *gerbvProject, /*!< the project to render */
 		gerbv_render_info_t *renderInfo, /*!< the render settings for the rendered image */
 		const char * filename, /*!< the filename for the exported file */
-		gboolean exportLayersAsSvgLayers /*!< TRUE to emit Inkscape layer groups */
+		bool exportLayersAsSvgLayers /*!< true to emit Inkscape layer groups */
 );
 
 //! Export an image to a new file in DXF format
-//! \return TRUE if successful, or FALSE if not
-gboolean
+//! \return true if successful, or false if not
+bool
 gerbv_export_dxf_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
@@ -1030,32 +1024,32 @@ gerbv_create_rs274x_image_from_filename (const char *filename /*!< the filename 
 );
 
 //! Export an image to a new file in RS274X format
-//! \return TRUE if successful, or FALSE if not
-gboolean
+//! \return true if successful, or false if not
+bool
 gerbv_export_rs274x_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );
 
 //! Export an image to a new file in Excellon drill format
-//! \return TRUE if successful, or FALSE if not
-gboolean
+//! \return true if successful, or false if not
+bool
 gerbv_export_drill_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );
 
 //! Export an image to a new file in ISEL NCP drill format
-//! \return TRUE if successful, or FALSE if not
-gboolean
+//! \return true if successful, or false if not
+bool
 gerbv_export_isel_drill_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
 );
 
 //! Export an image to a new file in gEDA PCB format
-//! \return TRUE if successful, or FALSE if not
-gboolean
+//! \return true if successful, or false if not
+bool
 gerbv_export_geda_pcb_file_from_image (const char *filename, /*!< the filename for the new file */
 		gerbv_image_t *image, /*!< the image to export */
 		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
@@ -1064,33 +1058,33 @@ gerbv_export_geda_pcb_file_from_image (const char *filename, /*!< the filename f
 //! Draw a line on the specified image
 void
 gerbv_image_create_line_object (gerbv_image_t *image, /*!< the image to draw to */
-		gdouble startX, /*!< the starting X coordinate */
-		gdouble startY, /*!< the starting Y coordinate */
-		gdouble endX, /*!< the ending X coordinate */
-		gdouble endY, /*!< the ending Y coordinate */
-		gdouble lineWidth, /*!< the width of the line to draw */
+		double startX, /*!< the starting X coordinate */
+		double startY, /*!< the starting Y coordinate */
+		double endX, /*!< the ending X coordinate */
+		double endY, /*!< the ending Y coordinate */
+		double lineWidth, /*!< the width of the line to draw */
 		gerbv_aperture_type_t apertureType  /*!< the type of aperture to use (e.g. CIRCLE) */
 );
 
 //! Draw an arc on the specified image
 void
 gerbv_image_create_arc_object (gerbv_image_t *image, /*!< the image to draw to */
-		gdouble centerX, /*!< the center X coordinate */
-		gdouble centerY, /*!< the center Y coordinate */
-		gdouble radius, /*!< the arc radius */
-		gdouble startAngle, /*!< the start angle (in CCW degrees) */
-		gdouble endAngle, /*!< the start angle (in CCW degrees) */
-		gdouble lineWidth, /*!< the width of the line to draw */
+		double centerX, /*!< the center X coordinate */
+		double centerY, /*!< the center Y coordinate */
+		double radius, /*!< the arc radius */
+		double startAngle, /*!< the start angle (in CCW degrees) */
+		double endAngle, /*!< the start angle (in CCW degrees) */
+		double lineWidth, /*!< the width of the line to draw */
 		gerbv_aperture_type_t apertureType  /*!< the type of aperture to use (e.g. CIRCLE) */
 );
 		
 //! Draw a filled rectangle on the specified image	
 void
 gerbv_image_create_rectangle_object (gerbv_image_t *image, /*!< the image to draw to */
-		gdouble coordinateX, /*!< the X coordinate of the lower left corner */
-		gdouble coordinateY, /*!< the Y coordinate of the lower left corner */
-		gdouble width, /*!< the width of the drawn rectangle */
-		gdouble height /*!< the height of the drawn rectangle */
+		double coordinateX, /*!< the X coordinate of the lower left corner */
+		double coordinateY, /*!< the Y coordinate of the lower left corner */
+		double width, /*!< the width of the drawn rectangle */
+		double height /*!< the height of the drawn rectangle */
 );
 
 //! Create any missing apertures in the specified image
@@ -1153,11 +1147,11 @@ gerbv_transform_coord_for_image(double *x, double *y,
 		const gerbv_image_t *image, const gerbv_project_t *project);
 
 /*! See if 'path' ends with the filename extension 'ext' */
-gboolean
+bool
 gerbv_endswith(const char *path, const char *ext);
 
 /*! Check if a file is a loadable gerber, drill, or pick-and-place file */
-gboolean
+bool
 gerbv_is_loadable_file(const char *filename);
 
 /*! Transform coordinate x and y */
@@ -1191,11 +1185,5 @@ static inline double max_double(double x, double y) { return x > y ? x : y; }
     default: max_double \
 )((x), (y))
 
-#if defined(__cplusplus)
-}
-#endif
 
-#ifdef __cplusplus
-}
-#endif
 #endif /* __GERBV_H__ */

@@ -30,12 +30,8 @@
 
 #include "gerb_file.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 #include <stdio.h>
-#include <glib.h>
 #include "gerb_image.h"
 
 #define TOOL_MIN 1  /* T00 code is reserved for unload tool command */
@@ -43,7 +39,7 @@ extern "C" {
 
 gerbv_image_t *parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list,
 				int n_attr, int reload);
-gboolean drill_file_p(gerb_file_t *fd, gboolean *returnFoundBinary);
+bool drill_file_p(gerb_file_t *fd, bool *returnFoundBinary);
 
 /* NOTE: keep drill_g_code_t in actual G code order. */
 typedef enum {
@@ -143,8 +139,5 @@ typedef enum {
 const char *drill_g_code_name(drill_g_code_t g_code);
 const char *drill_m_code_name(drill_m_code_t m_code);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* DRILL_H */

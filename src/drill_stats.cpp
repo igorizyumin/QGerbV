@@ -226,16 +226,16 @@ gerbv_drill_stats_add_layer(gerbv_drill_stats_t *accum_stats,
 
 
 /* ------------------------------------------------------- */
-gboolean
+bool
 drill_stats_in_drill_list(gerbv_drill_list_t *drill_list_in,
 			  int drill_num_in) {
     gerbv_drill_list_t *drill;
     for(drill = drill_list_in; drill != NULL; drill = drill->next) {
 	if (drill_num_in == drill->drill_num) {
-	    return TRUE;
+	    return true;
 	}
     }
-    return FALSE;
+    return false;
 
 }
 

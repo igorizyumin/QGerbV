@@ -46,7 +46,6 @@ Both DEB and RPM packages have been configured with full desktop integration whe
 │   ├── applications/
 │   │   └── gerbv.desktop              # Desktop entry
 │   ├── icons/hicolor/                 # Icons (6 sizes)
-│   ├── glib-2.0/schemas/              # GSettings schema
 │   ├── locale/                        # Translations (ja, ru)
 │   ├── man/man1/                      # Man page
 │   └── doc/gerbv/example/             # Test files

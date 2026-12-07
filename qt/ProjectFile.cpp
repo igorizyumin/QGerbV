@@ -39,6 +39,7 @@
     file when they share its directory. */
 
 #include "ProjectFile.h"
+#include <cstdint>
 
 #include <QFile>
 #include <QFileInfo>
@@ -86,9 +87,9 @@ bool colorFromJson(const QJsonValue &value, gerbv_color_t *color,
                                 "between 0 and 65535");
         return false;
     }
-    color->red = guint16(red);
-    color->green = guint16(green);
-    color->blue = guint16(blue);
+    color->red = uint16_t(red);
+    color->green = uint16_t(green);
+    color->blue = uint16_t(blue);
     return true;
 }
 
@@ -336,10 +337,10 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
 
         const int index = project->last_loaded + 1;
         const int opened =
-            gerbv_open_image(project, file.toUtf8().constData(), index, FALSE,
+            gerbv_open_image(project, file.toUtf8().constData(), index, false,
                               attributes.empty() ? nullptr
                                                  : attributes.data(),
-                              int(attributes.size()), TRUE);
+                              int(attributes.size()), true);
         if (opened == -1) {
             GERB_MESSAGE("could not read file: %s",
                          qUtf8Printable(file));

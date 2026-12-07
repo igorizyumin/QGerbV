@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>  /* ceil(), atan2() */
+#include <cfloat>  /* DBL_MIN */
 
 #ifdef HAVE_STRING_H
 # include <string.h>
@@ -42,7 +43,7 @@
 #undef DPRINTF
 #define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
 
-static gboolean draw_do_vector_export_fix(cairo_t *cairoTarget,
+static bool draw_do_vector_export_fix(cairo_t *cairoTarget,
 		double *bg_red, double *bg_green, double *bg_blue);
 
 /** Draw Cairo line from current coordinates.
@@ -52,8 +53,8 @@ static gboolean draw_do_vector_export_fix(cairo_t *cairoTarget,
   @param pixelOutput	Round x and y coordinates to pixels.
 */
 void
-draw_cairo_line_to (cairo_t *cairoTarget, gdouble x, gdouble y,
-			gboolean adjustByHalf, gboolean pixelOutput)
+draw_cairo_line_to (cairo_t *cairoTarget, double x, double y,
+			bool adjustByHalf, bool pixelOutput)
 {
 	if (pixelOutput) {
 		cairo_user_to_device (cairoTarget, &x, &y);
@@ -75,8 +76,8 @@ draw_cairo_line_to (cairo_t *cairoTarget, gdouble x, gdouble y,
   @param pixelOutput	Round x and y coordinates to pixels.
 */
 void
-draw_cairo_move_to (cairo_t *cairoTarget, gdouble x, gdouble y,
-			gboolean oddWidth, gboolean pixelOutput)
+draw_cairo_move_to (cairo_t *cairoTarget, double x, double y,
+			bool oddWidth, bool pixelOutput)
 {
 	if (pixelOutput) {
 		cairo_user_to_device (cairoTarget, &x, &y);
@@ -97,8 +98,8 @@ draw_cairo_move_to (cairo_t *cairoTarget, gdouble x, gdouble y,
   @param pixelOutput	Round x and y coordinates to pixels.
 */
 void
-draw_cairo_translate_adjust (cairo_t *cairoTarget, gdouble x, gdouble y,
-				gboolean pixelOutput)
+draw_cairo_translate_adjust (cairo_t *cairoTarget, double x, double y,
+				bool pixelOutput)
 {
 	if (pixelOutput) {
 		cairo_user_to_device (cairoTarget, &x, &y);
@@ -111,40 +112,40 @@ draw_cairo_translate_adjust (cairo_t *cairoTarget, gdouble x, gdouble y,
 }
 
 /** Check if net is in selection buffer and possibly deselect it.
-  @return TRUE if net is selected, FALSE if not selected.
+  @return true if net is selected, false if not selected.
   @param net	Checked net.
   @param selectionInfo	Selection buffer.
-  @param remove		TRUE for deselect net.
+  @param remove		true for deselect net.
  */
-static gboolean
+static bool
 draw_net_is_in_selection_buffer_remove (gerbv_net_t *net,
-		gerbv_selection_info_t *selectionInfo, gboolean remove)
+		gerbv_selection_info_t *selectionInfo, bool remove)
 {
 	gerbv_selection_item_t sItem;
 
-	for (guint i = 0; i < selection_length (selectionInfo); i++) {
+	for (unsigned int i = 0; i < selection_length (selectionInfo); i++) {
 		sItem = selection_get_item_by_index (selectionInfo, i);
 		if (sItem.net == net) {
 			if (remove)
 				selection_clear_item_by_index (selectionInfo, i);
 
-			return TRUE;
+			return true;
 		}
 	}
 
-	return FALSE;
+	return false;
 }
 
 static void
 draw_check_if_object_is_in_selected_area (cairo_t *cairoTarget,
-		gboolean isStroke, gerbv_selection_info_t *selectionInfo,
+		bool isStroke, gerbv_selection_info_t *selectionInfo,
 		gerbv_image_t *image, struct gerbv_net *net,
 		enum draw_mode drawMode)
 {
 	gerbv_selection_item_t sItem = {image, net};
-	gdouble corner1X, corner1Y, corner2X, corner2Y;
-	gdouble x1, x2, y1, y2;
-	gdouble minX, minY, maxX, maxY;
+	double corner1X, corner1Y, corner2X, corner2Y;
+	double x1, x2, y1, y2;
+	double minX, minY, maxX, maxY;
 
 	corner1X = selectionInfo->lowerLeftX;
 	corner1Y = selectionInfo->lowerLeftY;
@@ -208,7 +209,7 @@ draw_fill (cairo_t *cairoTarget, enum draw_mode drawMode,
 	if ((drawMode == DRAW_IMAGE) || (drawMode == DRAW_SELECTIONS))
 		cairo_fill (cairoTarget);
 	else
-		draw_check_if_object_is_in_selected_area (cairoTarget, FALSE,
+		draw_check_if_object_is_in_selected_area (cairoTarget, false,
 			selectionInfo, image, net, drawMode);
 }
 
@@ -220,7 +221,7 @@ draw_stroke (cairo_t *cairoTarget, enum draw_mode drawMode,
 	if ((drawMode == DRAW_IMAGE) || (drawMode == DRAW_SELECTIONS))
 		cairo_stroke (cairoTarget);
 	else
-		draw_check_if_object_is_in_selected_area (cairoTarget, TRUE,
+		draw_check_if_object_is_in_selected_area (cairoTarget, true,
 			selectionInfo, image, net, drawMode);
 }
 
@@ -228,7 +229,7 @@ draw_stroke (cairo_t *cairoTarget, enum draw_mode drawMode,
   @param diameter	Circle diameter.
  */
 static void
-gerbv_draw_circle(cairo_t *cairoTarget, gdouble diameter)
+gerbv_draw_circle(cairo_t *cairoTarget, double diameter)
 {
 	cairo_arc (cairoTarget, 0.0, 0.0, diameter/2.0, 0, 2.0*M_PI);
 
@@ -241,8 +242,8 @@ gerbv_draw_circle(cairo_t *cairoTarget, gdouble diameter)
   @param pixelOutput	Round width and height to pixels.
  */
 static void
-gerbv_draw_rectangle(cairo_t *cairoTarget, gdouble width, gdouble height,
-			gboolean pixelOutput)
+gerbv_draw_rectangle(cairo_t *cairoTarget, double width, double height,
+			bool pixelOutput)
 {
 	if (pixelOutput) {
 		cairo_user_to_device_distance (cairoTarget, &width, &height);
@@ -261,10 +262,10 @@ gerbv_draw_rectangle(cairo_t *cairoTarget, gdouble width, gdouble height,
   @param height	Height of the oblong.
  */
 static void
-gerbv_draw_oblong(cairo_t *cairoTarget, gdouble width, gdouble height)
+gerbv_draw_oblong(cairo_t *cairoTarget, double width, double height)
 {
 	/* --- This stuff produces a line + rounded ends --- */
-	gdouble circleDiameter, strokeDistance;
+	double circleDiameter, strokeDistance;
 
 	cairo_new_path (cairoTarget);
 	if (width < height) {
@@ -300,8 +301,8 @@ gerbv_draw_oblong(cairo_t *cairoTarget, gdouble width, gdouble height)
 }
 
 static void
-gerbv_draw_polygon(cairo_t *cairoTarget, gdouble outsideDiameter,
-		gdouble numberOfSides, gdouble degreesOfRotation)
+gerbv_draw_polygon(cairo_t *cairoTarget, double outsideDiameter,
+		double numberOfSides, double degreesOfRotation)
 {
 	int i, numberOfSidesInteger = (int) numberOfSides;
 
@@ -310,7 +311,7 @@ gerbv_draw_polygon(cairo_t *cairoTarget, gdouble outsideDiameter,
 
 	/* skip first point, since we've moved there already */
 	for (i = 1; i < numberOfSidesInteger; i++){
-	    gdouble angle = ((double)i)*M_PI*2.0 / numberOfSidesInteger;
+	    double angle = ((double)i)*M_PI*2.0 / numberOfSidesInteger;
 	    cairo_line_to (cairoTarget, cos(angle) * outsideDiameter / 2.0,
 		       sin(angle) * outsideDiameter / 2.0);
 	}
@@ -321,7 +322,7 @@ gerbv_draw_polygon(cairo_t *cairoTarget, gdouble outsideDiameter,
 
 static void
 gerbv_draw_aperture_hole(cairo_t *cairoTarget,
-		gdouble dimensionX, gdouble dimensionY, gboolean pixelOutput)
+		double dimensionX, double dimensionY, bool pixelOutput)
 {
 	if (dimensionX) {
 		cairo_new_sub_path (cairoTarget);
@@ -337,7 +338,7 @@ gerbv_draw_aperture_hole(cairo_t *cairoTarget,
 
 static void
 draw_update_macro_exposure (cairo_t *cairoTarget, cairo_operator_t clearOperator,
-		cairo_operator_t darkOperator, gdouble exposureSetting){
+		cairo_operator_t darkOperator, double exposureSetting){
 
 	if (exposureSetting == 0.0) {
 		cairo_set_operator (cairoTarget, clearOperator);
@@ -358,12 +359,12 @@ draw_update_macro_exposure (cairo_t *cairoTarget, cairo_operator_t clearOperator
 static int
 gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 	cairo_operator_t darkOperator, gerbv_simplified_amacro_t *s,
-	gint usesClearPrimitive, gdouble pixelWidth, enum draw_mode drawMode,
+	int usesClearPrimitive, double pixelWidth, enum draw_mode drawMode,
 	gerbv_selection_info_t *selectionInfo,
 	gerbv_image_t *image, struct gerbv_net *net)
 {
 	gerbv_simplified_amacro_t *ls = s;
-	gboolean doVectorExportFix;
+	bool doVectorExportFix;
 	double bg_r, bg_g, bg_b; /* Background color */
 	int ret = 1;
 
@@ -517,7 +518,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 			break;
 
 		case GERBV_APTYPE_MACRO_MOIRE: {
-			gdouble diameter, diameterDifference, crosshairRadius;
+			double diameter, diameterDifference, crosshairRadius;
 
 			cairo_translate (cairoTarget,
 					ls->parameter[MOIRE_CENTER_X],
@@ -543,7 +544,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 
 			for (int circle = 0; circle < (int)ls->parameter[
 					MOIRE_NUMBER_OF_CIRCLES]; circle++) {
-				gdouble dia =
+				double dia =
 					diameter - diameterDifference * circle;
 
 				if (dia <= 0) {
@@ -581,7 +582,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_THERMAL: {
-			gdouble startAngle1, startAngle2, endAngle1, endAngle2;
+			double startAngle1, startAngle2, endAngle1, endAngle2;
 
 			cairo_translate (cairoTarget,
 					ls->parameter[THERMAL_CENTER_X],
@@ -613,7 +614,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 				break;
 			}
 
-			for (gint i = 0; i < 4; i++) {
+			for (int i = 0; i < 4; i++) {
 				cairo_arc (cairoTarget, 0, 0,
 						ls->parameter[
 						THERMAL_INSIDE_DIAMETER]/2.0,
@@ -808,15 +809,15 @@ draw_apply_netstate_transformation (cairo_t *cairoTarget, gerbv_netstate_t *stat
 
 void
 draw_render_polygon_object (gerbv_net_t *oldNet, cairo_t *cairoTarget,
-		gdouble sr_x, gdouble sr_y, gerbv_image_t *image,
+		double sr_x, double sr_y, gerbv_image_t *image,
 		enum draw_mode drawMode, gerbv_selection_info_t *selectionInfo,
-		gboolean pixelOutput)
+		bool pixelOutput)
 {
 	gerbv_net_t *currentNet, *polygonStartNet;
 	int haveDrawnFirstFillPoint = 0;
-	gdouble x2,y2,cp_x=0,cp_y=0;
+	double x2,y2,cp_x=0,cp_y=0;
 
-	haveDrawnFirstFillPoint = FALSE;
+	haveDrawnFirstFillPoint = false;
 	/* save the first net in the polygon as the "ID" net pointer
 	   in case we are saving this net to the selection array */
 	polygonStartNet = oldNet;
@@ -833,8 +834,8 @@ draw_render_polygon_object (gerbv_net_t *oldNet, cairo_t *cairoTarget,
 			cp_y = currentNet->cirseg->cp_y + sr_y;
 		}
 		if (!haveDrawnFirstFillPoint) {
-			draw_cairo_move_to (cairoTarget, x2, y2, FALSE, pixelOutput);
-			haveDrawnFirstFillPoint=TRUE;
+			draw_cairo_move_to (cairoTarget, x2, y2, false, pixelOutput);
+			haveDrawnFirstFillPoint=true;
 			continue;
 		}
 
@@ -843,7 +844,7 @@ draw_render_polygon_object (gerbv_net_t *oldNet, cairo_t *cairoTarget,
 		case GERBV_INTERPOLATION_LINEARx10 :
 		case GERBV_INTERPOLATION_LINEARx01 :
 		case GERBV_INTERPOLATION_LINEARx001 :
-			draw_cairo_line_to (cairoTarget, x2, y2, FALSE, pixelOutput);
+			draw_cairo_line_to (cairoTarget, x2, y2, false, pixelOutput);
 			break;
 		case GERBV_INTERPOLATION_CW_CIRCULAR :
 		case GERBV_INTERPOLATION_CCW_CIRCULAR :
@@ -879,7 +880,7 @@ draw_render_polygon_object (gerbv_net_t *oldNet, cairo_t *cairoTarget,
   @param r	Cross half size.
 */
 static void
-draw_cairo_cross (cairo_t *cairoTarget, gdouble xc, gdouble yc, gdouble r)
+draw_cairo_cross (cairo_t *cairoTarget, double xc, double yc, double r)
 {
 	cairo_move_to (cairoTarget, xc, yc - r);
 	cairo_rel_line_to (cairoTarget,  0, 2*r);
@@ -941,7 +942,7 @@ draw_calc_pnp_mark_coords(struct gerbv_net *start_net,
  *                           selection tracking).
  * @param drawMode           Current draw mode (normal / selections / etc.).
  * @param selectionInfo      Selection state for highlight rendering.
- * @param pixelOutput        TRUE when rendering to a pixel surface.
+ * @param pixelOutput        true when rendering to a pixel surface.
  * @param pixelWidth         Width of one pixel in user coordinates.
  * @param lineWidth          Default line width from enclosing scope.
  * @param drawOperatorClear  Cairo operator for clear polarity primitives.
@@ -951,11 +952,11 @@ static void
 draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 		gerbv_net_t *block_netlist, gerbv_net_t *flash_net,
 		enum draw_mode drawMode, gerbv_selection_info_t *selectionInfo,
-		gboolean pixelOutput, gdouble pixelWidth, gdouble lineWidth,
+		bool pixelOutput, double pixelWidth, double lineWidth,
 		cairo_operator_t drawOperatorClear, cairo_operator_t drawOperatorDark)
 {
 	gerbv_net_t *block_net;
-	gdouble bx1, by1, bx2, by2;
+	double bx1, by1, bx2, by2;
 
 	for (block_net = block_netlist->next;
 			block_net != NULL;
@@ -990,17 +991,17 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 			if (image->aperture[block_net->aperture] &&
 					image->aperture[block_net->aperture]->type ==
 					GERBV_APTYPE_RECTANGLE) {
-				gdouble dx = image->aperture[block_net->aperture]->parameter[0] / 2;
-				gdouble dy = image->aperture[block_net->aperture]->parameter[1] / 2;
+				double dx = image->aperture[block_net->aperture]->parameter[0] / 2;
+				double dy = image->aperture[block_net->aperture]->parameter[1] / 2;
 				if (bx1 > bx2) dx = -dx;
 				if (by1 > by2) dy = -dy;
 				cairo_new_path (cairoTarget);
-				draw_cairo_move_to (cairoTarget, bx1 - dx, by1 - dy, FALSE, pixelOutput);
-				draw_cairo_line_to (cairoTarget, bx1 - dx, by1 + dy, FALSE, pixelOutput);
-				draw_cairo_line_to (cairoTarget, bx2 - dx, by2 + dy, FALSE, pixelOutput);
-				draw_cairo_line_to (cairoTarget, bx2 + dx, by2 + dy, FALSE, pixelOutput);
-				draw_cairo_line_to (cairoTarget, bx2 + dx, by2 - dy, FALSE, pixelOutput);
-				draw_cairo_line_to (cairoTarget, bx1 + dx, by1 - dy, FALSE, pixelOutput);
+				draw_cairo_move_to (cairoTarget, bx1 - dx, by1 - dy, false, pixelOutput);
+				draw_cairo_line_to (cairoTarget, bx1 - dx, by1 + dy, false, pixelOutput);
+				draw_cairo_line_to (cairoTarget, bx2 - dx, by2 + dy, false, pixelOutput);
+				draw_cairo_line_to (cairoTarget, bx2 + dx, by2 + dy, false, pixelOutput);
+				draw_cairo_line_to (cairoTarget, bx2 + dx, by2 - dy, false, pixelOutput);
+				draw_cairo_line_to (cairoTarget, bx1 + dx, by1 - dy, false, pixelOutput);
 				draw_fill (cairoTarget, drawMode, selectionInfo, image, flash_net);
 			}
 			/* 3. Arc strokes (CW/CCW circular interpolation) */
@@ -1034,14 +1035,14 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 			else {
 				cairo_set_line_cap (cairoTarget, CAIRO_LINE_CAP_ROUND);
 				cairo_new_path (cairoTarget);
-				draw_cairo_move_to (cairoTarget, bx1, by1, FALSE, pixelOutput);
-				draw_cairo_line_to (cairoTarget, bx2, by2, FALSE, pixelOutput);
+				draw_cairo_move_to (cairoTarget, bx1, by1, false, pixelOutput);
+				draw_cairo_line_to (cairoTarget, bx2, by2, false, pixelOutput);
 				draw_stroke (cairoTarget, drawMode, selectionInfo, image, flash_net);
 			}
 		} else if (block_net->aperture_state == GERBV_APERTURE_STATE_FLASH) {
 			if (block_net->aperture >= 0 &&
 					image->aperture[block_net->aperture] != NULL) {
-				gdouble *bp =
+				double *bp =
 					image->aperture[block_net->aperture]->parameter;
 				/* Mirrors skip_shared_fill in draw_image_to_cairo_target():
 				 * MACRO and BLOCK do their own fills internally, so we
@@ -1049,7 +1050,7 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 				 * afterwards. The simple-aperture cases still need it
 				 * because gerbv_draw_circle/rectangle/oblong/polygon only
 				 * build the cairo path. */
-				gboolean skip_shared_fill = FALSE;
+				bool skip_shared_fill = false;
 
 				cairo_save (cairoTarget);
 				draw_cairo_translate_adjust (cairoTarget,
@@ -1085,10 +1086,10 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 					gerbv_draw_amacro (cairoTarget,
 						drawOperatorClear, drawOperatorDark,
 						image->aperture[block_net->aperture]->simplified,
-						(gint)bp[0],
+						(int)bp[0],
 						pixelWidth, drawMode, selectionInfo,
 						image, flash_net);
-					skip_shared_fill = TRUE;
+					skip_shared_fill = true;
 					break;
 				case GERBV_APTYPE_BLOCK:
 					/* Parser rejects nested AB today (gerber.c
@@ -1100,7 +1101,7 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 						flash_net, drawMode, selectionInfo,
 						pixelOutput, pixelWidth, lineWidth,
 						drawOperatorClear, drawOperatorDark);
-					skip_shared_fill = TRUE;
+					skip_shared_fill = true;
 					break;
 				default:
 					break;
@@ -1116,33 +1117,33 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 
 int
 draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
-		gdouble pixelWidth, enum draw_mode drawMode,
+		double pixelWidth, enum draw_mode drawMode,
 		gerbv_selection_info_t *selectionInfo,
-		gerbv_render_info_t *renderInfo, gboolean allowOptimization,
-		gerbv_user_transformation_t transform, gboolean pixelOutput)
+		gerbv_render_info_t *renderInfo, bool allowOptimization,
+		gerbv_user_transformation_t transform, bool pixelOutput)
 {
 	const int hole_cross_inc_px = 8;
 	struct gerbv_net *net, *polygonStartNet=NULL;
 	double x1, y1, x2, y2, cp_x=0, cp_y=0;
-	gdouble *p, p0, p1, dx, dy, lineWidth, r;
+	double *p, p0, p1, dx, dy, lineWidth, r;
 	gerbv_netstate_t *oldState;
 	gerbv_layer_t *oldLayer;
 	cairo_operator_t drawOperatorClear, drawOperatorDark;
-	gboolean invertPolarity = FALSE, oddWidth = FALSE;
-	gdouble minX=0, minY=0, maxX=0, maxY=0;
-	gdouble criticalRadius;
-	gdouble scaleX = transform.scaleX;
-	gdouble scaleY = transform.scaleY;
+	bool invertPolarity = false, oddWidth = false;
+	double minX=0, minY=0, maxX=0, maxY=0;
+	double criticalRadius;
+	double scaleX = transform.scaleX;
+	double scaleY = transform.scaleY;
 					/* Keep PNP label not mirrored */
-	gdouble pnp_label_scale_x = 1, pnp_label_scale_y= -1;
-	gboolean limitLineWidth = TRUE;
-	gboolean displayPixel = TRUE;
-	gboolean doVectorExportFix;
+	double pnp_label_scale_x = 1, pnp_label_scale_y= -1;
+	bool limitLineWidth = true;
+	bool displayPixel = true;
+	bool doVectorExportFix;
 	/* Initialize so GCC's -Wmaybe-uninitialized doesn't fire under -Werror
 	 * on the bg_r/bg_g/bg_b use below: those are only read inside the
 	 * `if (doVectorExportFix && ...)` guard at the trailing fill, but the
 	 * compiler can't always see that draw_do_vector_export_fix() writes
-	 * through the pointers in the FALSE return path. Defaulting to 0
+	 * through the pointers in the false return path. Defaulting to 0
 	 * (black) is harmless — the guard means the value is never used. */
 	double bg_r = 0.0, bg_g = 0.0, bg_b = 0.0; /* Background color */
 
@@ -1161,7 +1162,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 	/* If we are scaling the image at all, ignore the line width checks
 	 * since scaled up lines can still be visible */
 	if ((scaleX != 1)||(scaleY != 1)){
-		limitLineWidth = FALSE;
+		limitLineWidth = false;
 	}
 
 	if (transform.mirrorAroundX) {
@@ -1178,7 +1179,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 	cairo_scale (cairoTarget, scaleX, scaleY);
 	cairo_rotate (cairoTarget, transform.rotation);
 
-	gboolean useOptimizations = allowOptimization;
+	bool useOptimizations = allowOptimization;
 
 	/* If the user is using any transformations for this layer, then don't
 	 * bother using rendering optimizations */
@@ -1188,7 +1189,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 	||  fabs(transform.scaleY - 1) > GERBV_PRECISION_LINEAR_INCH
 	||  fabs(transform.rotation) > GERBV_PRECISION_ANGLE_RAD
 	||  transform.mirrorAroundX || transform.mirrorAroundY)
-		useOptimizations = FALSE;
+		useOptimizations = false;
 
 	if (useOptimizations && pixelOutput) {
 		minX = renderInfo->lowerLeftX;
@@ -1215,7 +1216,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 	if (image->info->polarity == GERBV_POLARITY_NEGATIVE)
 		invertPolarity = !invertPolarity;
 	if (drawMode == DRAW_SELECTIONS)
-		invertPolarity = FALSE;
+		invertPolarity = false;
 
 	if (invertPolarity) {
 		drawOperatorClear = CAIRO_OPERATOR_OVER;
@@ -1266,7 +1267,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 
 			/* Draw any knockout areas */
 			gerbv_knockout_t *ko = &net->layer->knockout;
-			if (ko->firstInstance == TRUE) {
+			if (ko->firstInstance == true) {
 				cairo_save (cairoTarget);
 
 				if (ko->polarity == GERBV_POLARITY_CLEAR) {
@@ -1324,7 +1325,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 			   polygonStartNet will be set */
 			if (!polygonStartNet) {
 				if (!draw_net_is_in_selection_buffer_remove (net,
-							selectionInfo, FALSE))
+							selectionInfo, false))
 					continue;
 			}
 		}
@@ -1450,10 +1451,10 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 					if (pixelOutput) {
 						lineWidth = round(lineWidth);
 						if ((int)lineWidth % 2) {
-							oddWidth = TRUE;
+							oddWidth = true;
 						}
 						else {
-							oddWidth = FALSE;
+							oddWidth = false;
 						}
 					}
 					cairo_device_to_user_distance (cairoTarget, &lineWidth, &x1);
@@ -1526,12 +1527,12 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 							if(y1 > y2)
 								dy = -dy;
 							cairo_new_path(cairoTarget);
-							draw_cairo_move_to (cairoTarget, x1 - dx, y1 - dy, FALSE, pixelOutput);
-							draw_cairo_line_to (cairoTarget, x1 - dx, y1 + dy, FALSE, pixelOutput);
-							draw_cairo_line_to (cairoTarget, x2 - dx, y2 + dy, FALSE, pixelOutput);
-							draw_cairo_line_to (cairoTarget, x2 + dx, y2 + dy, FALSE, pixelOutput);
-							draw_cairo_line_to (cairoTarget, x2 + dx, y2 - dy, FALSE, pixelOutput);
-							draw_cairo_line_to (cairoTarget, x1 + dx, y1 - dy, FALSE, pixelOutput);
+							draw_cairo_move_to (cairoTarget, x1 - dx, y1 - dy, false, pixelOutput);
+							draw_cairo_line_to (cairoTarget, x1 - dx, y1 + dy, false, pixelOutput);
+							draw_cairo_line_to (cairoTarget, x2 - dx, y2 + dy, false, pixelOutput);
+							draw_cairo_line_to (cairoTarget, x2 + dx, y2 + dy, false, pixelOutput);
+							draw_cairo_line_to (cairoTarget, x2 + dx, y2 - dy, false, pixelOutput);
+							draw_cairo_line_to (cairoTarget, x1 + dx, y1 - dy, false, pixelOutput);
 							draw_fill (cairoTarget, drawMode, selectionInfo, image, net);
 							break;
 						/* TODO: for now, just render ovals or polygons like a circle */
@@ -1593,14 +1594,14 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 					cairo_save (cairoTarget);
 					draw_cairo_translate_adjust(cairoTarget, x2, y2, pixelOutput);
 
-					/* Set TRUE when the aperture type has already painted
+					/* Set true when the aperture type has already painted
 					 * its own pixels (macros via gerbv_draw_amacro, blocks
 					 * via draw_render_block_nets). Skips the trailing
 					 * draw_fill on the empty current path — harmless under
 					 * Cairo but semantically incorrect (and a stale call
 					 * that future readers would have to chase). */
-					gboolean skip_shared_fill;
-					skip_shared_fill = FALSE;
+					bool skip_shared_fill;
+					skip_shared_fill = false;
 
 					switch (image->aperture[net->aperture]->type) {
 					case GERBV_APTYPE_CIRCLE :
@@ -1626,11 +1627,11 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 						p1 = p[1];
 						if (limitLineWidth && (p[0] < pixelWidth) && pixelOutput) {
 							p0 = pixelWidth;
-							displayPixel = FALSE;
+							displayPixel = false;
 						}
 						if (limitLineWidth && (p[1] < pixelWidth) && pixelOutput) {
 							p1 = pixelWidth;
-							displayPixel = FALSE;
+							displayPixel = false;
 						}
 						gerbv_draw_rectangle(cairoTarget, p0, p1, displayPixel);
 						gerbv_draw_aperture_hole (cairoTarget, p[2], p[3], displayPixel);
@@ -1648,9 +1649,9 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
  * macros with some vector library with logical operators */
 						gerbv_draw_amacro(cairoTarget, drawOperatorClear, drawOperatorDark,
 							image->aperture[net->aperture]->simplified,
-							(gint)p[0], pixelWidth,
+							(int)p[0], pixelWidth,
 							drawMode, selectionInfo, image, net);
-						skip_shared_fill = TRUE;
+						skip_shared_fill = true;
 						break;
 					case GERBV_APTYPE_BLOCK :
 						draw_render_block_nets (cairoTarget, image,
@@ -1658,7 +1659,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 							net, drawMode, selectionInfo,
 							pixelOutput, pixelWidth, lineWidth,
 							drawOperatorClear, drawOperatorDark);
-						skip_shared_fill = TRUE;
+						skip_shared_fill = true;
 						break;
 					default :
 						GERB_COMPILE_WARNING(
@@ -1705,7 +1706,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 
 /* Check if Cairo target require the vector export fix to be done and if so try
  * to retrieve background color. */
-static gboolean
+static bool
 draw_do_vector_export_fix(cairo_t *cairoTarget,
 		double *bg_red, double *bg_green, double *bg_blue)
 {
@@ -1743,8 +1744,8 @@ draw_do_vector_export_fix(cairo_t *cairoTarget,
 	}
 
 	default:
-		return FALSE;
+		return false;
 	}
 
-	return TRUE;
+	return true;
 }

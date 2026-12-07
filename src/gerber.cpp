@@ -59,13 +59,13 @@ static void parse_D_code(gerb_file_t *fd, gerb_state_t *state,
 			 gerbv_image_t *image, long int *line_num_p);
 static int parse_M_code(gerb_file_t *fd, gerbv_image_t *image,
 			long int *line_num_p);
-static void parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, 
+static void parse_rs274x(int levelOfRecursion, gerb_file_t *fd, 
 			 gerbv_image_t *image, gerb_state_t *state, 
 			 gerbv_net_t *curr_net, gerbv_stats_t *stats, 
 			 const char *directoryPath, long int *line_num_p);
 static int parse_aperture_definition(gerb_file_t *fd, 
 				     gerbv_aperture_t *aperture,
-				     gerbv_image_t *image, gdouble scale,
+				     gerbv_image_t *image, double scale,
 				     long int *line_num_p);
 static void calc_cirseg_sq(struct gerbv_net *net, int cw, 
 			   double delta_cp_x, double delta_cp_y);
@@ -80,11 +80,11 @@ static void gerber_update_any_running_knockout_measurements(
 
 static void gerber_calculate_final_justify_effects (gerbv_image_t *image);
 
-static gboolean add_trailing_zeros_if_omitted(int *coord, int omitted_num,
+static bool add_trailing_zeros_if_omitted(int *coord, int omitted_num,
 						gerbv_format_t *format);
 
-gboolean knockoutMeasure = FALSE;
-gdouble knockoutLimitXmin, knockoutLimitYmin,
+bool knockoutMeasure = false;
+double knockoutLimitXmin, knockoutLimitYmin,
 	knockoutLimitXmax, knockoutLimitYmax;
 gerbv_layer_t *knockoutLayer = NULL;
 cairo_matrix_t currentMatrix;
@@ -107,23 +107,23 @@ gerber_create_new_net (gerbv_net_t *currentNet, gerbv_layer_t *layer, gerbv_nets
 }
 
 /* --------------------------------------------------------- */
-gboolean
+bool
 gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,
-		gerbv_aperture_type_t apertureType, gdouble parameter1, gdouble parameter2){
+		gerbv_aperture_type_t apertureType, double parameter1, double parameter2){
 	int i;
 	
 	/* search for an available aperture spot */
 	for (i = 0; i <= APERTURE_MAX; i++) {
 		if (image->aperture[i] == NULL) {
-			image->aperture[i] = g_new0 (gerbv_aperture_t, 1);
+			image->aperture[i] = new gerbv_aperture_t{};
 			image->aperture[i]->type = apertureType;
 			image->aperture[i]->parameter[0] = parameter1;
 			image->aperture[i]->parameter[1] = parameter2;
 			*indexNumber = i;
-			return TRUE;
+			return true;
 		}
 	}
-	return FALSE;
+	return false;
 }
 
 /* --------------------------------------------------------- */
@@ -136,8 +136,8 @@ gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,
  *  (i.e. updates whether the aperture is on or off, updates
  *  any other parameters, like units, offsets, apertures, etc.)
  */
-gboolean
-gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image, 
+bool
+gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image, 
 			   gerb_state_t *state,	gerbv_net_t *curr_net, 
 			   gerbv_stats_t *stats, gerb_file_t *fd, 
 			   const char *directoryPath)
@@ -147,7 +147,7 @@ gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image,
     double delta_cp_x = 0.0, delta_cp_y = 0.0;
     double aperture_sizeX, aperture_sizeY;
     double scale;
-    gboolean foundEOF = FALSE;
+    bool foundEOF = false;
     gerbv_render_size_t boundingBoxNew = {HUGE_VAL,-HUGE_VAL,HUGE_VAL,-HUGE_VAL},
 			boundingBox = boundingBoxNew;
     gerbv_error_list_t *error_list = stats->error_list;
@@ -176,7 +176,7 @@ gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image,
 	    case 1 :
 	    case 2 :
 	    case 3 :
-		foundEOF = TRUE;
+		foundEOF = true;
 		break;
 	    default:
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -339,7 +339,7 @@ gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image,
 	    case GERBV_INTERPOLATION_CCW_CIRCULAR : {
 		int cw = (state->interpolation == GERBV_INTERPOLATION_CW_CIRCULAR);
 
-		curr_net->cirseg = g_new0 (gerbv_cirseg_t, 1);
+		curr_net->cirseg = new gerbv_cirseg_t{};
 		if (state->mq_on) {
 		    calc_cirseg_mq(curr_net, cw, delta_cp_x, delta_cp_y);
 		} else {
@@ -558,8 +558,8 @@ gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image,
 		    gerbv_simplified_amacro_t *ls = image->aperture[curr_net->aperture]->simplified;
 	      
 		    while (ls != NULL) {
-			gdouble offsetx = 0, offsety = 0, widthx = 0, widthy = 0;
-			gboolean calculatedAlready = FALSE;
+			double offsetx = 0, offsety = 0, widthx = 0, widthy = 0;
+			bool calculatedAlready = false;
 			
 			if (ls->type == GERBV_APTYPE_MACRO_CIRCLE) {
 			    offsetx=ls->parameter[CIRCLE_CENTER_X];
@@ -569,20 +569,20 @@ gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image,
 			    widthx=widthy=ls->parameter[CIRCLE_DIAMETER];
 			} else if (ls->type == GERBV_APTYPE_MACRO_OUTLINE) {
 			    int pointCounter,numberOfPoints;
-			    gdouble rotation = DEG2RAD(ls->parameter[
+			    double rotation = DEG2RAD(ls->parameter[
 				OUTLINE_ROTATION_IDX(ls->parameter)]);
 			    numberOfPoints = ls->parameter[OUTLINE_NUMBER_OF_POINTS] + 1;
 
 			    for (pointCounter = 0; pointCounter < numberOfPoints; pointCounter++) {
-				gdouble px = ls->parameter[OUTLINE_X_IDX_OF_POINT(pointCounter)];
-				gdouble py = ls->parameter[OUTLINE_Y_IDX_OF_POINT(pointCounter)];
+				double px = ls->parameter[OUTLINE_X_IDX_OF_POINT(pointCounter)];
+				double py = ls->parameter[OUTLINE_Y_IDX_OF_POINT(pointCounter)];
 				gerbv_rotate_coord(&px, &py, rotation);
 				gerber_update_min_and_max (&boundingBox,
 							   curr_net->stop_x + px,
 							   curr_net->stop_y + py,
 							   0,0,0,0);
 			    }
-			    calculatedAlready = TRUE;
+			    calculatedAlready = true;
 			} else if (ls->type == GERBV_APTYPE_MACRO_POLYGON) {
 			    offsetx = ls->parameter[POLYGON_CENTER_X];
 			    offsety = ls->parameter[POLYGON_CENTER_Y];
@@ -602,11 +602,11 @@ gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image,
 				DEG2RAD(ls->parameter[THERMAL_ROTATION]));
 			    widthx = widthy = ls->parameter[THERMAL_OUTSIDE_DIAMETER];
 			} else if (ls->type == GERBV_APTYPE_MACRO_LINE20) {
-			    gdouble rotation = DEG2RAD(ls->parameter[LINE20_ROTATION]);
-			    gdouble sx = ls->parameter[LINE20_START_X];
-			    gdouble sy = ls->parameter[LINE20_START_Y];
-			    gdouble ex = ls->parameter[LINE20_END_X];
-			    gdouble ey = ls->parameter[LINE20_END_Y];
+			    double rotation = DEG2RAD(ls->parameter[LINE20_ROTATION]);
+			    double sx = ls->parameter[LINE20_START_X];
+			    double sy = ls->parameter[LINE20_START_Y];
+			    double ex = ls->parameter[LINE20_END_X];
+			    double ey = ls->parameter[LINE20_END_Y];
 			    gerbv_rotate_coord(&sx, &sy, rotation);
 			    gerbv_rotate_coord(&ex, &ey, rotation);
 			    widthx = widthy = ls->parameter[LINE20_LINE_WIDTH];
@@ -618,9 +618,9 @@ gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image,
 						       curr_net->stop_x + ex,
 						       curr_net->stop_y + ey,
 						       widthx/2,widthx/2,widthy/2,widthy/2);
-			    calculatedAlready = TRUE;
+			    calculatedAlready = true;
 			} else if (ls->type == GERBV_APTYPE_MACRO_LINE21) {
-			    gdouble largestDimension = hypot(ls->parameter[LINE21_WIDTH],
+			    double largestDimension = hypot(ls->parameter[LINE21_WIDTH],
 							     ls->parameter[LINE21_HEIGHT]);
 			    offsetx = ls->parameter[LINE21_CENTER_X];
 			    offsety = ls->parameter[LINE21_CENTER_Y];
@@ -628,7 +628,7 @@ gerber_parse_file_segment (gint levelOfRecursion, gerbv_image_t *image,
 				DEG2RAD(ls->parameter[LINE21_ROTATION]));
 			    widthx = widthy = largestDimension;
 			} else if (ls->type == GERBV_APTYPE_MACRO_LINE22) {
-			    gdouble largestDimension = hypot(ls->parameter[LINE22_WIDTH],
+			    double largestDimension = hypot(ls->parameter[LINE22_WIDTH],
 							     ls->parameter[LINE22_HEIGHT]);
 
 			    offsetx = ls->parameter[LINE22_LOWER_LEFT_X] +
@@ -761,7 +761,7 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
     gerbv_image_t *image = NULL;
     gerbv_net_t *curr_net = NULL;
     gerbv_stats_t *stats;
-    gboolean foundEOF = FALSE;
+    bool foundEOF = false;
     
     /* added by t.motylewski@bfad.de
      * many locales redefine "." as "," and so on, 
@@ -773,7 +773,7 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
      * Create new state.  This is used locally to keep track
      * of the photoplotter's state as the Gerber is read in.
      */
-    state = g_new0 (gerb_state_t, 1);
+    state = new gerb_state_t{};
 
     /* 
      * Create new image.  This will be returned.
@@ -806,7 +806,7 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Missing Gerber EOF code in file \"%s\""), fd->filename.c_str());
     }
-    g_free(state);
+    delete state;
     
     DPRINTF("               ... done parsing Gerber file\n");
     gerber_update_any_running_knockout_measurements (image);
@@ -818,25 +818,25 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
 
 /* ------------------------------------------------------------------- */
 /*! Checks for signs that this is a RS-274X file
- *  Returns TRUE if it is, FALSE if not.
+ *  Returns true if it is, false if not.
  */
-gboolean
-gerber_is_rs274x_p(gerb_file_t *fd, gboolean *returnFoundBinary) 
+bool
+gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary) 
 {
     char buf[MAXL];
     int len = 0;
     char *letter;
     int i;
-    gboolean found_binary = FALSE;
-    gboolean found_ADD = FALSE;
-    gboolean found_percent_cmd = FALSE;
-    gboolean found_D0 = FALSE;
-    gboolean found_D2 = FALSE;
-    gboolean found_M0 = FALSE;
-    gboolean found_M2 = FALSE;
-    gboolean found_star = FALSE;
-    gboolean found_X = FALSE;
-    gboolean found_Y = FALSE;
+    bool found_binary = false;
+    bool found_ADD = false;
+    bool found_percent_cmd = false;
+    bool found_D0 = false;
+    bool found_D2 = false;
+    bool found_M0 = false;
+    bool found_M2 = false;
+    bool found_star = false;
+    bool found_X = false;
+    bool found_Y = false;
 
     DPRINTF("%s(%p, %p), fd->fd = %p\n",
 		    __func__, fd, returnFoundBinary, fd->fd);
@@ -851,51 +851,51 @@ gerber_is_rs274x_p(gerb_file_t *fd, gboolean *returnFoundBinary)
 	for (i = 0; i < len; i++) {
 	    if (!isprint((int) buf[i]) && (buf[i] != '\r') && 
 		(buf[i] != '\n') && (buf[i] != '\t')) {
-		found_binary = TRUE;
+		found_binary = true;
                 DPRINTF("found_binary (%d)\n", buf[i]);
 	    }
 	}
-	if (g_strstr_len(buf, len, "%ADD")) {
-	    found_ADD = TRUE;
+	if (strstr(buf, "%ADD")) {
+	    found_ADD = true;
             DPRINTF("found_ADD\n");
 	}
-	if (g_strstr_len(buf, len, "%FS") ||
-	    g_strstr_len(buf, len, "%MO") ||
-	    g_strstr_len(buf, len, "%LP") ||
-	    g_strstr_len(buf, len, "%AM")) {
-	    found_percent_cmd = TRUE;
+	if (strstr(buf, "%FS") ||
+	    strstr(buf, "%MO") ||
+	    strstr(buf, "%LP") ||
+	    strstr(buf, "%AM")) {
+	    found_percent_cmd = true;
 	    DPRINTF("found_percent_cmd\n");
 	}
-	if (g_strstr_len(buf, len, "D00") || g_strstr_len(buf, len, "D0")) {
-	    found_D0 = TRUE;
+	if (strstr(buf, "D00") || strstr(buf, "D0")) {
+	    found_D0 = true;
             DPRINTF("found_D0\n");
 	}
-	if (g_strstr_len(buf, len, "D02") || g_strstr_len(buf, len, "D2")) {
-	    found_D2 = TRUE;
+	if (strstr(buf, "D02") || strstr(buf, "D2")) {
+	    found_D2 = true;
             DPRINTF("found_D2\n");
 	}
-	if (g_strstr_len(buf, len, "M00") || g_strstr_len(buf, len, "M0")) {
-	    found_M0 = TRUE;
+	if (strstr(buf, "M00") || strstr(buf, "M0")) {
+	    found_M0 = true;
             DPRINTF("found_M0\n");
 	}
-	if (g_strstr_len(buf, len, "M02") || g_strstr_len(buf, len, "M2")) {
-	    found_M2 = TRUE;
+	if (strstr(buf, "M02") || strstr(buf, "M2")) {
+	    found_M2 = true;
             DPRINTF("found_M2\n");
 	}
-	if (g_strstr_len(buf, len, "*")) {
-	    found_star = TRUE;
+	if (strstr(buf, "*")) {
+	    found_star = true;
             DPRINTF("found_star\n");
 	}
 	/* look for X<number> or Y<number> */
-	if ((letter = g_strstr_len(buf, len, "X")) != NULL) {
+	if ((letter = strstr(buf, "X")) != NULL) {
 	    if (isdigit((int) letter[1])) { /* grab char after X */
-		found_X = TRUE;
+		found_X = true;
                 DPRINTF("found_X\n");
 	    }
 	}
-	if ((letter = g_strstr_len(buf, len, "Y")) != NULL) {
+	if ((letter = strstr(buf, "Y")) != NULL) {
 	    if (isdigit((int) letter[1])) { /* grab char after Y */
-		found_Y = TRUE;
+		found_Y = true;
                 DPRINTF("found_Y\n");
 	    }
 	}
@@ -907,34 +907,34 @@ gerber_is_rs274x_p(gerb_file_t *fd, gboolean *returnFoundBinary)
     /* Now form logical expression determining if the file is RS-274X */
     if ((found_D0 || found_D2 || found_M0 || found_M2) &&
 	(found_ADD || found_percent_cmd) && found_star && (found_X || found_Y))
-	return TRUE;
+	return true;
 
     
-    return FALSE;
+    return false;
 
 } /* gerber_is_rs274x */
 
 
 /* ------------------------------------------------------------------- */
 /*! Checks for signs that this is a RS-274D file
- *  Returns TRUE if it is, FALSE if not.
+ *  Returns true if it is, false if not.
  */
-gboolean
+bool
 gerber_is_rs274d_p(gerb_file_t *fd) 
 {
     char buf[MAXL];
     int len = 0;
     char *letter;
     int i;
-    gboolean found_binary = FALSE;
-    gboolean found_ADD = FALSE;
-    gboolean found_D0 = FALSE;
-    gboolean found_D2 = FALSE;
-    gboolean found_M0 = FALSE;
-    gboolean found_M2 = FALSE;
-    gboolean found_star = FALSE;
-    gboolean found_X = FALSE;
-    gboolean found_Y = FALSE;
+    bool found_binary = false;
+    bool found_ADD = false;
+    bool found_D0 = false;
+    bool found_D2 = false;
+    bool found_M0 = false;
+    bool found_M2 = false;
+    bool found_star = false;
+    bool found_X = false;
+    bool found_Y = false;
     
     while (fgets(buf, MAXL, fd->fd) != NULL) {
 	len = strlen(buf);
@@ -945,39 +945,39 @@ gerber_is_rs274d_p(gerb_file_t *fd)
 	for (i = 0; i < len; i++) {
 	    if (!isprint( (int) buf[i]) && (buf[i] != '\r') && 
 		(buf[i] != '\n') && (buf[i] != '\t')) {
-		found_binary = TRUE;
+		found_binary = true;
 	    }
 	}
 	
-	if (g_strstr_len(buf, len, "%ADD")) {
-	    found_ADD = TRUE;
+	if (strstr(buf, "%ADD")) {
+	    found_ADD = true;
 	}
-	if (g_strstr_len(buf, len, "D00") || g_strstr_len(buf, len, "D0")) {
-	    found_D0 = TRUE;
+	if (strstr(buf, "D00") || strstr(buf, "D0")) {
+	    found_D0 = true;
 	}
-	if (g_strstr_len(buf, len, "D02") || g_strstr_len(buf, len, "D2")) {
-	    found_D2 = TRUE;
+	if (strstr(buf, "D02") || strstr(buf, "D2")) {
+	    found_D2 = true;
 	}
-	if (g_strstr_len(buf, len, "M00") || g_strstr_len(buf, len, "M0")) {
-	    found_M0 = TRUE;
+	if (strstr(buf, "M00") || strstr(buf, "M0")) {
+	    found_M0 = true;
 	}
-	if (g_strstr_len(buf, len, "M02") || g_strstr_len(buf, len, "M2")) {
-	    found_M2 = TRUE;
+	if (strstr(buf, "M02") || strstr(buf, "M2")) {
+	    found_M2 = true;
 	}
-	if (g_strstr_len(buf, len, "*")) {
-	    found_star = TRUE;
+	if (strstr(buf, "*")) {
+	    found_star = true;
 	}
 	/* look for X<number> or Y<number> */
-	if ((letter = g_strstr_len(buf, len, "X")) != NULL) {
+	if ((letter = strstr(buf, "X")) != NULL) {
 	    /* grab char after X */
 	    if (isdigit( (int) letter[1])) {
-		found_X = TRUE;
+		found_X = true;
 	    }
 	}
-	if ((letter = g_strstr_len(buf, len, "Y")) != NULL) {
+	if ((letter = strstr(buf, "Y")) != NULL) {
 	    /* grab char after Y */
 	    if (isdigit( (int) letter[1])) {
-		found_Y = TRUE;
+		found_Y = true;
 	    }
 	}
     }
@@ -987,9 +987,9 @@ gerber_is_rs274d_p(gerb_file_t *fd)
     if ((found_D0 || found_D2 || found_M0 || found_M2) && 
 	!found_ADD && found_star && (found_X || found_Y) && 
 	!found_binary) 
-	return TRUE;
+	return true;
 
-    return FALSE;
+    return false;
 
 } /* gerber_is_rs274d */
 
@@ -1225,7 +1225,7 @@ parse_M_code(gerb_file_t *fd, gerbv_image_t *image, long int *line_num_p)
 
 /* ------------------------------------------------------------------ */
 static void 
-parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image, 
+parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image, 
 	     gerb_state_t *state, gerbv_net_t *curr_net, gerbv_stats_t *stats, 
 	     const char *directoryPath, long int *line_num_p)
 {
@@ -1235,7 +1235,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     gerbv_aperture_t *a = NULL;
     gerbv_amacro_t *tmp_amacro;
     int ano;
-    gdouble scale = 1.0;
+    double scale = 1.0;
     gerbv_error_list_t *error_list = stats->error_list;
     
     if (state->state->unit == GERBV_UNIT_MM)
@@ -1284,10 +1284,10 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    "at line %ld in file \"%s\""),
 			ap_num, *line_num_p, fd->filename.c_str());
 	    } else {
-		state->in_block = TRUE;
+		state->in_block = true;
 		state->block_aperture_num = ap_num;
 		/* Allocate the aperture and set its type */
-		image->aperture[ap_num] = g_new0(gerbv_aperture_t, 1);
+		image->aperture[ap_num] = new gerbv_aperture_t{};
 		image->aperture[ap_num]->type = GERBV_APTYPE_BLOCK;
 		/* Register in stats so D-code usage tracking works */
 		gerbv_stats_add_aperture(stats->aperture_list,
@@ -1306,7 +1306,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    if (state->in_block) {
 		image->aperture[state->block_aperture_num]->block_netlist =
 			state->block_netlist;
-		state->in_block = FALSE;
+		state->in_block = false;
 		state->block_netlist = NULL;
 	    }
 	}
@@ -1347,7 +1347,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
 
     case A2I('F','S'): /* Format Statement */
-	image->format = g_new0 (gerbv_format_t,1);
+	image->format = new gerbv_format_t{};
 	
 	switch (gerb_fgetc(fd)) {
 	case 'L':
@@ -1462,7 +1462,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	state->state = gerbv_image_return_new_netstate (state->state);
 	
 	while ((op[0] != '*')&&(op[0] != EOF)) {
-            gint readValue=0;
+            int readValue=0;
 	    switch (op[0]) {
 	    case 'A' :
 		readValue = gerb_fgetint(fd, NULL);
@@ -1727,7 +1727,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	
 	/* Aperture parameters */
     case A2I('A','D'): /* Aperture Description */
-	a = (gerbv_aperture_t *) g_new0 (gerbv_aperture_t,1);
+	a = (gerbv_aperture_t *) new gerbv_aperture_t{};
 
 	ano = parse_aperture_definition(fd, a, image, scale, line_num_p);
 	if (ano == -1) {
@@ -1831,7 +1831,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
         state->layer = gerbv_image_return_new_layer (state->layer);
         gerber_update_any_running_knockout_measurements (image);
         /* reset any previous knockout measurements */
-        knockoutMeasure = FALSE;
+        knockoutMeasure = false;
         op[0] = gerb_fgetc(fd);
 	if (op[0] == '*') { /* Disable previous SR parameters */
 	    state->layer->knockout.type = GERBV_KNOCKOUT_TYPE_NOKNOCKOUT;
@@ -1851,7 +1851,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	state->layer->knockout.width = 0.0;
 	state->layer->knockout.height = 0.0;
 	state->layer->knockout.border = 0.0;
-	state->layer->knockout.firstInstance = TRUE;
+	state->layer->knockout.firstInstance = true;
 	op[0] = gerb_fgetc(fd);
 	while ((op[0] != '*')&&(op[0] != EOF)) { 
 	    switch (op[0]) {
@@ -1876,7 +1876,7 @@ parse_rs274x(gint levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	        state->layer->knockout.border = gerb_fgetdouble(fd) / scale;
 	        /* this is a bordered knockout, so we need to start measuring the
 	           size of a square bordering all future components */
-	        knockoutMeasure = TRUE;
+	        knockoutMeasure = true;
 	        knockoutLimitXmin = HUGE_VAL;
 	        knockoutLimitYmin = HUGE_VAL;
 	        knockoutLimitXmax = -HUGE_VAL;
@@ -1996,8 +1996,8 @@ new_stack(size_t stack_size)
 {
     macro_stack_t *s;
 
-    s = (macro_stack_t *) g_new0 (macro_stack_t,1);
-    s->stack = (double *) g_new0 (double, stack_size);
+    s = (macro_stack_t *) new macro_stack_t{};
+    s->stack = new double[stack_size]();
     s->sp = 0;
     s->capacity = stack_size;
     return s;
@@ -2008,7 +2008,7 @@ static void
 free_stack(macro_stack_t *s)
 {
     if (s && s->stack)
-	free(s->stack);
+	delete[] s->stack;
 
     if (s)
 	free(s);
@@ -2044,12 +2044,12 @@ pop(macro_stack_t *s, double *value)
 
 /* ------------------------------------------------------------------ */
 static int
-simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
+simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 {
     const int extra_stack_size = 10;
     macro_stack_t *s;
     gerbv_instruction_t *ip;
-    int handled = 1, nuf_parameters = 0, i, j, clearOperatorUsed = FALSE;
+    int handled = 1, nuf_parameters = 0, i, j, clearOperatorUsed = false;
     double *lp; /* Local copy of parameters */
     double tmp[2] = {0.0, 0.0};
     gerbv_aperture_type_t type = GERBV_APTYPE_NONE;
@@ -2067,7 +2067,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 	GERB_FATAL_ERROR("malloc stack failed in %s()", __FUNCTION__);
 
     /* Make a copy of the parameter list that we can rewrite if necessary */
-    lp = g_new (double,APERTURE_PARAMETERS_MAX);
+    lp = new double[APERTURE_PARAMETERS_MAX];
 
     memcpy(lp, aperture->parameter, sizeof(double) * APERTURE_PARAMETERS_MAX);
     
@@ -2210,7 +2210,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 		 * Create struct for simplified aperture macro and
 		 * start filling in the blanks.
 		 */
-		sam = g_new (gerbv_simplified_amacro_t, 1);
+		sam = new gerbv_simplified_amacro_t;
 		sam->type = type;
 		sam->next = NULL;
 		memset(sam->parameter, 0, 
@@ -2238,21 +2238,21 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 		switch (type) {
 		    case GERBV_APTYPE_MACRO_CIRCLE:
 			if (fabs(sam->parameter[0]) < 0.001)
-			    clearOperatorUsed = TRUE;
+			    clearOperatorUsed = true;
 			sam->parameter[1]/=scale;
 			sam->parameter[2]/=scale;
 			sam->parameter[3]/=scale;
 			break;
 		    case GERBV_APTYPE_MACRO_OUTLINE:
 			if (fabs(sam->parameter[0]) < 0.001)
-			    clearOperatorUsed = TRUE;
+			    clearOperatorUsed = true;
 			for (j=2; j<nuf_parameters-1; j++){
 			    sam->parameter[j]/=scale;
 			}
 			break;
 		    case GERBV_APTYPE_MACRO_POLYGON:
 			if (fabs(sam->parameter[0]) < 0.001)
-			    clearOperatorUsed = TRUE;
+			    clearOperatorUsed = true;
 			sam->parameter[2]/=scale;
 			sam->parameter[3]/=scale;
 			sam->parameter[4]/=scale;
@@ -2275,7 +2275,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 			break;
 		    case GERBV_APTYPE_MACRO_LINE20:
 			if (fabs(sam->parameter[0]) < 0.001)
-			    clearOperatorUsed = TRUE;
+			    clearOperatorUsed = true;
 			sam->parameter[1]/=scale;
 			sam->parameter[2]/=scale;
 			sam->parameter[3]/=scale;
@@ -2285,7 +2285,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 		    case GERBV_APTYPE_MACRO_LINE21:
 		    case GERBV_APTYPE_MACRO_LINE22:
 			if (fabs(sam->parameter[0]) < 0.001)
-			    clearOperatorUsed = TRUE;
+			    clearOperatorUsed = true;
 			sam->parameter[1]/=scale;
 			sam->parameter[2]/=scale;
 			sam->parameter[3]/=scale;
@@ -2331,11 +2331,11 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 	}
     }
     free_stack(s);
-    g_free (lp);
+    delete[] lp;
 
     /* store a flag to let the renderer know if it should expect any "clear"
        primatives */
-    aperture->parameter[0]= (gdouble) clearOperatorUsed;
+    aperture->parameter[0]= (double) clearOperatorUsed;
     return handled;
 } /* simplify_aperture_macro */
 
@@ -2343,7 +2343,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 /* ------------------------------------------------------------------ */
 static int 
 parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
-			  gerbv_image_t *image, gdouble scale,
+			  gerbv_image_t *image, double scale,
 			  long int *line_num_p)
 {
     int ano, i;
@@ -2352,7 +2352,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     gerbv_amacro_t *curr_amacro;
     gerbv_amacro_t *amacro = image->amacro;
     gerbv_error_list_t *error_list = image->gerbv_stats->error_list;
-    gdouble tempHolder;
+    double tempHolder;
     
     if (gerb_fgetc(fd) != 'D') {
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -2681,7 +2681,7 @@ calc_cirseg_bbox(const gerbv_cirseg_t *cirseg,
 		double apert_size_x, double apert_size_y,
 		gerbv_render_size_t *bbox)
 {
-	gdouble x, y, ang1, ang2, step_pi_2;
+	double x, y, ang1, ang2, step_pi_2;
 
 	/* For bounding box calculation only half of aperture size is used */
 	apert_size_x /= 2;
@@ -2724,7 +2724,7 @@ gerber_update_any_running_knockout_measurements (gerbv_image_t *image)
 	knockoutLayer->knockout.lowerLeftY = knockoutLimitYmin;
 	knockoutLayer->knockout.width = knockoutLimitXmax - knockoutLimitXmin;
 	knockoutLayer->knockout.height = knockoutLimitYmax - knockoutLimitYmin;
-	knockoutMeasure = FALSE;
+	knockoutMeasure = false;
     }
 }
 
@@ -2732,7 +2732,7 @@ gerber_update_any_running_knockout_measurements (gerbv_image_t *image)
 static void
 gerber_calculate_final_justify_effects(gerbv_image_t *image)
 {
-    gdouble translateA = 0.0, translateB = 0.0;
+    double translateA = 0.0, translateB = 0.0;
     
     if (image->info->imageJustifyTypeA != GERBV_JUSTIFY_NOJUSTIFY) {
 	if (image->info->imageJustifyTypeA == GERBV_JUSTIFY_CENTERJUSTIFY)
@@ -2778,12 +2778,12 @@ gerber_update_image_min_max (gerbv_render_size_t *boundingBox,
 
 void
 gerber_update_min_and_max(gerbv_render_size_t *boundingBox,
-			  gdouble x, gdouble y, gdouble apertureSizeX1,
-			  gdouble apertureSizeX2,gdouble apertureSizeY1,
-			  gdouble apertureSizeY2)
+			  double x, double y, double apertureSizeX1,
+			  double apertureSizeX2,double apertureSizeY1,
+			  double apertureSizeY2)
 {
-    gdouble ourX1 = x - apertureSizeX1, ourY1 = y - apertureSizeY1;
-    gdouble ourX2 = x + apertureSizeX2, ourY2 = y + apertureSizeY2;
+    double ourX1 = x - apertureSizeX1, ourY1 = y - apertureSizeY1;
+    double ourX2 = x + apertureSizeX2, ourY2 = y + apertureSizeY2;
     
     /* transform the point to the final rendered position, accounting
        for any scaling, offsets, mirroring, etc */
@@ -2805,7 +2805,7 @@ gerber_update_min_and_max(gerbv_render_size_t *boundingBox,
     boundingBox->top =    MAX(boundingBox->top,    ourY2);
 } /* gerber_update_min_and_max */
 
-static gboolean
+static bool
 add_trailing_zeros_if_omitted(int *coord, int omitted_num,
 		gerbv_format_t *format)
 {
@@ -2815,10 +2815,10 @@ add_trailing_zeros_if_omitted(int *coord, int omitted_num,
 		for (int i = 0; i < omitted_num; i++)
 			*coord *= 10;
 
-		return TRUE;
+		return true;
 	}
 
-	return FALSE;
+	return false;
 } /* add_trailing_zeros_if_omitted() */
 
 /** Return Gerber D-code name by code number. */

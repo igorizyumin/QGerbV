@@ -78,7 +78,6 @@ After installation, the verification script checks:
 - ✓ Library is in ldconfig cache
 - ✓ Desktop file symlink exists
 - ✓ Icon symlinks exist
-- ✓ GLib schemas exist and compiled
 - ✓ Binary executes successfully
 - ✓ Man page exists
 
@@ -128,16 +127,6 @@ sudo update-desktop-database /usr/share/applications
 sudo gtk-update-icon-cache -f -t /usr/share/icons/hicolor
 
 # Log out and log back in, or restart desktop environment
-```
-
-### Settings not persisting
-
-**Cause**: GLib schemas not compiled.
-
-**Fix**:
-```bash
-# Compile schemas
-sudo glib-compile-schemas /opt/gerbv.github/share/glib-2.0/schemas/
 ```
 
 ---

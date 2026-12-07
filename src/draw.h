@@ -30,11 +30,7 @@
 #ifndef DRAW_H
 #define DRAW_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
-#include <glib.h>
 #include <cairo.h>
 #include <cairo-ps.h>
 #include <cairo-svg.h>
@@ -46,13 +42,10 @@ extern "C" {
  */
 int
 draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
-		gdouble pixelWidth, enum draw_mode drawMode,
+		double pixelWidth, enum draw_mode drawMode,
 		gerbv_selection_info_t *selectionInfo,
-		gerbv_render_info_t *renderInfo, gboolean allowOptimization,
-		gerbv_user_transformation_t transform, gboolean pixelOutput);
+		gerbv_render_info_t *renderInfo, bool allowOptimization,
+		gerbv_user_transformation_t transform, bool pixelOutput);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* DRAW_H */
