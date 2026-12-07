@@ -11,14 +11,14 @@ set(GETTEXT_SOURCES
      ../src/csv.cpp
      ../src/draw.c
      ../src/drill.c
-     ../src/drill_stats.c
+     ../src/drill_stats.cpp
      ../src/export-drill.cpp
-     ../src/export-image.c
+     ../src/export-image.cpp
      ../src/export-isel-drill.cpp
      ../src/export-rs274x.cpp
      ../src/gerb_file.c
      ../src/gerb_image.c
-     ../src/gerb_stats.c
+     ../src/gerb_stats.cpp
      ../src/gerber.c
      ../src/gerbv.c
      ../src/pick-and-place.c

@@ -9,20 +9,20 @@ target_sources(gerbv-lib INTERFACE
                 csv.cpp csv.h csv_defines.h
                 draw.c draw.h
                 drill.c drill.h
-                drill_stats.c drill_stats.h
+                drill_stats.cpp drill_stats.h
                 export-drill.cpp
                 export-geda-pcb.cpp
-                export-image.c
+                export-image.cpp
                 export-svg.c export-svg.h
                 export-isel-drill.cpp
                 export-rs274x.cpp
                 gerb_file.c gerb_file.h
                 gerb_image.c gerb_image.h
-                gerb_stats.c gerb_stats.h
+                gerb_stats.cpp gerb_stats.h
                 gerber.c gerber.h
                 gerbv.c gerbv.h
                 pick-and-place.c pick-and-place.h
-                selection.c selection.h
+                selection.cpp selection.h
                 tooltable.cpp)
 target_link_libraries(gerbv-lib INTERFACE compilation-flags config gettext_support)
 

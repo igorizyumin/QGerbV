@@ -27,6 +27,9 @@
 #ifndef EXPORT_SVG_H
 #define EXPORT_SVG_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "gerbv.h"
 
 #define SVG_MAX_STYLES 256
@@ -66,4 +69,7 @@ void export_svg_render_project (gerbv_project_t *project,
 		const gchar *filename,
 		gboolean exportLayersAsSvgLayers);
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* EXPORT_SVG_H */

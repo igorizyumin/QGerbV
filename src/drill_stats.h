@@ -30,6 +30,9 @@
 #define DRILL_STATS_H
 
 #include <glib.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 
 /* ===================  Prototypes ================ */
@@ -52,4 +55,7 @@ void drill_stats_add_error(gerbv_error_list_t *error_list_in,
 			   int layer, const char *error_text, 
 			   gerbv_message_type_t type);
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* DRILL_STATS_H */

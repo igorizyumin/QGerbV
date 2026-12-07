@@ -29,10 +29,10 @@
 #define SELECTION_H
 
 #include "gerbv.h"
-
 #ifdef __cplusplus
 extern "C" {
 #endif
+
 
 enum selection_action {
 	SELECTION_REPLACE = 0,
@@ -52,10 +52,10 @@ void selection_clear (gerbv_selection_info_t *sel_info);
 //! Drop all selected items belonging to the given image.
 void selection_remove_items_of_image (gerbv_selection_info_t *sel_info,
 				      gerbv_image_t *image);
+
 #ifdef __cplusplus
 }
 #endif
-
 #endif /* SELECTION_H */
 
 

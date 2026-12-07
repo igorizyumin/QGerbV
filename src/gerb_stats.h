@@ -28,6 +28,9 @@
 
 #ifndef gerb_stats_H
 #define gerb_stats_H
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 
 
@@ -54,4 +57,7 @@ int gerbv_stats_increment_D_list_count(gerbv_aperture_list_t *D_list_in,
 				       int count,
 				       gerbv_error_list_t *error); 
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* gerb_stats_H */

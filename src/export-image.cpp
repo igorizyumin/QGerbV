@@ -208,7 +208,8 @@ gerbv_render_info_t gerbv_export_autoscale_project (gerbv_project_t *gerbvProjec
 	float height = bb.bottom - bb.top + 0.001; // missing items due to round-off errors
 
 	gerbv_render_info_t renderInfo = {72, 72, bb.left, bb.top,
-		GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY, width*72, height*72};
+		GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY,
+		static_cast<gint>(width * 72), static_cast<gint>(height * 72)};
 	return renderInfo;
 }
 

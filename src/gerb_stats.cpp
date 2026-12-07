@@ -374,7 +374,7 @@ gerbv_stats_new_aperture_list() {
     DPRINTF("   Placing values in certain structs.\n");
     aperture_list->number = -1;
     aperture_list->count = 0;
-    aperture_list->type = 0;
+    aperture_list->type = GERBV_APTYPE_NONE;
     for (i = 0; i<5; i++) {
 	aperture_list->parameter[i] = 0.0;
     }

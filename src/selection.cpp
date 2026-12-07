@@ -26,6 +26,7 @@
 */
 
 #include "gerbv.h"
+#include "selection.h"
 
 GArray *selection_new_array (void)
 {
