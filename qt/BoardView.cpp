@@ -460,8 +460,17 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
 
     const guint count = selection_length(&m_selection);
     if (qEnvironmentVariableIsSet("GERBV_SELECTION_TRACE")) {
-        fprintf(stderr, "  find: action=%d post=%d\n", int(action),
-                int(count));
+        fprintf(stderr, "  find: action=%d post=%d active=%d", int(action),
+                int(count), m_activeLayer);
+        for (int i = 0; i <= m_project->last_loaded; ++i) {
+            int n = 0;
+            for (guint k = 0; k < count; ++k) {
+                n += selection_get_item_by_index(&m_selection, k).image
+                     == m_project->file[i]->image;
+            }
+            fprintf(stderr, " L%d:%d", i, n);
+        }
+        fprintf(stderr, "\n");
     }
     emit statusMessage(count == 0
                            ? tr("No object selected. Objects can only be "
