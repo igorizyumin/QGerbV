@@ -940,7 +940,7 @@ gerber_is_rs274d_p(gerb_file_t *fd)
     gboolean found_X = FALSE;
     gboolean found_Y = FALSE;
     
-    buf = malloc(MAXL);
+    buf = static_cast<char *>(malloc(MAXL));
     if (buf == NULL) 
 	GERB_FATAL_ERROR("malloc buf failed while checking for rs274d in %s()",
 			__FUNCTION__);
@@ -2149,6 +2149,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 	    case 3:
 		break;
 	    case 4 :
+		{
 		DPRINTF("  Aperture macro outline [4] (");
 		type = GERBV_APTYPE_MACRO_OUTLINE;
 		/*
@@ -2171,6 +2172,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, gdouble scale)
 			nuf_parameters = APERTURE_PARAMETERS_MAX;
 		} else {
 			nuf_parameters = (sstack + 1) * 2 + 3;
+		}
 		}
 		break;
 	    case 5 :

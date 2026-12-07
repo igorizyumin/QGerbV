@@ -19,7 +19,7 @@ target_sources(gerbv-lib INTERFACE
                 gerb_file.cpp gerb_file.h
                 gerb_image.cpp gerb_image.h
                 gerb_stats.cpp gerb_stats.h
-                gerber.c gerber.h
+                gerber.cpp gerber.h
                 gerbv.cpp gerbv.h
                 pick-and-place.cpp pick-and-place.h
                 selection.cpp selection.h

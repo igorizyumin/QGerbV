@@ -19,7 +19,7 @@ set(GETTEXT_SOURCES
      ../src/gerb_file.cpp
      ../src/gerb_image.cpp
      ../src/gerb_stats.cpp
-     ../src/gerber.c
+     ../src/gerber.cpp
      ../src/gerbv.cpp
      ../src/pick-and-place.cpp
      ../src/tooltable.cpp
