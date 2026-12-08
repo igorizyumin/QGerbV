@@ -206,7 +206,7 @@ enum gerbv_aptype_macro_outline_index_t {
 #define OUTLINE_X_IDX_OF_POINT(number) (2*(number) + OUTLINE_FIRST_X)
 #define OUTLINE_Y_IDX_OF_POINT(number) (2*(number) + OUTLINE_FIRST_Y)
 #define	OUTLINE_ROTATION_IDX(param_array) \
-			((int)param_array[OUTLINE_NUMBER_OF_POINTS]*2 + \
+			(static_cast<int>(param_array[OUTLINE_NUMBER_OF_POINTS])*2 + \
 			OUTLINE_ROTATION)
 
 enum gerbv_aptype_macro_polygon_index_t {

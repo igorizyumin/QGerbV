@@ -816,15 +816,15 @@ gerbv_project::zoom_to_fit_display(gerbv_render_info_t *renderInfo)
 	* Take the scale that fits both directions with some extra checks
 	*/
 	renderInfo->scaleFactorX = MIN(x_scale, y_scale);
-	renderInfo->scaleFactorX = MIN((double)GERBV_SCALE_MAX,
+	renderInfo->scaleFactorX = MIN(static_cast<double>(GERBV_SCALE_MAX),
 			renderInfo->scaleFactorX);
-	renderInfo->scaleFactorX = MAX((double)GERBV_SCALE_MIN,
+	renderInfo->scaleFactorX = MAX(static_cast<double>(GERBV_SCALE_MIN),
 			renderInfo->scaleFactorX);
 	renderInfo->scaleFactorY = renderInfo->scaleFactorX;
 	renderInfo->lowerLeftX = ((bb.left + bb.right) / 2.0) -
-		((double) renderInfo->displayWidth / 2.0 / renderInfo->scaleFactorX);
+		(static_cast<double>(renderInfo->displayWidth) / 2.0 / renderInfo->scaleFactorX);
 	renderInfo->lowerLeftY = ((bb.top + bb.bottom) / 2.0) -
-		((double) renderInfo->displayHeight / 2.0 / renderInfo->scaleFactorY);
+		(static_cast<double>(renderInfo->displayHeight) / 2.0 / renderInfo->scaleFactorY);
 }
 
 /* ------------------------------------------------------------------ */
@@ -836,9 +836,9 @@ gerbv_project::translate_to_fit_display(gerbv_render_info_t *renderInfo) {
 	/* Grab maximal width and height of all layers */
 	gerbvProject->get_boundingbox(&bb);
 	renderInfo->lowerLeftX = ((bb.left + bb.right) / 2.0) -
-		((double) renderInfo->displayWidth / 2.0 / renderInfo->scaleFactorX);
+		(static_cast<double>(renderInfo->displayWidth) / 2.0 / renderInfo->scaleFactorX);
 	renderInfo->lowerLeftY = ((bb.top + bb.bottom) / 2.0) -
-		((double) renderInfo->displayHeight / 2.0 / renderInfo->scaleFactorY);
+		(static_cast<double>(renderInfo->displayHeight) / 2.0 / renderInfo->scaleFactorY);
 }
 
 /* ------------------------------------------------------------------ */
@@ -857,17 +857,17 @@ gerbv_project::render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 	 * color for backward culpability. */ 
 	if ((bg->red != 0xffff || bg->green != 0xffff || bg->blue != 0xffff)
 	 && (bg->red != 0x0000 || bg->green != 0x0000 || bg->blue != 0x0000)) {
-		r = (double) bg->red/UINT16_MAX;
-		g = (double) bg->green/UINT16_MAX;
-		b = (double) bg->blue/UINT16_MAX;
+		r = static_cast<double>(bg->red)/UINT16_MAX;
+		g = static_cast<double>(bg->green)/UINT16_MAX;
+		b = static_cast<double>(bg->blue)/UINT16_MAX;
 		cairo_set_source_rgba (cr, r, g, b, 1);
 		cairo_paint (cr);
 
 		/* Set cairo user data with background color information, to be
 		 * used for clear color. */
-		cairo_set_user_data (cr, (cairo_user_data_key_t *)0, &r, nullptr);
-		cairo_set_user_data (cr, (cairo_user_data_key_t *)1, &g, nullptr);
-		cairo_set_user_data (cr, (cairo_user_data_key_t *)2, &b, nullptr);
+		cairo_set_user_data (cr, reinterpret_cast<cairo_user_data_key_t *>(0), &r, nullptr);
+		cairo_set_user_data (cr, reinterpret_cast<cairo_user_data_key_t *>(1), &g, nullptr);
+		cairo_set_user_data (cr, reinterpret_cast<cairo_user_data_key_t *>(2), &b, nullptr);
 	}
 
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
@@ -889,9 +889,9 @@ gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
 
 	/* Fill the background with the appropriate color. */
 	cairo_set_source_rgba (cr,
-			(double) gerbvProject->background.red/UINT16_MAX,
-			(double) gerbvProject->background.green/UINT16_MAX,
-			(double) gerbvProject->background.blue/UINT16_MAX, 1);
+			static_cast<double>(gerbvProject->background.red)/UINT16_MAX,
+			static_cast<double>(gerbvProject->background.green)/UINT16_MAX,
+			static_cast<double>(gerbvProject->background.blue)/UINT16_MAX, 1);
 	cairo_paint (cr);
 
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
@@ -900,8 +900,8 @@ gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
 			gerbv_render_layer_to_cairo_target (cr,
 					gerbvProject->file[i], renderInfo);
 			cairo_pop_group_to_source (cr);
-			cairo_paint_with_alpha (cr, (double)
-					gerbvProject->file[i]->alpha/UINT16_MAX);
+			cairo_paint_with_alpha (cr, static_cast<double>(
+					gerbvProject->file[i]->alpha)/UINT16_MAX);
 		}
 	}
 }
@@ -943,9 +943,9 @@ gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *r
 /* ------------------------------------------------------------------ */
 void
 gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, bool pixelOutput) {
-	cairo_set_source_rgba (cr, (double) fileInfo->color.red/UINT16_MAX,
-		(double) fileInfo->color.green/UINT16_MAX,
-		(double) fileInfo->color.blue/UINT16_MAX, 1);
+	cairo_set_source_rgba (cr, static_cast<double>(fileInfo->color.red)/UINT16_MAX,
+		static_cast<double>(fileInfo->color.green)/UINT16_MAX,
+		static_cast<double>(fileInfo->color.blue)/UINT16_MAX, 1);
 	
 	/* translate, rotate, and modify the image based on the layer-specific transformation struct */
 	cairo_save (cr);

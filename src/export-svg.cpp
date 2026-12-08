@@ -180,9 +180,9 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
 		ctx->defs += gerbv_format("    .%s{", sc->class_name);
 
 		if (sc->has_fill) {
-			int ri = (int)(sc->fill_r * 255 + 0.5);
-			int gi = (int)(sc->fill_g * 255 + 0.5);
-			int bi = (int)(sc->fill_b * 255 + 0.5);
+			int ri = static_cast<int>(sc->fill_r * 255 + 0.5);
+			int gi = static_cast<int>(sc->fill_g * 255 + 0.5);
+			int bi = static_cast<int>(sc->fill_b * 255 + 0.5);
 
 			ctx->defs += gerbv_format(
 				"fill:rgb(%d,%d,%d);", ri, gi, bi);
@@ -191,9 +191,9 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
 		}
 
 		if (sc->has_stroke) {
-			int ri = (int)(sc->stroke_r * 255 + 0.5);
-			int gi = (int)(sc->stroke_g * 255 + 0.5);
-			int bi = (int)(sc->stroke_b * 255 + 0.5);
+			int ri = static_cast<int>(sc->stroke_r * 255 + 0.5);
+			int gi = static_cast<int>(sc->stroke_g * 255 + 0.5);
+			int bi = static_cast<int>(sc->stroke_b * 255 + 0.5);
 			int cap = std::clamp (sc->stroke_linecap, 0, 2);
 
 			ctx->defs += gerbv_format(
@@ -272,8 +272,8 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 				fill_class;
 			double rot = ls.parameter[
 				OUTLINE_ROTATION_IDX(ls.parameter)];
-			int npoints = (int)ls.parameter[
-				OUTLINE_NUMBER_OF_POINTS];
+			int npoints = static_cast<int>(ls.parameter[
+				OUTLINE_NUMBER_OF_POINTS]);
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -315,7 +315,7 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			double cx = ls.parameter[POLYGON_CENTER_X];
 			double cy = ls.parameter[POLYGON_CENTER_Y];
 			double dia = ls.parameter[POLYGON_DIAMETER];
-			int nsides = (int)ls.parameter[POLYGON_NUMBER_OF_POINTS];
+			int nsides = static_cast<int>(ls.parameter[POLYGON_NUMBER_OF_POINTS]);
 			double rot = ls.parameter[POLYGON_ROTATION];
 
 			svg_indent (ctx->body, ctx->indent);
@@ -324,7 +324,7 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 
 			for (int i = 0; i < nsides; i++) {
 				double angle = DEG2RAD(rot) +
-					((double)i) * 2.0 * M_PI / nsides;
+					(static_cast<double>(i)) * 2.0 * M_PI / nsides;
 				double px = cx + cos (angle) * dia / 2.0;
 				double py = cy + sin (angle) * dia / 2.0;
 
@@ -344,7 +344,7 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			double outsideDia = ls.parameter[MOIRE_OUTSIDE_DIAMETER];
 			double thickness = ls.parameter[MOIRE_CIRCLE_THICKNESS];
 			double gap = ls.parameter[MOIRE_GAP_WIDTH];
-			int numCircles = (int)ls.parameter[MOIRE_NUMBER_OF_CIRCLES];
+			int numCircles = static_cast<int>(ls.parameter[MOIRE_NUMBER_OF_CIRCLES]);
 			double crossThick = ls.parameter[MOIRE_CROSSHAIR_THICKNESS];
 			double crossLen = ls.parameter[MOIRE_CROSSHAIR_LENGTH];
 
@@ -1398,7 +1398,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 						break;
 					}
 					case GERBV_APTYPE_POLYGON: {
-						int n = (int)p[1];
+						int n = static_cast<int>(p[1]);
 						double rot = DEG2RAD(p[2]);
 
 						svg_indent (ctx->body, ctx->indent);
@@ -1407,7 +1407,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						for (int i = 0; i < n; i++) {
 							double angle = rot +
-								((double)i) * 2.0 * M_PI / n;
+								(static_cast<double>(i)) * 2.0 * M_PI / n;
 							double px = x2 + cos (angle) * p[0] / 2.0;
 							double py = y2 + sin (angle) * p[0] / 2.0;
 
@@ -1461,7 +1461,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 						svg_draw_amacro (ctx, currentFillClass,
 							ap->simplified,
-							(int)p[0]);
+							static_cast<int>(p[0]));
 
 						ctx->indent--;
 						svg_indent (ctx->body, ctx->indent);
@@ -1539,9 +1539,9 @@ export_svg_render_project (gerbv_project_t *project,
 	ctx.indent = 1;
 
 	/* Background color (normalized to 0..1) */
-	ctx.bg_r = (double)bg->red / UINT16_MAX;
-	ctx.bg_g = (double)bg->green / UINT16_MAX;
-	ctx.bg_b = (double)bg->blue / UINT16_MAX;
+	ctx.bg_r = static_cast<double>(bg->red) / UINT16_MAX;
+	ctx.bg_g = static_cast<double>(bg->green) / UINT16_MAX;
+	ctx.bg_b = static_cast<double>(bg->blue) / UINT16_MAX;
 
 	/* Global transform: replicate gerbv_render_cairo_set_scale_and_translation */
 	double translateX = renderInfo->lowerLeftX * renderInfo->scaleFactorX;
@@ -1554,9 +1554,9 @@ export_svg_render_project (gerbv_project_t *project,
 		if (fileInfo == nullptr || !fileInfo->isVisible)
 			continue;
 
-		double lr = (double)fileInfo->color.red / UINT16_MAX;
-		double lg = (double)fileInfo->color.green / UINT16_MAX;
-		double lb = (double)fileInfo->color.blue / UINT16_MAX;
+		double lr = static_cast<double>(fileInfo->color.red) / UINT16_MAX;
+		double lg = static_cast<double>(fileInfo->color.green) / UINT16_MAX;
+		double lb = static_cast<double>(fileInfo->color.blue) / UINT16_MAX;
 
 		if (exportLayersAsSvgLayers) {
 			std::string labelEscaped = gerbv_xml_escape (

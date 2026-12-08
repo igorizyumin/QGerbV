@@ -400,7 +400,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
     /* rewind(fd->fd); */
 	
     /* so a sanity check and see if this is a valid pnp file */
-    if ((((float) parsedLines / (float) lineCounter) < 0.3) ||
+    if (((static_cast<float>(parsedLines) / static_cast<float>(lineCounter)) < 0.3) ||
 	(!foundValidDataRow)) {
 	/* this doesn't look like a valid PNP file, so return error */
 	return std::vector<PnpPartData>();
@@ -433,7 +433,7 @@ read_sniff_line(gerb_file_t *fd, std::string &line)
 	return true;
     fd->unget();
     while (fd->pos() < fd->datalen())
-	line += (char) fd->get();
+	line += static_cast<char>(fd->get());
     return true;
 } /* read_sniff_line */
 
@@ -469,7 +469,7 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
 
 	/* check for non-binary file */
 	for (char c : line) {
-	    if (!isprint((int) c) && (c != '\r') &&
+	    if (!isprint(static_cast<int>(c)) && (c != '\r') &&
 		(c != '\n') && (c != '\t')) {
 		found_binary = true;
 	    }
@@ -501,19 +501,19 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
 	/* Look for refdes -- This is dumb, but what else can we do? */
 	pos = line.find('R');
 	if (pos != std::string::npos) {
-	    if (isdigit((int) line[pos + 1])) { /* grab char after R */
+	    if (isdigit(static_cast<int>(line[pos + 1]))) { /* grab char after R */
 		found_R = true;
 	    }
 	}
 	pos = line.find('C');
 	if (pos != std::string::npos) {
-	    if (isdigit((int) line[pos + 1])) { /* grab char after C */
+	    if (isdigit(static_cast<int>(line[pos + 1]))) { /* grab char after C */
 		found_C = true;
 	    }
 	}
 	pos = line.find('U');
 	if (pos != std::string::npos) {
-	    if (isdigit((int) line[pos + 1])) { /* grab char after U */
+	    if (isdigit(static_cast<int>(line[pos + 1]))) { /* grab char after U */
 		found_U = true;
 	    }
 	}

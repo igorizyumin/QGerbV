@@ -150,6 +150,13 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 			}
 			tmpSvgName.assign (tmplBuf.data());
 		}
+
+		struct TempFileGuard {
+			std::string &name;
+			~TempFileGuard () {
+				std::filesystem::remove (name);
+			}
+		} tempFileGuard {tmpSvgName};
 		close (tmpFd);
 
 		exportimage_render_layer_to_svg_file (fileInfo, renderInfo, tmpSvgName.c_str ());
@@ -159,7 +166,7 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 			if (!svgTmpFile) {
 				GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
 				hadError = true;
-				goto cleanup_layer_export;
+				break;
 			}
 			tmpSvgText.assign (std::istreambuf_iterator<char> (svgTmpFile),
 					   std::istreambuf_iterator<char> ());
@@ -168,7 +175,7 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 		if (!exportimage_extract_svg_inner_content (tmpSvgText.c_str (), innerSvg)) {
 			GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
 			hadError = true;
-			goto cleanup_layer_export;
+			break;
 		}
 
 		layerLabelEscaped = gerbv_xml_escape (
@@ -181,12 +188,6 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 		svgOut += "\n";
 		svgOut += "  </g>\n";
 
-	cleanup_layer_export:
-		std::filesystem::remove (tmpSvgName);
-
-		if (hadError) {
-			break;
-		}
 	}
 
 	svgOut += "</svg>\n";

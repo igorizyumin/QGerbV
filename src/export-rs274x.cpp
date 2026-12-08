@@ -45,17 +45,17 @@ export_rs274x_write_macro (std::ostream &fd, gerbv_aperture_t *currentAperture,
 	fd << std::format("%AMMACRO{}*\n",apertureNumber);
 	for (const gerbv_simplified_amacro_t &ls : currentAperture->simplified) {
 		if (ls.type == GERBV_APTYPE_MACRO_CIRCLE) {
-			fd << std::format("1,{},{:.6f},{:.6f},{:.6f},{:.6f}*\n",(int) ls.parameter[CIRCLE_EXPOSURE],
+			fd << std::format("1,{},{:.6f},{:.6f},{:.6f},{:.6f}*\n",static_cast<int>(ls.parameter[CIRCLE_EXPOSURE]),
 				ls.parameter[CIRCLE_DIAMETER],ls.parameter[CIRCLE_CENTER_X],
 				ls.parameter[CIRCLE_CENTER_Y],
 				ls.parameter[CIRCLE_ROTATION]);
 		}
 		else if (ls.type == GERBV_APTYPE_MACRO_OUTLINE) {
 			int pointCounter;
-			int numberOfPoints = (int) ls.parameter[OUTLINE_NUMBER_OF_POINTS];
+			int numberOfPoints = static_cast<int>(ls.parameter[OUTLINE_NUMBER_OF_POINTS]);
 			
 			/* for Flatcam no new line after this 3 digits */
-			fd << std::format("4,{},{},",(int) ls.parameter[OUTLINE_EXPOSURE],
+			fd << std::format("4,{},{},",static_cast<int>(ls.parameter[OUTLINE_EXPOSURE]),
 				numberOfPoints);
 			/* add 1 point for the starting point here */
 			for (pointCounter=0; pointCounter <= numberOfPoints; pointCounter++) {
@@ -65,8 +65,8 @@ export_rs274x_write_macro (std::ostream &fd, gerbv_aperture_t *currentAperture,
 			fd << std::format("{:.6f}*\n",ls.parameter[pointCounter * 2 + OUTLINE_FIRST_X]);
 		}
 		else if (ls.type == GERBV_APTYPE_MACRO_POLYGON) {
-			fd << std::format("5,{},{},{:.6f},{:.6f},{:.6f},{:.6f}*\n",(int) ls.parameter[POLYGON_EXPOSURE],
-				(int) ls.parameter[POLYGON_NUMBER_OF_POINTS],
+			fd << std::format("5,{},{},{:.6f},{:.6f},{:.6f},{:.6f}*\n",static_cast<int>(ls.parameter[POLYGON_EXPOSURE]),
+				static_cast<int>(ls.parameter[POLYGON_NUMBER_OF_POINTS]),
 				ls.parameter[POLYGON_CENTER_X],ls.parameter[POLYGON_CENTER_Y],
 				ls.parameter[POLYGON_DIAMETER],ls.parameter[POLYGON_ROTATION]);
 		}
@@ -74,7 +74,7 @@ export_rs274x_write_macro (std::ostream &fd, gerbv_aperture_t *currentAperture,
 			fd << std::format("6,{:.6f},{:.6f},{:.6f},{:.6f},{:.6f},{}," "{:.6f},{:.6f},{:.6f}*\n",ls.parameter[MOIRE_CENTER_X],
 				ls.parameter[MOIRE_CENTER_Y],ls.parameter[MOIRE_OUTSIDE_DIAMETER],
 				ls.parameter[MOIRE_CIRCLE_THICKNESS],ls.parameter[MOIRE_GAP_WIDTH],
-				(int) ls.parameter[MOIRE_NUMBER_OF_CIRCLES],ls.parameter[MOIRE_CROSSHAIR_THICKNESS],
+				static_cast<int>(ls.parameter[MOIRE_NUMBER_OF_CIRCLES]),ls.parameter[MOIRE_CROSSHAIR_THICKNESS],
 				ls.parameter[MOIRE_CROSSHAIR_LENGTH],ls.parameter[MOIRE_ROTATION]);
 		}
 		else if (ls.type == GERBV_APTYPE_MACRO_THERMAL) {
@@ -84,19 +84,19 @@ export_rs274x_write_macro (std::ostream &fd, gerbv_aperture_t *currentAperture,
 				ls.parameter[THERMAL_ROTATION]);
 		}
 		else if (ls.type == GERBV_APTYPE_MACRO_LINE20) {
-			fd << std::format("20,{}," "{:.6f},{:.6f},{:.6f},{:.6f},{:.6f},{:.6f}*\n",(int) ls.parameter[LINE20_EXPOSURE],
+			fd << std::format("20,{}," "{:.6f},{:.6f},{:.6f},{:.6f},{:.6f},{:.6f}*\n",static_cast<int>(ls.parameter[LINE20_EXPOSURE]),
 				ls.parameter[LINE20_LINE_WIDTH],ls.parameter[LINE20_START_X],
 				ls.parameter[LINE20_START_Y],ls.parameter[LINE20_END_X],
 				ls.parameter[LINE20_END_Y],ls.parameter[LINE20_ROTATION]);
 		}
 		else if (ls.type == GERBV_APTYPE_MACRO_LINE21) {
-			fd << std::format("21,{}," "{:.6f},{:.6f},{:.6f},{:.6f},{:.6f}*\n",(int) ls.parameter[LINE21_EXPOSURE],
+			fd << std::format("21,{}," "{:.6f},{:.6f},{:.6f},{:.6f},{:.6f}*\n",static_cast<int>(ls.parameter[LINE21_EXPOSURE]),
 				ls.parameter[LINE21_WIDTH],ls.parameter[LINE21_HEIGHT],
 				ls.parameter[LINE21_CENTER_X],ls.parameter[LINE21_CENTER_Y],
 				ls.parameter[LINE21_ROTATION]);
 		}
 		else if (ls.type == GERBV_APTYPE_MACRO_LINE22) {
-			fd << std::format("22,{}," "{:.6f},{:.6f},{:.6f},{:.6f},{:.6f}*\n",(int) ls.parameter[LINE22_EXPOSURE],
+			fd << std::format("22,{}," "{:.6f},{:.6f},{:.6f},{:.6f},{:.6f}*\n",static_cast<int>(ls.parameter[LINE22_EXPOSURE]),
 				ls.parameter[LINE22_WIDTH],ls.parameter[LINE22_HEIGHT],
 				ls.parameter[LINE22_LOWER_LEFT_X],ls.parameter[LINE22_LOWER_LEFT_Y],
 				ls.parameter[LINE22_ROTATION]);
@@ -248,7 +248,7 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	if ((image->info->imageRotation != 0.0)
 	     ||  (thisTransform->rotation != 0.0))
 		fd << std::format("%IR{}*%\n",
-		        (int)round_half_up(RAD2DEG(image->info->imageRotation))%360);
+		        static_cast<int>(round_half_up(RAD2DEG(image->info->imageRotation)))%360);
 
 	if ((image->info->imageJustifyTypeA != GERBV_JUSTIFY_NOJUSTIFY)
 	||  (image->info->imageJustifyTypeB != GERBV_JUSTIFY_NOJUSTIFY)) {
@@ -272,7 +272,7 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	}
 	/* handle mirror image user orientation transform */
 	if ((thisTransform->mirrorAroundX)||(thisTransform->mirrorAroundY)) {
-		fd << std::format("%MIA{}B{}*%\n",(int)thisTransform->mirrorAroundY,(int)thisTransform->mirrorAroundX);
+		fd << std::format("%MIA{}B{}*%\n",static_cast<int>(thisTransform->mirrorAroundY),static_cast<int>(thisTransform->mirrorAroundX));
 	}
 	
 	/* define all apertures */
@@ -316,12 +316,12 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 				/* see if we need to write an "aperture off" line to get
 				   the pen to the right start point */
 				if ((!insidePolygon) && (currentNet->aperture_state == GERBV_APERTURE_STATE_ON)) {
-					xVal = (long) round_half_up(currentNet->start_x * decimal_coeff);
-					yVal = (long) round_half_up(currentNet->start_y * decimal_coeff);
+					xVal = static_cast<long>(round_half_up(currentNet->start_x * decimal_coeff));
+					yVal = static_cast<long>(round_half_up(currentNet->start_y * decimal_coeff));
 					fd << std::format("G01X{:07}Y{:07}D02*\n",xVal,yVal);
 				}
-				xVal = (long) round_half_up(currentNet->stop_x * decimal_coeff);
-				yVal = (long) round_half_up(currentNet->stop_y * decimal_coeff);
+				xVal = static_cast<long>(round_half_up(currentNet->stop_x * decimal_coeff));
+				yVal = static_cast<long>(round_half_up(currentNet->stop_y * decimal_coeff));
 				fd << std::format("G01X{:07}Y{:07}",xVal,yVal);
 				/* and finally, write the esposure value */
 				if (currentNet->aperture_state == GERBV_APERTURE_STATE_OFF)
@@ -336,14 +336,14 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 				/* see if we need to write an "aperture off" line to get
 				   the pen to the right start point */
 				if ((!insidePolygon) && (currentNet->aperture_state == GERBV_APERTURE_STATE_ON)) {
-					xVal = (long) round_half_up(currentNet->start_x * decimal_coeff);
-					yVal = (long) round_half_up(currentNet->start_y * decimal_coeff);
+					xVal = static_cast<long>(round_half_up(currentNet->start_x * decimal_coeff));
+					yVal = static_cast<long>(round_half_up(currentNet->start_y * decimal_coeff));
 					fd << std::format("G01X{:07}Y{:07}D02*\n",xVal,yVal);
 				}
-				centerX= (long) round_half_up((currentNet->cirseg->cp_x - currentNet->start_x) * decimal_coeff);
-				centerY= (long) round_half_up((currentNet->cirseg->cp_y - currentNet->start_y) * decimal_coeff);
-				endX = (long) round_half_up(currentNet->stop_x * decimal_coeff);
-				endY = (long) round_half_up(currentNet->stop_y * decimal_coeff);
+				centerX= static_cast<long>(round_half_up((currentNet->cirseg->cp_x - currentNet->start_x) * decimal_coeff));
+				centerY= static_cast<long>(round_half_up((currentNet->cirseg->cp_y - currentNet->start_y) * decimal_coeff));
+				endX = static_cast<long>(round_half_up(currentNet->stop_x * decimal_coeff));
+				endY = static_cast<long>(round_half_up(currentNet->stop_y * decimal_coeff));
 				
 				/* always use multi-quadrant, since it's much easier to export */
 				/*  and most all software should support it */

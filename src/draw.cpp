@@ -245,8 +245,8 @@ gerbv_draw_rectangle(cairo_t *cairoTarget, double width, double height,
 {
 	if (pixelOutput) {
 		cairo_user_to_device_distance (cairoTarget, &width, &height);
-		width  -= (int)round(width)  % 2;
-		height -= (int)round(height) % 2;
+		width  -= static_cast<int>(round(width))  % 2;
+		height -= static_cast<int>(round(height)) % 2;
 		cairo_device_to_user_distance (cairoTarget, &width, &height);
 	}
 
@@ -302,14 +302,14 @@ static void
 gerbv_draw_polygon(cairo_t *cairoTarget, double outsideDiameter,
 		double numberOfSides, double degreesOfRotation)
 {
-	int i, numberOfSidesInteger = (int) numberOfSides;
+	int i, numberOfSidesInteger = static_cast<int>(numberOfSides);
 
 	cairo_rotate(cairoTarget, DEG2RAD(degreesOfRotation));
 	cairo_move_to(cairoTarget, outsideDiameter / 2.0, 0);
 
 	/* skip first point, since we've moved there already */
 	for (i = 1; i < numberOfSidesInteger; i++){
-	    double angle = ((double)i)*M_PI*2.0 / numberOfSidesInteger;
+	    double angle = (static_cast<double>(i))*M_PI*2.0 / numberOfSidesInteger;
 	    cairo_line_to (cairoTarget, cos(angle) * outsideDiameter / 2.0,
 		       sin(angle) * outsideDiameter / 2.0);
 	}
@@ -446,8 +446,8 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 					ls.parameter[OUTLINE_FIRST_Y]);
 
 			for (int point = 1; point < 
-					1 + (int)ls.parameter[
-						OUTLINE_NUMBER_OF_POINTS];
+					1 + static_cast<int>(ls.parameter[
+						OUTLINE_NUMBER_OF_POINTS]);
 								point++) {
 				cairo_line_to (cairoTarget,
 					ls.parameter[OUTLINE_X_IDX_OF_POINT(
@@ -539,8 +539,8 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 						CAIRO_OPERATOR_OVER);
 			}
 
-			for (int circle = 0; circle < (int)ls.parameter[
-					MOIRE_NUMBER_OF_CIRCLES]; circle++) {
+			for (int circle = 0; circle < static_cast<int>(ls.parameter[
+					MOIRE_NUMBER_OF_CIRCLES]); circle++) {
 				double dia =
 					diameter - diameterDifference * circle;
 
@@ -1085,7 +1085,7 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 					gerbv_draw_amacro (cairoTarget,
 						drawOperatorClear, drawOperatorDark,
 						image->aperture[block_net->aperture]->simplified,
-						(int)bp[0],
+						static_cast<int>(bp[0]),
 						pixelWidth, drawMode, selectionInfo,
 						image, flash_net);
 					skip_shared_fill = true;
@@ -1452,7 +1452,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 					cairo_user_to_device_distance (cairoTarget, &lineWidth, &x1);
 					if (pixelOutput) {
 						lineWidth = round(lineWidth);
-						if ((int)lineWidth % 2) {
+						if (static_cast<int>(lineWidth) % 2) {
 							oddWidth = true;
 						}
 						else {
@@ -1651,7 +1651,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
  * macros with some vector library with logical operators */
 						gerbv_draw_amacro(cairoTarget, drawOperatorClear, drawOperatorDark,
 							image->aperture[net->aperture]->simplified,
-							(int)p[0], pixelWidth,
+							static_cast<int>(p[0]), pixelWidth,
 							drawMode, selectionInfo, image, net);
 						skip_shared_fill = true;
 						break;
@@ -1728,11 +1728,11 @@ draw_do_vector_export_fix(cairo_t *cairoTarget,
 		/* Get background color from cairo user data to emulate clear
 		 * operator */
 		p0 = static_cast<double *>(cairo_get_user_data (cairoTarget,
-				(cairo_user_data_key_t *)0));
+				reinterpret_cast<cairo_user_data_key_t *>(0)));
 		p1 = static_cast<double *>(cairo_get_user_data (cairoTarget,
-				(cairo_user_data_key_t *)1));
+				reinterpret_cast<cairo_user_data_key_t *>(1)));
 		p2 = static_cast<double *>(cairo_get_user_data (cairoTarget,
-				(cairo_user_data_key_t *)2));
+				reinterpret_cast<cairo_user_data_key_t *>(2)));
 
 		if (p0 != nullptr && p1 != nullptr && p2 != nullptr) {
 			*bg_red =   *p0;

@@ -133,8 +133,8 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, gerbv_image_
 			case GERBV_APERTURE_STATE_FLASH: {
 				long xVal,yVal;
 
-				xVal = (long) round_half_up(COORD2MMS(currentNet->stop_x)*1e3);
-				yVal = (long) round_half_up(COORD2MMS(currentNet->stop_y)*1e3);
+				xVal = static_cast<long>(round_half_up(COORD2MMS(currentNet->stop_x)*1e3));
+				yVal = static_cast<long>(round_half_up(COORD2MMS(currentNet->stop_y)*1e3));
 				fd << std::format("DRILL X{:06} Y{:06}\r\n",
 						xVal, yVal);
 				break;

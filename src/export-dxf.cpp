@@ -200,7 +200,7 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 						double ar = vnet->cirseg->width / 2.0;
 						double cx = vnet->cirseg->cp_x;
 						double cy = vnet->cirseg->cp_y;
-						int steps = (int)(fabs(vnet->cirseg->angle2 -
+						int steps = static_cast<int>(fabs(vnet->cirseg->angle2 -
 								vnet->cirseg->angle1) / 2.0) + 1;
 						for (int s = 1; s <= steps; s++) {
 							double a = a1 + (a2 - a1) * s / steps;

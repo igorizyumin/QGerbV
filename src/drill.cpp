@@ -733,7 +733,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
     while (!parsing_done && (read = gerb_fgetc(fd)) != EOF) {
 
-	switch ((char) read) {
+	switch (static_cast<char>(read)) {
 
 	case ';' :
 	    /* Comment found. Eat rest of line */
@@ -960,7 +960,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		    break;
 		}
 
-		drill_parse_coordinate(fd, (char)read, image,
+		drill_parse_coordinate(fd, static_cast<char>(read), image,
 			state, file_line);
 		state->origin_x = state->curr_x;
 		state->origin_y = state->curr_y;
@@ -1566,7 +1566,7 @@ read_sniff_line(gerb_file_t *fd, std::string &line)
     }
     fd->unget();
     while (fd->pos() < fd->datalen())
-	line += (char) fd->get();
+	line += static_cast<char>(fd->get());
     return true;
 } /* read_sniff_line */
 
@@ -1616,7 +1616,7 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 
 	/* check that file is not binary (non-printing chars) */
 	for (char c : line) {
-	    ascii = (int) c;
+	    ascii = static_cast<int>(c);
 	    if ((ascii > 128) || (ascii < 0)) {
 		found_binary = true;
 	    }
@@ -1648,7 +1648,7 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 	    if (!found_T && (found_X || found_Y)) {
 		found_T = false;  /* Found first T after X or Y */
 	    } else {
-		if (isdigit( (int) line[pos + 1])) { /* verify next char is digit */
+		if (isdigit(static_cast<int>(line[pos + 1]))) { /* verify next char is digit */
 		    found_T = true;
 		}
 	    }
@@ -1657,14 +1657,14 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 	/* look for X<number> or Y<number> */
 	pos = line.find('X');
 	if (pos != std::string::npos) {
-	    ascii = (int) line[pos + 1]; /* grab char after X */
+	    ascii = static_cast<int>(line[pos + 1]); /* grab char after X */
 	    if ((ascii >= zero) && (ascii <= nine)) {
 		found_X = true;
 	    }
 	}
 	pos = line.find('Y');
 	if (pos != std::string::npos) {
-	    ascii = (int) line[pos + 1]; /* grab char after Y */
+	    ascii = static_cast<int>(line[pos + 1]); /* grab char after Y */
 	    if ((ascii >= zero) && (ascii <= nine)) {
 		found_Y = true;
 	    }
@@ -1747,7 +1747,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     }
     gerb_ungetc(fd);
 
-    tool_num = (int) gerb_fgetint(fd, nullptr);
+    tool_num = static_cast<int>(gerb_fgetint(fd, nullptr));
     DPRINTF("  Handling tool T%d at line %u\n", tool_num, file_line);
 
     if (tool_num == 0) {
@@ -1791,7 +1791,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     /* This bit of code looks for a tool definition by scanning for strings
      * of form TxxC, TxxF, TxxS.  */
     while (!done) {
-	switch((char)temp) {
+	switch(static_cast<char>(temp)) {
 	case 'C':
 	    size = read_double(fd, state->header_number_format, GERBV_OMIT_ZEROS_TRAILING, state->decimals);
 	    DPRINTF("  Read a size of %g\n", size);
@@ -1907,7 +1907,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
              * There is no tool. So go out and make some.
              * This size calculation is, of course, totally bogus.
              */
-            dia = (double)(16 + 8 * tool_num) / 1000;
+            dia = static_cast<double>(16 + 8 * tool_num) / 1000;
             /*
              * Oooh, this is sooo ugly. But some CAD systems seem to always
              * use T00 at the end of the file while others that don't have
@@ -2670,7 +2670,7 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	    sign_prepend = true;
 	}
 
-      temp[i++] = (char)read;
+      temp[i++] = static_cast<char>(read);
       read = gerb_fgetc(fd);
     }
 
@@ -2740,7 +2740,7 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	     */
 	    size_t const temp_len = strlen(temp);
 	    DPRINTF("%s():  wantdigits = %d, strlen(\"%s\") = %ld\n",
-		    __FUNCTION__, wantdigits, temp, (long) temp_len);
+		    __FUNCTION__, wantdigits, temp, static_cast<long>(temp_len));
 	    for (i = 0 ; i < wantdigits && i < temp_len ; i++) {
 	      tmp2[i] = temp[i];
 	    }

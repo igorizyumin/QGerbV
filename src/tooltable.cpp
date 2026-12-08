@@ -50,7 +50,7 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
         return;
     
     /* Skip leading spaces if there are some */
-    while (isspace((int) *cp)) {
+    while (isspace(static_cast<int>(*cp))) {
         if (*(++cp) == '\0')
             return;
     }
@@ -61,7 +61,7 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
 			cp0, file_line, file_name);
         return;
     }
-    if ((!isdigit((int) cp[1])) || (!isdigit((int) cp[2]))) {
+    if ((!isdigit(static_cast<int>(cp[1]))) || (!isdigit(static_cast<int>(cp[2])))) {
         GERB_COMPILE_WARNING(_("No tool number in \"%s\" "
 				"at line %ld in file \"%s\""),
 			cp0, file_line, file_name);
@@ -84,7 +84,7 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
     cp += 3; /* Skip Tnn */
 
     /* Skip following spaces if there are some */
-    while (isspace((int) *cp)) {
+    while (isspace(static_cast<int>(*cp))) {
         if (*(++cp) == '\0')
             return;
     }

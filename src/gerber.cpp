@@ -142,7 +142,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
             scale = 25.4;
         else
             scale = 1.0;
-	switch ((char)(read & 0xff)) {
+	switch (static_cast<char>(read & 0xff)) {
 	case 'G':
 	    DPRINTF("... Found G code at line %ld\n", line_num);
 	    parse_G_code(fd, state, image, &line_num);
@@ -305,17 +305,17 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	     * XXX only "omit leading zeros".
 	     */
 	    if (image && image->format ){
-		x_scale = pow(10.0, (double)image->format->x_dec);
-		y_scale = pow(10.0, (double)image->format->y_dec);
+		x_scale = pow(10.0, static_cast<double>(image->format->x_dec));
+		y_scale = pow(10.0, static_cast<double>(image->format->y_dec));
 	    }
 	    x_scale *= scale;
 	    y_scale *= scale;
-	    curr_net->start_x = (double)state->prev_x / x_scale;
-	    curr_net->start_y = (double)state->prev_y / y_scale;
-	    curr_net->stop_x = (double)state->curr_x / x_scale;
-	    curr_net->stop_y = (double)state->curr_y / y_scale;
-	    delta_cp_x = (double)state->delta_cp_x / x_scale;
-	    delta_cp_y = (double)state->delta_cp_y / y_scale;
+	    curr_net->start_x = static_cast<double>(state->prev_x) / x_scale;
+	    curr_net->start_y = static_cast<double>(state->prev_y) / y_scale;
+	    curr_net->stop_x = static_cast<double>(state->curr_x) / x_scale;
+	    curr_net->stop_y = static_cast<double>(state->curr_y) / y_scale;
+	    delta_cp_x = static_cast<double>(state->delta_cp_x) / x_scale;
+	    delta_cp_y = static_cast<double>(state->delta_cp_y) / y_scale;
 
 	    switch (state->interpolation) {
 	    case GERBV_INTERPOLATION_CW_CIRCULAR :
@@ -403,10 +403,10 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		    polygonPoints = 0;
 		    curr_net = &gerbv_netlist_append (*curr_net_list, state->layer,
 			    state->state, image->layers, image->states);
-		    curr_net->start_x = (double)state->prev_x / x_scale;
-		    curr_net->start_y = (double)state->prev_y / y_scale;
-		    curr_net->stop_x = (double)state->curr_x / x_scale;
-		    curr_net->stop_y = (double)state->curr_y / y_scale;
+		    curr_net->start_x = static_cast<double>(state->prev_x) / x_scale;
+		    curr_net->start_y = static_cast<double>(state->prev_y) / y_scale;
+		    curr_net->stop_x = static_cast<double>(state->curr_x) / x_scale;
+		    curr_net->stop_y = static_cast<double>(state->curr_y) / y_scale;
 		    boundingBox = boundingBoxNew;
 		}
 		else if (state->interpolation != GERBV_INTERPOLATION_PAREA_START)
@@ -823,7 +823,7 @@ read_sniff_line(gerb_file_t *fd, std::string &line)
 	return true;
     fd->unget();
     while (fd->pos() < fd->datalen())
-	line += (char) fd->get();
+	line += static_cast<char>(fd->get());
     return true;
 } /* read_sniff_line */
 
@@ -858,7 +858,7 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
 	 * spaces)
 	 */
 	for (char c : line) {
-	    if (!isprint((int) c) && (c != '\r') &&
+	    if (!isprint(static_cast<int>(c)) && (c != '\r') &&
 		(c != '\n') && (c != '\t')) {
 		found_binary = true;
 		DPRINTF("found_binary (%d)\n", c);
@@ -898,14 +898,14 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
 	/* look for X<number> or Y<number> */
 	pos = line.find('X');
 	if (pos != std::string::npos) {
-	    if (isdigit((int) line[pos + 1])) { /* grab char after X */
+	    if (isdigit(static_cast<int>(line[pos + 1]))) { /* grab char after X */
 		found_X = true;
 		DPRINTF("found_X\n");
 	    }
 	}
 	pos = line.find('Y');
 	if (pos != std::string::npos) {
-	    if (isdigit((int) line[pos + 1])) { /* grab char after Y */
+	    if (isdigit(static_cast<int>(line[pos + 1]))) { /* grab char after Y */
 		found_Y = true;
 		DPRINTF("found_Y\n");
 	    }
@@ -951,7 +951,7 @@ gerber_is_rs274d_p(gerb_file_t *fd)
 
 	/* check that file is not binary (non-printing chars */
 	for (char c : line) {
-	    if (!isprint( (int) c) && (c != '\r') &&
+	    if (!isprint(static_cast<int>(c)) && (c != '\r') &&
 		(c != '\n') && (c != '\t')) {
 		found_binary = true;
 	    }
@@ -979,14 +979,14 @@ gerber_is_rs274d_p(gerb_file_t *fd)
 	pos = line.find('X');
 	if (pos != std::string::npos) {
 	    /* grab char after X */
-	    if (isdigit( (int) line[pos + 1])) {
+	    if (isdigit(static_cast<int>(line[pos + 1]))) {
 		found_X = true;
 	    }
 	}
 	pos = line.find('Y');
 	if (pos != std::string::npos) {
 	    /* grab char after Y */
-	    if (isdigit( (int) line[pos + 1])) {
+	    if (isdigit(static_cast<int>(line[pos + 1]))) {
 		found_Y = true;
 	    }
 	}
@@ -1399,19 +1399,19 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	while((op[0] != '*')&&(op[0] != EOF)) {
 	    switch (op[0]) {
 	    case 'N':
-		op[0] = (char)gerb_fgetc(fd);
+		op[0] = static_cast<char>(gerb_fgetc(fd));
 		image->format->lim_seqno = op[0] - '0';
 		break;
 	    case 'G':
-		op[0] = (char)gerb_fgetc(fd);
+		op[0] = static_cast<char>(gerb_fgetc(fd));
 		image->format->lim_gf = op[0] - '0';
 		break;
 	    case 'D':
-		op[0] = (char)gerb_fgetc(fd);
+		op[0] = static_cast<char>(gerb_fgetc(fd));
 		image->format->lim_pf = op[0] - '0';
 		break;
 	    case 'M':
-		op[0] = (char)gerb_fgetc(fd);
+		op[0] = static_cast<char>(gerb_fgetc(fd));
 		image->format->lim_mf = op[0] - '0';
 		break;
 	    case 'X' :
@@ -1698,7 +1698,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			_("Unexpected EOF while reading image polarity (IP) "
 			    "in file \"%s\""), fd->filename.c_str());
 	    }
-	    str[ano] = (char)op[0];
+	    str[ano] = static_cast<char>(op[0]);
 	}
 	
 	if (std::string_view(str, 3) == "POS")
@@ -2130,7 +2130,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 *
 		 * @see CVE-2021-40394
 		 */
-		int const sstack = (int)s.stack[1];
+		int const sstack = static_cast<int>(s.stack[1]);
 		if ((sstack < 0) || (sstack >= INT_MAX / 4)) {
 			GERB_COMPILE_ERROR(_("Possible signed integer overflow "
 					"in calculating number of parameters "
@@ -2298,7 +2298,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 
     /* store a flag to let the renderer know if it should expect any "clear"
        primatives */
-    aperture->parameter[0]= (double) clearOperatorUsed;
+    aperture->parameter[0]= static_cast<double>(clearOperatorUsed);
     return handled;
 } /* simplify_aperture_macro */
 

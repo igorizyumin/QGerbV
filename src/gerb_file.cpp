@@ -53,7 +53,7 @@ gerb_file_t::get(void)
     if (ptr >= data_.size())
 	return EOF;
 
-    return (int) data_[ptr++];
+    return static_cast<int>(data_[ptr++]);
 } /* gerb_file_t::get */
 
 void
@@ -119,7 +119,7 @@ gerb_file_t::read_int(std::size_t *len)
     if (len && (result < 0))
 	*len -= 1;
 
-    return (int)result;
+    return static_cast<int>(result);
 } /* gerb_file_t::read_int */
 
 double
@@ -219,7 +219,7 @@ gerb_fgetint(gerb_file_t *fd, int *len)
     std::size_t slen = 0;
     int result = fd->read_int(len ? &slen : nullptr);
     if (len)
-	*len = (int)slen;
+	*len = static_cast<int>(slen);
     return result;
 } /* gerb_fgetint */
 

@@ -98,15 +98,15 @@ gerbv_export_drill_file_from_image (std::string_view filename, gerbv_image_t *in
 			switch (net.aperture_state) {
 			case GERBV_APERTURE_STATE_FLASH:
 				fd << std::format("X{:06}Y{:06}\n",
-					(long)round_half_up(net.stop_x * 10000.0),
-					(long)round_half_up(net.stop_y * 10000.0));
+					static_cast<long>(round_half_up(net.stop_x * 10000.0)),
+					static_cast<long>(round_half_up(net.stop_y * 10000.0)));
 				break;
 			case GERBV_APERTURE_STATE_ON:	/* Cut slot */
 				fd << std::format("X{:06}Y{:06}G85X{:06}Y{:06}\n",
-					(long)round_half_up(net.start_x * 10000.0),
-					(long)round_half_up(net.start_y * 10000.0),
-					(long)round_half_up(net.stop_x * 10000.0),
-					(long)round_half_up(net.stop_y * 10000.0));
+					static_cast<long>(round_half_up(net.start_x * 10000.0)),
+					static_cast<long>(round_half_up(net.start_y * 10000.0)),
+					static_cast<long>(round_half_up(net.stop_x * 10000.0)),
+					static_cast<long>(round_half_up(net.stop_y * 10000.0)));
 				break;
 			default:
 				break;
