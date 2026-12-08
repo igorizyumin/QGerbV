@@ -1993,59 +1993,32 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
  * executes the parsed aperture macros.
  */
 typedef struct {
-    double *stack;
+    std::vector<double> stack;
     size_t sp;
-    size_t capacity;
 } macro_stack_t;
 
 
-static macro_stack_t *
-new_stack(size_t stack_size)
-{
-    macro_stack_t *s;
-
-    s = (macro_stack_t *) new macro_stack_t{};
-    s->stack = new double[stack_size]();
-    s->sp = 0;
-    s->capacity = stack_size;
-    return s;
-} /* new_stack */
-
-
 static void
-free_stack(macro_stack_t *s)
+push(macro_stack_t &s, double val)
 {
-    if (s && s->stack)
-	delete[] s->stack;
-
-    if (s)
-	delete s;
-
-    return;
-} /* free_stack */
-
-
-static void
-push(macro_stack_t *s, double val)
-{
-    if (s->sp >= s->capacity) {
+    if (s.sp >= s.stack.size()) {
         GERB_FATAL_ERROR(_("push will overflow stack capacity"));
         return;
     }
-    s->stack[s->sp++] = val;
+    s.stack[s.sp++] = val;
     return;
 } /* push */
 
 
 static int
-pop(macro_stack_t *s, double *value)
+pop(macro_stack_t &s, double *value)
 {
     /* Check if we try to pop an empty stack */
-    if (s->sp == 0) {
+    if (s.sp == 0) {
 	return -1;
     }
     
-    *value = s->stack[--s->sp];
+    *value = s.stack[--s.sp];
     return 0;
 } /* pop */
 
@@ -2055,7 +2028,7 @@ static int
 simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 {
     const int extra_stack_size = 10;
-    macro_stack_t *s;
+    macro_stack_t s{};
     int handled = 1, nuf_parameters = 0, i, j, clearOperatorUsed = false;
     double *lp; /* Local copy of parameters */
     double tmp[2] = {0.0, 0.0};
@@ -2067,10 +2040,9 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
     if (aperture->amacro == nullptr)
 	GERB_FATAL_ERROR(_("aperture->amacro NULL in simplify aperture macro"));
 
-    /* Allocate stack for VM */
-    s = new_stack(aperture->amacro->nuf_push + extra_stack_size);
-    if (s == nullptr) 
-	GERB_FATAL_ERROR("malloc stack failed in %s()", __FUNCTION__);
+    /* Allocate stack for VM; resize value-initializes, like the old
+     * new double[stack_size]() did */
+    s.stack.resize(aperture->amacro->nuf_push + extra_stack_size);
 
     /* Make a copy of the parameter list that we can rewrite if necessary */
     lp = new double[APERTURE_PARAMETERS_MAX];
@@ -2157,7 +2129,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 *
 		 * @see CVE-2021-40394
 		 */
-		int const sstack = (int)s->stack[1];
+		int const sstack = (int)s.stack[1];
 		if ((sstack < 0) || (sstack >= INT_MAX / 4)) {
 			GERB_COMPILE_ERROR(_("Possible signed integer overflow "
 					"in calculating number of parameters "
@@ -2224,20 +2196,20 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 
 		/* CVE-2021-40400
 		 */
-		if (nuf_parameters > s->capacity) {
+		if (nuf_parameters > s.stack.size()) {
 			GERB_COMPILE_ERROR(_("Number of parameters to aperture macro (%d) "
 					"capped to stack capacity (%zu)"),
-					nuf_parameters, s->capacity);
-			nuf_parameters = s->capacity;
+					nuf_parameters, s.stack.size());
+			nuf_parameters = s.stack.size();
 		}
 		/* Don't read beyond what was actually pushed for this
 		 * primitive.  The Gerber spec allows trailing optional
 		 * parameters (e.g. circle rotation) to be omitted;
 		 * sam.parameter is already zeroed so omitted values
 		 * default to 0. */
-		if (nuf_parameters > s->sp)
-			nuf_parameters = s->sp;
-		memcpy(sam.parameter, s->stack,
+		if (nuf_parameters > s.sp)
+			nuf_parameters = s.sp;
+		memcpy(sam.parameter, s.stack.data(),
 		       sizeof(double) *  nuf_parameters);
 		
 		/* convert any mm values to inches */
@@ -2303,7 +2275,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 
 #ifdef DEBUG
 		for (i = 0; i < nuf_parameters; i++) {
-		    DPRINTF("%f, ", s->stack[i]);
+		    DPRINTF("%f, ", s.stack[i]);
 		}
 #endif /* DEBUG */
 		DPRINTF(")\n");
@@ -2315,13 +2287,12 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	     * I can do this. The correct way to do this should be to 
 	     * subtract number of used elements in each primitive operation.
 	     */
-	    s->sp = 0;
+	    s.sp = 0;
 	    break;
 	default :
 	    break;
 	}
     }
-    free_stack(s);
     delete[] lp;
 
     /* store a flag to let the renderer know if it should expect any "clear"
