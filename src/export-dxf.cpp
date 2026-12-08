@@ -73,7 +73,7 @@ enum insunits {
 };
 
 bool
-gerbv_export_dxf_file_from_image(const char *file_name,
+gerbv_export_dxf_file_from_image(std::string_view file_name,
 		gerbv_image_t *input_img,
 		gerbv_user_transformation_t *trans)
 {
@@ -83,11 +83,12 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 	gerbv_aperture_t *apert;
 	gerbv_image_t *img;
 	double x[4], y[4], r, dx, dy, nom;
+	const std::string file_nameStr(file_name);
 
-	dw = dxf->out(file_name, exportVersion);
+	dw = dxf->out(file_nameStr.c_str(), exportVersion);
 
 	if (dw == nullptr) {
-		GERB_MESSAGE(_("Can't open file for writing: %s"), file_name);
+		GERB_MESSAGE(_("Can't open file for writing: %s"), file_nameStr.c_str());
 		return false;
 	}
 

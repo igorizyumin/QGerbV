@@ -189,11 +189,12 @@ export_rs274x_write_state_change (gerbv_netstate_t *oldState, gerbv_netstate_t *
 }
 
 bool
-gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputImage,
+gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform)
 {
 	const double decimal_coeff = 1e6;
-	std::ofstream fd(filename);
+	const std::string filenameStr(filename);
+	std::ofstream fd(filenameStr);
 	gerbv_netstate_t *oldState;
 	gerbv_layer_t *oldLayer;
 	bool insidePolygon=false;
@@ -211,7 +212,7 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 	}
 	if (!fd) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
-				filename);
+				filenameStr.c_str());
 		return false;
 	}
 	

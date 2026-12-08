@@ -106,7 +106,7 @@ write_polygon(std::ostream &fd, const std::vector<gerbv_net_t> &nets,
 }
 
 bool
-gerbv_export_geda_pcb_file_from_image(const char *file_name,
+gerbv_export_geda_pcb_file_from_image(std::string_view file_name,
 		gerbv_image_t *input_img,
 		gerbv_user_transformation_t *trans)
 {
@@ -114,10 +114,11 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	gerbv_image_t *img;
 	double dx_p, dy_m;
 	double thick, len;
-	std::ofstream fd(file_name);
+	const std::string file_nameStr(file_name);
+	std::ofstream fd(file_nameStr);
 
 	if (!fd) {
-		GERB_MESSAGE(_("Can't open file for writing: %s"), file_name);
+		GERB_MESSAGE(_("Can't open file for writing: %s"), file_nameStr.c_str());
 		return false;
 	}
 

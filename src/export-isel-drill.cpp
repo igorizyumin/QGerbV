@@ -41,9 +41,10 @@
 #include <fstream>
 
 bool
-gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *inputImage,
+gerbv_export_isel_drill_file_from_image (std::string_view filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform) {
-	std::ofstream fd(filename);
+	const std::string filenameStr(filename);
+	std::ofstream fd(filenameStr);
 	std::vector<int> apertureTable;
 
 	/* force gerbv to output decimals as dots (not commas for other locales) */
@@ -51,7 +52,7 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 
 	if (!fd) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
-				filename);
+				filenameStr.c_str());
 
 		return false;
 	}

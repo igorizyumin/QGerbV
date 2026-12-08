@@ -245,15 +245,16 @@ gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo)
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_project::open_layer_from_filename(const char* filename)
+gerbv_project::open_layer_from_filename(std::string_view filename)
 {
 	gerbv_project_t *const gerbvProject = this;
   int idx_loaded;
-  DPRINTF("Opening filename = %s\n", filename);
+  const std::string filenameStr(filename);
+  DPRINTF("Opening filename = %s\n", filenameStr.c_str());
   
   if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, nullptr, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
-		    filename, gerbvProject->last_loaded);
+		    filenameStr.c_str(), gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
   } else {
     idx_loaded = gerbvProject->last_loaded;
@@ -264,16 +265,17 @@ gerbv_project::open_layer_from_filename(const char* filename)
 
 /* ------------------------------------------------------------------ */
 void 
-gerbv_project::open_layer_from_filename_with_color(const char* filename,
+gerbv_project::open_layer_from_filename_with_color(std::string_view filename,
 		uint16_t red, uint16_t green, uint16_t blue, uint16_t alpha)
 {
 	gerbv_project_t *const gerbvProject = this;
   int idx_loaded;
-  DPRINTF("Opening filename = %s\n", filename);
+  const std::string filenameStr(filename);
+  DPRINTF("Opening filename = %s\n", filenameStr.c_str());
   
   if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, nullptr, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
-		    filename, gerbvProject->last_loaded);
+		    filenameStr.c_str(), gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
   } else {
     idx_loaded = gerbvProject->last_loaded;
@@ -287,7 +289,7 @@ gerbv_project::open_layer_from_filename_with_color(const char* filename,
     
 /* ------------------------------------------------------------------ */
 bool 
-gerbv_project::save_layer_from_index(int index, const char *filename) 
+gerbv_project::save_layer_from_index(int index, std::string_view filename) 
 {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_fileinfo_t *file = gerbvProject->file[index];
@@ -425,7 +427,7 @@ gerbv_project::change_layer_order(int oldPosition, int newPosition)
 /* ------------------------------------------------------------------ */
 int
 gerbv_project::add_parsed_image(gerbv_image_t *parsed_image,
-			const char* filename, const char* baseName, int idx, int reload){
+			std::string_view filename, std::string_view baseName, int idx, int reload){
 	gerbv_project_t *const gerbvProject = this;
     gerb_verify_error_t error = GERB_IMAGE_OK;
     int r, g, b; 
@@ -494,7 +496,7 @@ gerbv_project::add_parsed_image(gerbv_image_t *parsed_image,
 
 /* ------------------------------------------------------------------ */
 int
-gerbv_project::open_image(const char* filename, int idx, int reload,
+gerbv_project::open_image(std::string_view filename, int idx, int reload,
 		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile)
 {
 	gerbv_project_t *const gerbvProject = this;
@@ -504,6 +506,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
     bool isPnpFile = false, foundBinary;
     gerbv_HID_Attribute *attr_list = nullptr;
     int n_attr = 0;
+    std::string filenameStr(filename);
     /* If we're reloading, we'll pass in our file format attribute list
      * since this is our hook for letting the user override the fileformat.
      */
@@ -528,12 +531,12 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 	gerbvProject->max_files += 2;
     }
     
-    DPRINTF("In open_image, about to try opening filename = %s\n", filename);
+    DPRINTF("In open_image, about to try opening filename = %s\n", filenameStr.c_str());
     
-    fd = gerb_fopen(filename);
+    fd = gerb_fopen(filenameStr.c_str());
     if (fd == nullptr) {
 	GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
-			filename, strerror(errno));
+			filenameStr.c_str(), strerror(errno));
 	return -1;
     }
 
@@ -549,7 +552,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 	if (!foundBinary || forceLoadFile) {
 		/* figure out the directory path in case parse_gerb needs to
 		 * load any include files */
-		std::string currentLoadDirectory = path_dirname(filename);
+		std::string currentLoadDirectory = path_dirname(filenameStr.c_str());
 		parsed_image = parse_gerb(fd, currentLoadDirectory.c_str());
 	}
     } else if(drill_file_p(fd, &foundBinary)) {
@@ -581,7 +584,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 				parsed_image2 = nullptr;
 				break;
 			default:
-				GERB_COMPILE_ERROR(_("%s: unknown pick-and-place board side to reload"), filename);
+				GERB_COMPILE_ERROR(_("%s: unknown pick-and-place board side to reload"), filenameStr.c_str());
 			}
 		}
 			
@@ -589,20 +592,20 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 	}
     } else if (gerber_is_rs274d_p(fd)) {
 	std::string str = gerbv_format(_("Most likely found a RS-274D file "
-			"\"%s\" ... trying to open anyways\n"), filename);
+			"\"%s\" ... trying to open anyways\n"), filenameStr.c_str());
 	DPRINTF("%s", str.c_str());
 	GERB_COMPILE_WARNING("%s", str.c_str());
 
 	if (!foundBinary || forceLoadFile) {
 		/* figure out the directory path in case parse_gerb needs to
 		 * load any include files */
-		std::string currentLoadDirectory = path_dirname(filename);
+		std::string currentLoadDirectory = path_dirname(filenameStr.c_str());
 		parsed_image = parse_gerb(fd, currentLoadDirectory.c_str());
 	}
     } else {
 	/* This is not a known file */
 	DPRINTF("Unknown filetype");
-	GERB_COMPILE_ERROR(_("%s: Unknown file type."), filename);
+	GERB_COMPILE_ERROR(_("%s: Unknown file type."), filenameStr.c_str());
 	parsed_image = nullptr;
     }
     
@@ -620,18 +623,18 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 		    parsed_image->drill_stats->error_list,
 		    GERBV_MESSAGE_WARNING, -1,
 		    _("File \"%s\" contains no drill hits or routes"),
-		    filename);
+		    filenameStr.c_str());
 	    } else if (parsed_image->gerbv_stats != nullptr) {
 		gerbv_stats_printf(
 		    parsed_image->gerbv_stats->error_list,
 		    GERBV_MESSAGE_WARNING, -1,
 		    _("File \"%s\" contains no drawing elements"),
-		    filename);
+		    filenameStr.c_str());
 	    }
 	}
 
 	/* strip the filename to the base */
-	std::string baseName = path_basename(filename);
+	std::string baseName = path_basename(filenameStr.c_str());
 	std::string displayedName = isPnpFile ? baseName + _(" (top)") : baseName;
     	retv = add_parsed_image (parsed_image, filename, displayedName.c_str(), idx, reload);
     }
@@ -643,7 +646,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
        board side */
     if (parsed_image2) {
       /* strip the filename to the base */
-	std::string baseName = path_basename(filename);
+	std::string baseName = path_basename(filenameStr.c_str());
 	std::string displayedName = baseName + _(" (bottom)");
     	retv = add_parsed_image (parsed_image2, filename, displayedName.c_str(), idx + 1, reload);
     }
@@ -652,12 +655,12 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 } /* open_image */
 
 bool
-gerbv_is_loadable_file(const char *filename)
+gerbv_is_loadable_file(std::string_view filename)
 {
     gerb_file_t *fd;
     bool foundBinary;
 
-    fd = gerb_fopen(filename);
+    fd = gerb_fopen(std::string(filename).c_str());
     if (fd == nullptr)
 	return false;
 
@@ -671,15 +674,16 @@ gerbv_is_loadable_file(const char *filename)
 }
 
 gerbv_image_t *
-gerbv_create_excellon_image_from_filename (const char *filename)
+gerbv_create_excellon_image_from_filename (std::string_view filename)
 {
     gerbv_image_t *returnImage;
     gerb_file_t *fd;
+    const std::string filenameStr(filename);
 
-    fd = gerb_fopen(filename);
+    fd = gerb_fopen(filenameStr.c_str());
     if (fd == nullptr) {
         GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
-                filename, strerror(errno));
+                filenameStr.c_str(), strerror(errno));
         return nullptr;
     }
     returnImage = parse_drillfile(fd, nullptr, 0, 0);
@@ -688,17 +692,18 @@ gerbv_create_excellon_image_from_filename (const char *filename)
 } /* gerbv_create_excellon_image_from_filename */
 
 gerbv_image_t *
-gerbv_create_rs274x_image_from_filename (const char* filename){
+gerbv_create_rs274x_image_from_filename (std::string_view filename){
 	gerbv_image_t *returnImage;
 	gerb_file_t *fd;
+	const std::string filenameStr(filename);
 	
-	fd = gerb_fopen(filename);
+	fd = gerb_fopen(filenameStr.c_str());
 	if (fd == nullptr) {
 		GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
-				filename, strerror(errno));
+				filenameStr.c_str(), strerror(errno));
 		return nullptr;
 	}
-	std::string currentLoadDirectory = path_dirname(filename);
+	std::string currentLoadDirectory = path_dirname(filenameStr.c_str());
 	returnImage = parse_gerb(fd, currentLoadDirectory.c_str());
 	gerb_fclose(fd);
 	return returnImage;
@@ -1040,6 +1045,6 @@ gerbv_transform_coord_for_image(double *x, double *y,
 }
 
 bool
-gerbv_endswith(const char *path, const char *ext) {
-    return std::string_view(path).ends_with(ext);
+gerbv_endswith(std::string_view path, std::string_view ext) {
+    return path.ends_with(ext);
 }

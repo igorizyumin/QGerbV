@@ -234,7 +234,7 @@ gerbv_render_info_t gerbv_project::autoscale() {
 	return renderInfo;
 }
 
-void gerbv_project::export_png_autoscaled(int widthInPixels, int heightInPixels, const char* filename) {
+void gerbv_project::export_png_autoscaled(int widthInPixels, int heightInPixels, std::string_view filename) {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_info_t renderInfo = {1, 1, 0, 0,
 		GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY,
@@ -244,80 +244,84 @@ void gerbv_project::export_png_autoscaled(int widthInPixels, int heightInPixels,
 	export_png(&renderInfo, filename);
 }
 
-void gerbv_project::export_png(gerbv_render_info_t *renderInfo, const char* filename) {
+void gerbv_project::export_png(gerbv_render_info_t *renderInfo, std::string_view filename) {
 	gerbv_project_t *const gerbvProject = this;
+	const std::string filenameStr(filename);
 	cairo_surface_t *cSurface = cairo_image_surface_create  (CAIRO_FORMAT_ARGB32,
                                                          renderInfo->displayWidth, renderInfo->displayHeight);
 	cairo_t *cairoTarget = cairo_create (cSurface);
 	render_all_layers_to_cairo_target(cairoTarget, renderInfo);
-	if (CAIRO_STATUS_SUCCESS != cairo_surface_write_to_png (cSurface, filename)) {
-		GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+	if (CAIRO_STATUS_SUCCESS != cairo_surface_write_to_png (cSurface, filenameStr.c_str())) {
+		GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filenameStr.c_str());
 	}
 	cairo_destroy (cairoTarget);
 	cairo_surface_destroy (cSurface);
 }
 
-void gerbv_project::export_pdf_autoscaled(const char* filename) {
+void gerbv_project::export_pdf_autoscaled(std::string_view filename) {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_info_t renderInfo = autoscale();
 	export_pdf(&renderInfo, filename);
 }
 
-void gerbv_project::export_pdf(gerbv_render_info_t *renderInfo, const char* filename) {
+void gerbv_project::export_pdf(gerbv_render_info_t *renderInfo, std::string_view filename) {
 	gerbv_project_t *const gerbvProject = this;
-	cairo_surface_t *cSurface = cairo_pdf_surface_create (filename, renderInfo->displayWidth,
+	const std::string filenameStr(filename);
+	cairo_surface_t *cSurface = cairo_pdf_surface_create (filenameStr.c_str(), renderInfo->displayWidth,
 								renderInfo->displayHeight);
 
-      exportimage_render_to_surface_and_destroy (gerbvProject, cSurface, renderInfo, filename);
+      exportimage_render_to_surface_and_destroy (gerbvProject, cSurface, renderInfo, filenameStr.c_str());
 }
 
-void gerbv_project::export_postscript_autoscaled(const char* filename) {
+void gerbv_project::export_postscript_autoscaled(std::string_view filename) {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_info_t renderInfo = autoscale();
 	export_postscript(&renderInfo, filename);
 }
 
-void gerbv_project::export_postscript(gerbv_render_info_t *renderInfo, const char* filename) {
+void gerbv_project::export_postscript(gerbv_render_info_t *renderInfo, std::string_view filename) {
 	gerbv_project_t *const gerbvProject = this;
-	cairo_surface_t *cSurface = cairo_ps_surface_create (filename, renderInfo->displayWidth,
+	const std::string filenameStr(filename);
+	cairo_surface_t *cSurface = cairo_ps_surface_create (filenameStr.c_str(), renderInfo->displayWidth,
 								renderInfo->displayHeight);
-      exportimage_render_to_surface_and_destroy (gerbvProject, cSurface, renderInfo, filename);
+      exportimage_render_to_surface_and_destroy (gerbvProject, cSurface, renderInfo, filenameStr.c_str());
 }
 
-void gerbv_project::export_svg_autoscaled(const char* filename) {
+void gerbv_project::export_svg_autoscaled(std::string_view filename) {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_info_t renderInfo = autoscale();
 	export_svg_with_options(&renderInfo, filename, false);
 }
 
-void gerbv_project::export_svg(gerbv_render_info_t *renderInfo, const char* filename) {
+void gerbv_project::export_svg(gerbv_render_info_t *renderInfo, std::string_view filename) {
 	gerbv_project_t *const gerbvProject = this;
 	export_svg_with_options(renderInfo, filename, false);
 }
 
-void gerbv_project::export_svg_autoscaled_with_options(const char* filename, bool exportLayersAsSvgLayers) {
+void gerbv_project::export_svg_autoscaled_with_options(std::string_view filename, bool exportLayersAsSvgLayers) {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_info_t renderInfo = autoscale();
 	export_svg_with_options(&renderInfo, filename, exportLayersAsSvgLayers);
 }
 
-void gerbv_project::export_svg_with_options(gerbv_render_info_t *renderInfo, const char* filename,
+void gerbv_project::export_svg_with_options(gerbv_render_info_t *renderInfo, std::string_view filename,
 		bool exportLayersAsSvgLayers) {
 	gerbv_project_t *const gerbvProject = this;
+	const std::string filenameStr(filename);
 	/* Use the optimized SVG writer unless Cairo SVG is explicitly requested */
 	if (!gerbvProject->use_cairo_svg) {
-		export_svg_render_project (gerbvProject, renderInfo, filename,
+		export_svg_render_project (gerbvProject, renderInfo, filenameStr.c_str(),
 			exportLayersAsSvgLayers);
 		return;
 	}
 
 	/* Legacy Cairo SVG path */
 	if (exportLayersAsSvgLayers) {
-		exportimage_render_svg_layers_from_project (gerbvProject, renderInfo, filename);
+		exportimage_render_svg_layers_from_project (gerbvProject, renderInfo, filenameStr.c_str());
 		return;
 	}
 
-	cairo_surface_t *cSurface = cairo_svg_surface_create (filename, renderInfo->displayWidth,
+	cairo_surface_t *cSurface = cairo_svg_surface_create (filenameStr.c_str(), renderInfo->displayWidth,
 								renderInfo->displayHeight);
-      exportimage_render_to_surface_and_destroy (gerbvProject, cSurface, renderInfo, filename);
+      exportimage_render_to_surface_and_destroy (gerbvProject, cSurface, renderInfo, filenameStr.c_str());
 }
