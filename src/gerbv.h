@@ -421,12 +421,11 @@ typedef struct instruction {
 	int ival;
 	float fval;
     } data;
-    struct instruction *next;
 } gerbv_instruction_t;
 
 typedef struct amacro {
     std::string name;
-    gerbv_instruction_t *program;
+    std::vector<gerbv_instruction_t> program;
     unsigned int nuf_push;  /* Nuf pushes in program to estimate stack size */
     struct amacro *next;
 } gerbv_amacro_t;

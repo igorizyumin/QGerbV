@@ -2050,7 +2050,6 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 {
     const int extra_stack_size = 10;
     macro_stack_t *s;
-    gerbv_instruction_t *ip;
     int handled = 1, nuf_parameters = 0, i, j, clearOperatorUsed = false;
     double *lp; /* Local copy of parameters */
     double tmp[2] = {0.0, 0.0};
@@ -2073,15 +2072,15 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 
     memcpy(lp, aperture->parameter, sizeof(double) * APERTURE_PARAMETERS_MAX);
     
-    for(ip = aperture->amacro->program; ip != NULL; ip = ip->next) {
-	switch(ip->opcode) {
+    for (gerbv_instruction_t &ip : aperture->amacro->program) {
+	switch(ip.opcode) {
 	case GERBV_OPCODE_NOP:
 	    break;
 	case GERBV_OPCODE_PUSH :
-	    push(s, ip->data.fval);
+	    push(s, ip.data.fval);
 	    break;
         case GERBV_OPCODE_PPUSH : {
-	    ssize_t const idx = ip->data.ival - 1;
+	    ssize_t const idx = ip.data.ival - 1;
 	    if ((idx < 0) || (idx >= APERTURE_PARAMETERS_MAX))
 		GERB_FATAL_ERROR(_("Tried to access oob aperture"));
 	    push(s, lp[idx]);
@@ -2090,7 +2089,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	case GERBV_OPCODE_PPOP: {
 	    if (pop(s, &tmp[0]) < 0)
 		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
-	    ssize_t const idx = ip->data.ival - 1;
+	    ssize_t const idx = ip.data.ival - 1;
 	    if ((idx < 0) || (idx >= APERTURE_PARAMETERS_MAX))
 		GERB_FATAL_ERROR(_("Tried to access oob aperture"));
 	    lp[idx] = tmp[0];
@@ -2130,7 +2129,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	     * The exposure is always the first element on stack independent
 	     * of aperture macro.
 	     */
-	    switch(ip->data.ival) {
+	    switch(ip.data.ival) {
 	    case 1:
 		DPRINTF("  Aperture macro circle [1] (");
 		type = GERBV_APTYPE_MACRO_CIRCLE;

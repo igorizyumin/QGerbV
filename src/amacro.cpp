@@ -38,18 +38,6 @@
 #include "amacro.h"
 
 /*
- * Allocates a new instruction structure
- */
-static gerbv_instruction_t *
-new_instruction(void)
-{
-    /* Value-initialization zeroes opcode/data/next, matching the old
-     * malloc + memset. */
-    return new gerbv_instruction_t{};
-} /* new_instruction */
-
-
-/*
  * Allocates a new amacro structure
  */
 static gerbv_amacro_t *
@@ -110,7 +98,6 @@ gerbv_amacro_t *
 parse_aperture_macro(gerb_file_t *fd)
 {
     gerbv_amacro_t *amacro;
-    gerbv_instruction_t *ip = NULL;
     int primitive = 0, c, found_primitive = 0;
     MathOpStack math_ops;
     int comma = 0; /* Just read an operator (one of '*+X/) */
@@ -133,8 +120,7 @@ parse_aperture_macro(gerb_file_t *fd)
      * Since I'm lazy I have a dummy head. Therefore the first 
      * instruction in all programs will be NOP.
      */
-    amacro->program = new_instruction();
-    ip = amacro->program;
+    amacro->program.emplace_back();
     
     while(continueLoop) {
 	
@@ -142,11 +128,10 @@ parse_aperture_macro(gerb_file_t *fd)
 	switch (c) {
 	case '$':
 	    if (found_primitive) {
-		ip->next = new_instruction(); /* XXX Check return value */
-		ip = ip->next;
-		ip->opcode = GERBV_OPCODE_PPUSH;
+		amacro->program.emplace_back();
+		amacro->program.back().opcode = GERBV_OPCODE_PPUSH;
 		amacro->nuf_push++;
-		ip->data.ival = gerb_fgetint(fd, NULL);
+		amacro->program.back().data.ival = gerb_fgetint(fd, NULL);
 		comma = 0;
 	    } else {
 		equate = gerb_fgetint(fd, NULL);
@@ -154,23 +139,21 @@ parse_aperture_macro(gerb_file_t *fd)
 	    break;
 	case '*':
 	    while (!math_ops.empty()) {
-		ip->next = new_instruction(); /* XXX Check return value */
-		ip = ip->next;
-		ip->opcode = math_ops.pop();
+		amacro->program.emplace_back();
+		amacro->program.back().opcode = math_ops.pop();
 	    }
 	    /*
 	     * Check is due to some gerber files has spurious empty lines.
 	     * (EagleCad of course).
 	     */
 	    if (found_primitive) {
-		ip->next = new_instruction(); /* XXX Check return value */
-		ip = ip->next;
+		amacro->program.emplace_back();
 		if (equate) {
-		    ip->opcode = GERBV_OPCODE_PPOP;
-		    ip->data.ival = equate;
+		    amacro->program.back().opcode = GERBV_OPCODE_PPOP;
+		    amacro->program.back().data.ival = equate;
 		} else {
-		    ip->opcode = GERBV_OPCODE_PRIM;
-		    ip->data.ival = primitive;
+		    amacro->program.back().opcode = GERBV_OPCODE_PRIM;
+		    amacro->program.back().data.ival = primitive;
 		}
 		equate = 0;
 		primitive = 0;
@@ -188,18 +171,16 @@ parse_aperture_macro(gerb_file_t *fd)
 		break;
 	    }
 	    while (!math_ops.empty()) {
-		ip->next = new_instruction(); /* XXX Check return value */
-		ip = ip->next;
-		ip->opcode = math_ops.pop();
+		amacro->program.emplace_back();
+		amacro->program.back().opcode = math_ops.pop();
 	    }
 	    comma = 1;
 	    break;
 	case '+':
 	    while (!math_ops.empty() &&
 		   (math_op_prec(math_ops.top()) >= math_op_prec(GERBV_OPCODE_ADD))) {
-		ip->next = new_instruction(); /* XXX Check return value */
-		ip = ip->next;
-		ip->opcode = math_ops.pop();
+		amacro->program.emplace_back();
+		amacro->program.back().opcode = math_ops.pop();
 	    }
 	    math_ops.push(GERBV_OPCODE_ADD);
 	    comma = 1;
@@ -212,18 +193,16 @@ parse_aperture_macro(gerb_file_t *fd)
 	    }
 	    while (!math_ops.empty() &&
 		  (math_op_prec(math_ops.top()) >= math_op_prec(GERBV_OPCODE_SUB))) {
-		ip->next = new_instruction(); /* XXX Check return value */
-		ip = ip->next;
-		ip->opcode = math_ops.pop();
+		amacro->program.emplace_back();
+		amacro->program.back().opcode = math_ops.pop();
 	    }
 	    math_ops.push(GERBV_OPCODE_SUB);
 	    break;
 	case '/':
 	    while (!math_ops.empty()  &&
 		   (math_op_prec(math_ops.top()) >= math_op_prec(GERBV_OPCODE_DIV))) {
-		ip->next = new_instruction(); /* XXX Check return value */
-		ip = ip->next;
-		ip->opcode = math_ops.pop();
+		amacro->program.emplace_back();
+		amacro->program.back().opcode = math_ops.pop();
 	    }
 	    math_ops.push(GERBV_OPCODE_DIV);
 	    comma = 1;
@@ -232,9 +211,8 @@ parse_aperture_macro(gerb_file_t *fd)
 	case 'x':
 	    while (!math_ops.empty() &&
 		   (math_op_prec(math_ops.top()) >= math_op_prec(GERBV_OPCODE_MUL))) {
-		ip->next = new_instruction(); /* XXX Check return value */
-		ip = ip->next;
-		ip->opcode = math_ops.pop();
+		amacro->program.emplace_back();
+		amacro->program.back().opcode = math_ops.pop();
 	    }
 	    math_ops.push(GERBV_OPCODE_MUL);
 	    comma = 1;
@@ -270,13 +248,12 @@ parse_aperture_macro(gerb_file_t *fd)
 		break;
 	    }
 	    (void)gerb_ungetc(fd);
-	    ip->next = new_instruction(); /* XXX Check return value */
-	    ip = ip->next;
-	    ip->opcode = GERBV_OPCODE_PUSH;
+	    amacro->program.emplace_back();
+	    amacro->program.back().opcode = GERBV_OPCODE_PUSH;
 	    amacro->nuf_push++;
-	    ip->data.fval = gerb_fgetdouble(fd);
+	    amacro->program.back().data.fval = gerb_fgetdouble(fd);
 	    if (neg) 
-		ip->data.fval = -ip->data.fval;
+		amacro->program.back().data.fval = -amacro->program.back().data.fval;
 	    neg = 0;
 	    comma = 0;
 	    break;
@@ -301,18 +278,9 @@ void
 free_amacro(gerbv_amacro_t *amacro)
 {
     gerbv_amacro_t *am1, *am2;
-    gerbv_instruction_t *instr1, *instr2;
     
     am1 = amacro;
     while (am1 != NULL) {
-
-	instr1 = am1->program;
-	while (instr1 != NULL) {
-	    instr2 = instr1;
-	    instr1 = instr1->next;
-	    delete instr2;
-	    instr2 = NULL;
-	}
 
 	am2 = am1;
 	am1 = am1->next;
@@ -327,21 +295,20 @@ free_amacro(gerbv_amacro_t *amacro)
 void 
 print_program(gerbv_amacro_t *amacro)
 {
-    gerbv_instruction_t *ip;
     printf("Macroname [%s] :\n", amacro->name.c_str());
-    for (ip = amacro->program ; ip != NULL; ip = ip->next) {
-	switch(ip->opcode) {
+    for (gerbv_instruction_t &ip : amacro->program) {
+	switch(ip.opcode) {
 	case GERBV_OPCODE_NOP:
 	    printf(" NOP\n");
 	    break;
 	case GERBV_OPCODE_PUSH: 
-	    printf(" PUSH %f\n", ip->data.fval);
+	    printf(" PUSH %f\n", ip.data.fval);
 	    break;
 	case GERBV_OPCODE_PPOP:
-	    printf(" PPOP %d\n", ip->data.ival);
+	    printf(" PPOP %d\n", ip.data.ival);
 	    break;
 	case GERBV_OPCODE_PPUSH:
-	    printf(" PPUSH %d\n", ip->data.ival);
+	    printf(" PPUSH %d\n", ip.data.ival);
 	    break;
 	case GERBV_OPCODE_ADD:
 	    printf(" ADD\n");
@@ -356,7 +323,7 @@ print_program(gerbv_amacro_t *amacro)
 	    printf(" DIV\n");
 	    break;
 	case GERBV_OPCODE_PRIM:
-	    printf(" PRIM %d\n", ip->data.ival);
+	    printf(" PRIM %d\n", ip.data.ival);
 	    break;
 	default :
 	    printf("  ERROR!\n");
