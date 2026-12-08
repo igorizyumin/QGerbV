@@ -28,7 +28,6 @@
 
 
 #include "gerbv.h"
-#include "raii.h"
 #include "rounding.h"
 
 #include <math.h>

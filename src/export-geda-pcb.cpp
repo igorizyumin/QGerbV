@@ -25,19 +25,21 @@
 */
 
 #include "gerbv.h"
-#include "raii.h"
 #include "common.h"
+
+#include <format>
+#include <fstream>
 
 
 static void
-write_line(FILE *fd, gerbv_net_t *net, double thick,
+write_line(std::ostream &fd, gerbv_net_t *net, double thick,
 		double dx_p, double dy_m, const char *sflags)
 {
 	dx_p = COORD2MILS(dx_p);
 	dy_m = COORD2MILS(dy_m);
 
-	fprintf(fd, "\tLine[%.2fmil %.2fmil %.2fmil %.2fmil "
-			"%.2fmil %.2fmil \"%s\"]\n",
+	fd << std::format("\tLine[{:.2f}mil {:.2f}mil {:.2f}mil {:.2f}mil "
+			"{:.2f}mil {:.2f}mil \"{}\"]\n",
 			dx_p + COORD2MILS(net->stop_x),
 			dy_m - COORD2MILS(net->stop_y),
 			dx_p + COORD2MILS(net->start_x),
@@ -46,7 +48,7 @@ write_line(FILE *fd, gerbv_net_t *net, double thick,
 }
 
 static void
-write_element_with_pad(FILE *fd, gerbv_net_t *net, double thick,
+write_element_with_pad(std::ostream &fd, gerbv_net_t *net, double thick,
 		double dx_p, double dy_m, const char *sflags)
 {
 	double xc, yc;
@@ -58,12 +60,12 @@ write_element_with_pad(FILE *fd, gerbv_net_t *net, double thick,
 	xc = COORD2MILS(net->stop_x + net->start_x)/2;
 	yc = COORD2MILS(net->stop_y + net->start_y)/2;
 
-	fprintf(fd, "Element[\"\" \"\" \"pad%d\" \"\" "
-			"%.2fmil %.2fmil 0mil 0mil 0 100 \"\"]\n(\n",
+	fd << std::format("Element[\"\" \"\" \"pad{}\" \"\" "
+			"{:.2f}mil {:.2f}mil 0mil 0mil 0 100 \"\"]\n(\n",
 			element_num++, dx_p + xc, dy_m - yc);
-	fprintf(fd, "\tPad[%.2fmil %.2fmil %.2fmil %.2fmil "
-			"%.2fmil 0mil %.2fmil "
-			"\"%s\" \"%s\" \"%s\"]\n)\n",
+	fd << std::format("\tPad[{:.2f}mil {:.2f}mil {:.2f}mil {:.2f}mil "
+			"{:.2f}mil 0mil {:.2f}mil "
+			"\"{}\" \"{}\" \"{}\"]\n)\n",
 			xc - COORD2MILS(net->stop_x),
 			yc - COORD2MILS(net->stop_y),
 			xc - COORD2MILS(net->start_x),
@@ -76,13 +78,13 @@ write_element_with_pad(FILE *fd, gerbv_net_t *net, double thick,
 }
 
 static size_t
-write_polygon(FILE *fd, const std::vector<gerbv_net_t> &nets,
+write_polygon(std::ostream &fd, const std::vector<gerbv_net_t> &nets,
 		size_t startIndex, double dx_p, double dy_m, const char *sflags)
 {
 	dx_p = COORD2MILS(dx_p);
 	dy_m = COORD2MILS(dy_m);
 
-	fprintf(fd, "\tPolygon(\"%s\")\n\t(", sflags);
+	fd << std::format("\tPolygon(\"{}\")\n\t(", sflags);
 
 	unsigned int i = 0;
 	size_t k = startIndex + 1;
@@ -91,7 +93,7 @@ write_polygon(FILE *fd, const std::vector<gerbv_net_t> &nets,
 		k++) {
 		const gerbv_net_t &net = nets[k];
 		if (net.aperture_state == GERBV_APERTURE_STATE_ON) {
-			fprintf(fd, "%s[%.2fmil %.2fmil] ",
+			fd << std::format("{}[{:.2f}mil {:.2f}mil] ",
 				!(i%5)? "\n\t\t": "",
 				dx_p + COORD2MILS(net.stop_x),
 				dy_m - COORD2MILS(net.stop_y));
@@ -99,7 +101,7 @@ write_polygon(FILE *fd, const std::vector<gerbv_net_t> &nets,
 		}
 	}
 
-	fprintf(fd, "\n\t)\n");
+	fd << "\n\t)\n";
 	return k;	/* index of PAREA_END, or nets.size() if unterminated */
 }
 
@@ -112,10 +114,9 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	gerbv_image_t *img;
 	double dx_p, dy_m;
 	double thick, len;
-	FilePtr fp = gerbv_open_file(file_name, "w");
-	FILE *fd = fp.get();
+	std::ofstream fd(file_name);
 
-	if (fd == nullptr) {
+	if (!fd) {
 		GERB_MESSAGE(_("Can't open file for writing: %s"), file_name);
 		return false;
 	}
@@ -127,19 +128,19 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	img = input_img->duplicate_image(trans);
 
 	/* Header */
-	fputs("# Generated with gerbv\n\n", fd);
-	fputs("FileVersion[20091103]\n", fd);
+	fd << "# Generated with gerbv\n\n";
+	fd << "FileVersion[20091103]\n";
 
 	dx_p = (img->info->max_x - img->info->min_x) - img->info->min_x;
 	dy_m = 2*(img->info->max_y - img->info->min_y) + img->info->min_y;
 
 	/* Make board size is 3 times more than Gerber size */
-	fprintf(fd, "PCB[\"%s\" %.2fmil %.2fmil]\n",
+	fd << std::format("PCB[\"{}\" {:.2f}mil {:.2f}mil]\n",
 			img->info->name.c_str(),
 			3*COORD2MILS(img->info->max_x - img->info->min_x),
 			3*COORD2MILS(img->info->max_y - img->info->min_y));
 
-	fputs("Grid[1000.000000 0.0000 0.0000 0]\n", fd);
+	fd << "Grid[1000.000000 0.0000 0.0000 0]\n";
 
 	/* Write all apertures as elements with single pad, before layer
 	 * definition */
@@ -226,7 +227,7 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	}
 
 	/* Write all lines in layer definition */
-	fputs("Layer(1 \"top\")\n(\n", fd);
+	fd << "Layer(1 \"top\")\n(\n";
 
 	for (size_t i = 0; i < img->netlist.size(); i++) {
 		gerbv_net_t *net = &img->netlist[i];
@@ -276,10 +277,10 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 		}
 	}
 
-	fputs(")\n", fd);	/* End of Layer 1 */
+	fd << ")\n";	/* End of Layer 1 */
 
 	/* Necessary layer */
-	fputs("Layer(7 \"outline\")\n(\n)\n", fd);
+	fd << "Layer(7 \"outline\")\n(\n)\n";
 
 	gerbv_destroy_image (img);
 

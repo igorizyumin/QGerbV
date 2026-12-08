@@ -27,24 +27,25 @@
 */
 
 #include "gerbv.h"
-#include "raii.h"
 #include "rounding.h"
 
 #include <math.h>
+
+#include <format>
+#include <fstream>
 
 #include "common.h"
 
 bool
 gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform) {
-	FilePtr fp = gerbv_open_file(filename, "w");
-	FILE *fd = fp.get();
+	std::ofstream fd(filename);
 	std::vector<int> apertureTable;
 	
 	/* force gerbv to output decimals as dots (not commas for other locales) */
 	setlocale(LC_NUMERIC, "C");
 	
-	if (fd == nullptr) {
+	if (!fd) {
 		GERB_COMPILE_ERROR( _("Can't open file for writing: %s"),
 				filename);
 		return false;
@@ -54,8 +55,8 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 	gerbv_image_t *image = inputImage->duplicate_image(transform);
 	
 	/* write header info */
-	fprintf(fd, "M48\n");
-	fprintf(fd, "INCH,TZ\n");
+	fd << "M48\n";
+	fd << "INCH,TZ\n";
 
 	/* define all apertures */
 	gerbv_aperture_t *aperture;
@@ -70,7 +71,7 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 
 		switch (aperture->type) {
 		case GERBV_APTYPE_CIRCLE:
-			fprintf(fd, "T%dC%1.3f\n", i, aperture->parameter[0]);
+			fd << std::format("T{}C{:.3f}\n", i, aperture->parameter[0]);
 			/* add the "approved" aperture to our valid list */
 			apertureTable.push_back(i);
 			break;
@@ -79,14 +80,14 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 		}
 	}
 	
-	fprintf(fd, "%%\n");
+	fd << "%\n";
 	/* write rest of image */
 	
 	for (unsigned int i = 0; i < apertureTable.size(); i++) {
 		int aperture_idx = apertureTable[i];
 		
 		/* write tool change */
-		fprintf(fd, "T%d\n", aperture_idx);
+		fd << std::format("T{}\n", aperture_idx);
 		
 		/* run through all nets and look for drills using this aperture */
 		for (const gerbv_net_t &net : image->netlist) {
@@ -95,12 +96,12 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 
 			switch (net.aperture_state) {
 			case GERBV_APERTURE_STATE_FLASH:
-				fprintf(fd, "X%06ldY%06ld\n",
+				fd << std::format("X{:06}Y{:06}\n",
 					(long)round_half_up(net.stop_x * 10000.0),
 					(long)round_half_up(net.stop_y * 10000.0));
 				break;
 			case GERBV_APERTURE_STATE_ON:	/* Cut slot */
-				fprintf(fd, "X%06ldY%06ldG85X%06ldY%06ld\n",
+				fd << std::format("X{:06}Y{:06}G85X{:06}Y{:06}\n",
 					(long)round_half_up(net.start_x * 10000.0),
 					(long)round_half_up(net.start_y * 10000.0),
 					(long)round_half_up(net.stop_x * 10000.0),
@@ -113,7 +114,7 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 	}
 
 	/* write footer */
-	fprintf(fd, "M30\n\n");
+	fd << "M30\n\n";
 	gerbv_destroy_image(image);
 	
 	/* return to the default locale */

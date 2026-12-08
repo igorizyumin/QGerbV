@@ -34,21 +34,22 @@
 #include <math.h>
 
 #include "gerbv.h"
-#include "raii.h"
 #include "rounding.h"
 #include "common.h"
+
+#include <format>
+#include <fstream>
 
 bool
 gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *inputImage,
 		gerbv_user_transformation_t *transform) {
-	FilePtr fp = gerbv_open_file(filename, "w");
-	FILE *fd = fp.get();
+	std::ofstream fd(filename);
 	std::vector<int> apertureTable;
 
 	/* force gerbv to output decimals as dots (not commas for other locales) */
 	setlocale(LC_NUMERIC, "C");
 
-	if (fd == nullptr) {
+	if (!fd) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
 				filename);
 
@@ -59,8 +60,7 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 	gerbv_image_t *image = inputImage->duplicate_image(transform);
 
 	/* write header info */
-	fprintf(fd,
-		"IMF_PBL_V1.0\r\n"
+	fd << "IMF_PBL_V1.0\r\n"
 		"\r\n"
 		"; Please change this parameters to your needs\r\n"
 		"; Don't forget to change the drill depth to\r\n"
@@ -86,7 +86,7 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 		"; DO NOT CHANGE THESE PARAMETERS!!\r\n"
 		"\r\n"
 		"DRILLDEF C1 P0\r\n"
-		"\r\n");
+		"\r\n";
 
 	/* define all apertures */
 	gerbv_aperture_t *currentAperture;
@@ -102,7 +102,7 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 		switch (currentAperture->type) {
 		case GERBV_APTYPE_CIRCLE:
 			/* add the "approved" aperture to our valid list */
-			fprintf(fd, "; TOOL %d - Diameter %1.3f mm\r\n",
+			fd << std::format("; TOOL {} - Diameter {:.3f} mm\r\n",
 				i + 1,
 				COORD2MMS(currentAperture->parameter[0]));
 			apertureTable.push_back(i);
@@ -119,7 +119,7 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 		int currentAperture=apertureTable[i];
 
 		/* write tool change */
-		fprintf(fd, "GETTOOL %d\r\n",currentAperture+1);
+		fd << std::format("GETTOOL {}\r\n",currentAperture+1);
 
 		/* run through all nets and look for drills using this aperture */
 		for (size_t i = 0; i < image->netlist.size(); i++) {
@@ -134,7 +134,7 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 
 				xVal = (long) round_half_up(COORD2MMS(currentNet->stop_x)*1e3);
 				yVal = (long) round_half_up(COORD2MMS(currentNet->stop_y)*1e3);
-				fprintf(fd, "DRILL X%06ld Y%06ld\r\n",
+				fd << std::format("DRILL X{:06} Y{:06}\r\n",
 						xVal, yVal);
 				break;
 			}
@@ -149,7 +149,7 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 		}
 	}
 	/* write footer */
-	fprintf(fd, "PROGEND\r\n");
+	fd << "PROGEND\r\n";
 	gerbv_destroy_image (image);
 
 	/* return to the default locale */
