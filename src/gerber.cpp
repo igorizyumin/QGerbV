@@ -2013,7 +2013,7 @@ free_stack(macro_stack_t *s)
 	delete[] s->stack;
 
     if (s)
-	free(s);
+	delete s;
 
     return;
 } /* free_stack */
