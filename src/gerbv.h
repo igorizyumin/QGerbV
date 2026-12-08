@@ -456,7 +456,7 @@ typedef struct gerbv_aperture_list {
 } gerbv_aperture_list_t;
 
 /*! Contains statistics on the various codes used in a RS274X file */
-typedef struct {
+typedef struct gerbv_stats {
     gerbv_error_list_t *error_list;
     gerbv_aperture_list_t *aperture_list;
     gerbv_aperture_list_t *D_code_list;
@@ -503,6 +503,8 @@ typedef struct {
     int star;
     int unknown;
 
+  ~gerbv_stats();
+  void add_layer(gerbv_stats_t *input_stats, int this_layer);
 } gerbv_stats_t;
 
 /*! Linked list of drills found in active layers.  Used in reporting statistics */
@@ -515,7 +517,7 @@ typedef struct drill_list {
 } gerbv_drill_list_t;
 
 /*! Struct holding statistics of drill commands used.  Used in reporting statistics */
-typedef struct {
+typedef struct gerbv_drill_stats {
     int layer_count;
     
     gerbv_error_list_t *error_list;
@@ -569,6 +571,8 @@ typedef struct {
 
     std::string detect;
 
+  ~gerbv_drill_stats();
+  void add_layer(gerbv_drill_stats_t *input_stats, int this_layer);
 } gerbv_drill_stats_t;
 
 typedef struct {
@@ -734,8 +738,8 @@ typedef struct gerbv_image {
   std::unique_ptr<gerbv_format_t> format; /*!< formatting info */
   std::unique_ptr<gerbv_image_info_t> info; /*!< miscellaneous info regarding the layer such as overall size, etc */
   gerbv_net_t *netlist; /*!< an array of all geometric entities in the layer */
-  gerbv_stats_t *gerbv_stats; /*!< RS274X statistics for the layer */
-  gerbv_drill_stats_t *drill_stats;  /*!< Excellon drill statistics for the layer */
+  std::unique_ptr<gerbv_stats_t> gerbv_stats; /*!< RS-274X statistics for the layer */
+  std::unique_ptr<gerbv_drill_stats_t> drill_stats;  /*!< Excellon drill statistics for the layer */
   ~gerbv_image(); /*!< RAII: releases apertures, macros, format, info, netlist, layers, states, stats */
   void create_line_object(double startX, double startY, double endX,
 		double endY, double lineWidth, gerbv_aperture_type_t apertureType);

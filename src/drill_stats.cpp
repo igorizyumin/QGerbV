@@ -94,19 +94,23 @@ gerbv_drill_destroy_drill_list (gerbv_drill_list_t *apertureList) {
 }
 
 void
-gerbv_drill_stats_destroy(gerbv_drill_stats_t *stats) {
-	if (stats == NULL)
-		return;
-	gerbv_drill_destroy_error_list (stats->error_list);
-	gerbv_drill_destroy_drill_list (stats->drill_list);
+gerbv_drill_stats_t::~gerbv_drill_stats()
+{
+	gerbv_drill_destroy_error_list (error_list);
+	gerbv_drill_destroy_drill_list (drill_list);
+}
+
+void
+gerbv_drill_stats_destroy(gerbv_drill_stats_t *stats)
+{
 	delete stats;
 }	
 	
 /* ------------------------------------------------------- */
 void
-gerbv_drill_stats_add_layer(gerbv_drill_stats_t *accum_stats, 
-		      gerbv_drill_stats_t *input_stats,
+gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 		      int this_layer) {
+    gerbv_drill_stats_t *const accum_stats = this;
 
     gerbv_drill_list_t *drill;
     gerbv_error_list_t *error;

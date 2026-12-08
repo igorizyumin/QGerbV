@@ -101,12 +101,16 @@ gerbv_destroy_aperture_list (gerbv_aperture_list_t *apertureList) {
 
 /* ------------------------------------------------------- */
 void
-gerbv_stats_destroy(gerbv_stats_t *stats) {
-	if (stats == NULL)
-		return;
-	gerbv_destroy_error_list (stats->error_list);
-	gerbv_destroy_aperture_list (stats->aperture_list);
-	gerbv_destroy_aperture_list (stats->D_code_list);
+gerbv_stats_t::~gerbv_stats()
+{
+	gerbv_destroy_error_list (error_list);
+	gerbv_destroy_aperture_list (aperture_list);
+	gerbv_destroy_aperture_list (D_code_list);
+}
+
+void
+gerbv_stats_destroy(gerbv_stats_t *stats)
+{
 	delete stats;
 }	
 
@@ -119,9 +123,9 @@ gerbv_stats_destroy(gerbv_stats_t *stats) {
  * Input_stats holds a list of the stats for one particular layer
  * to be added to the accumulated list.  */
 void
-gerbv_stats_add_layer(gerbv_stats_t *accum_stats, 
-		     gerbv_stats_t *input_stats,
+gerbv_stats_t::add_layer(gerbv_stats_t *input_stats,
 		     int this_layer) {
+    gerbv_stats_t *const accum_stats = this;
     
     DPRINTF("---> Entering gerbv_stats_add_layer ... \n");
 
@@ -547,8 +551,7 @@ gerbv_project::analyze_stats()
         if (project->file[i] && project->file[i]->isVisible
             && project->file[i]->image
             && project->file[i]->image->layertype == GERBV_LAYERTYPE_RS274X) {
-            gerbv_stats_add_layer (stats, project->file[i]->image->gerbv_stats,
-                                   i + 1);
+            stats->add_layer(project->file[i]->image->gerbv_stats.get(), i + 1);
         }
     }
     return stats;
@@ -566,9 +569,7 @@ gerbv_project::analyze_drill_stats()
         if (project->file[i] && project->file[i]->isVisible
             && project->file[i]->image
             && project->file[i]->image->layertype == GERBV_LAYERTYPE_DRILL) {
-            gerbv_drill_stats_add_layer (stats,
-                                         project->file[i]->image->drill_stats,
-                                         i + 1);
+            stats->add_layer(project->file[i]->image->drill_stats.get(), i + 1);
         }
     }
     return stats;
