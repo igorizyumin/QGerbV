@@ -1,13 +1,13 @@
 
 /* Raw RGBA icon data. Kept free of GTK/GDK so any frontend can use it. */
-typedef struct icon {
+struct icon {
   bool has_alpha;
   int bits_per_sample;
   int width;
   int height;
   int rowstride;
   const unsigned char *data;
-} icon;
+};
 
 static const unsigned char lzoom_data[] =
 { ""

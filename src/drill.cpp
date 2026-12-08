@@ -56,34 +56,35 @@
 #include "drill_stats.h"
 #include "gerber.h"
 
-#define DRILL_READ_DOUBLE_SIZE 32
+constexpr int DRILL_READ_DOUBLE_SIZE = 32;
 
-typedef enum {
+enum drill_file_section_t {
     DRILL_NONE, DRILL_HEADER, DRILL_DATA
-} drill_file_section_t;
+};
 
-typedef enum {
+enum drill_coordinate_mode_t {
     DRILL_MODE_ABSOLUTE, DRILL_MODE_INCREMENTAL
-} drill_coordinate_mode_t;
+};
 
-typedef enum {
+enum number_fmt_t {
     FMT_00_0000	/* INCH */,
     FMT_000_000	/* METRIC 6-digit, 1 um */,
     FMT_000_00	/* METRIC 5-digit, 10 um */,
     FMT_0000_00	/* METRIC 6-digit, 10 um */,
     FMT_USER	/* User defined format */
-} number_fmt_t;
+};
 
-typedef struct drill_pattern_entry {
+struct drill_pattern_entry {
     double x;
     double y;
     double prev_x;      /* start point for route segments */
     double prev_y;
     int tool;
     bool is_route;  /* false = drill hole, true = route segment */
-} drill_pattern_entry_t;
+};
+using drill_pattern_entry_t = drill_pattern_entry;
 
-typedef struct drill_state {
+struct drill_state {
     double curr_x;
     double curr_y;
     int current_tool;
@@ -139,7 +140,8 @@ typedef struct drill_state {
     bool mirror_x;    /* M80 */
     bool mirror_y;    /* M90 */
 
-} drill_state_t;
+};
+using drill_state_t = drill_state;
 
 /* Local function prototypes */
 static drill_g_code_t drill_parse_G_code(gerb_file_t *fd,

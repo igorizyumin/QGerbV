@@ -47,13 +47,13 @@
  * 8: Missing info
  * It could be any of above or'ed together
  */
-typedef enum { 
+enum gerb_verify_error_t { 
     GERB_IMAGE_OK = 0,
     GERB_IMAGE_MISSING_NETLIST = 1,
     GERB_IMAGE_MISSING_FORMAT = 2, 
     GERB_IMAGE_MISSING_APERTURES = 4,
     GERB_IMAGE_MISSING_INFO = 8,
-} gerb_verify_error_t;
+};
 
 gerb_verify_error_t gerbv_image_verify(gerbv_image_t const* image);
 

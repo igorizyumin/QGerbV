@@ -27,13 +27,14 @@
 #ifndef GERBV_LAYERTYPE_PICKANDPLACE_H
 #define GERBV_LAYERTYPE_PICKANDPLACE_H
 
-#define MAXL 200
+constexpr int MAXL = 200;
 
-typedef struct gerb_transf {
+struct gerb_transf {
     double r_mat[2][2];
     double scale;
     double offset[2];
-} gerbv_transf_t;
+};
+using gerbv_transf_t = gerb_transf;
 
 enum e_footprint {
     PART_SHAPE_UNKNOWN = 0, /* drawn as circle with line*/
@@ -41,7 +42,7 @@ enum e_footprint {
     PART_SHAPE_STD = 2 /* rectangle with one corner marked*/
 };
 
-typedef struct {
+struct PnpPartData {
     char     designator[MAXL];
     char     footprint[MAXL];
     double   mid_x;
@@ -57,7 +58,7 @@ typedef struct {
     double   width;
     double   length;
     unsigned int nuf_push;  /* Nuf pushes to estimate stack size */
-} PnpPartData;
+};
 
 gerbv_image_t *pick_and_place_parse_file_to_image (gerb_file_t *fd);
 

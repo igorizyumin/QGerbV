@@ -34,7 +34,7 @@
 
 #include <stdio.h>
 
-typedef struct gerb_state {
+struct gerb_state {
     int curr_x;
     int curr_y;
     int prev_x;
@@ -56,7 +56,8 @@ typedef struct gerb_state {
     int block_aperture_num;		/* D-code for the block */
     std::vector<gerbv_net_t> block_netlist;	/* Block net list */
     std::vector<gerbv_net_t> *saved_curr_net_list; /* Saved main netlist while recording a block */
-} gerb_state_t;
+};
+using gerb_state_t = gerb_state;
 
 /*
  * parse gerber file pointed to by fd

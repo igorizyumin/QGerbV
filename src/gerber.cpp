@@ -1992,10 +1992,10 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
  * Stack declarations and operations to be used by the simple engine that
  * executes the parsed aperture macros.
  */
-typedef struct {
+struct macro_stack_t {
     std::vector<double> stack;
     size_t sp;
-} macro_stack_t;
+};
 
 
 static void

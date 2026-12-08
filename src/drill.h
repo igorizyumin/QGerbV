@@ -34,15 +34,15 @@
 #include <stdio.h>
 #include "gerb_image.h"
 
-#define TOOL_MIN 1  /* T00 code is reserved for unload tool command */
-#define TOOL_MAX 9999
+constexpr int TOOL_MIN = 1;  /* T00 code is reserved for unload tool command */
+constexpr int TOOL_MAX = 9999;
 
 gerbv_image_t *parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list,
 				int n_attr, int reload);
 bool drill_file_p(gerb_file_t *fd, bool *returnFoundBinary);
 
 /* NOTE: keep drill_g_code_t in actual G code order. */
-typedef enum {
+enum drill_g_code_t {
 	DRILL_G_UNKNOWN = -1,
 
 	DRILL_G_ROUT = 0, /* Route mode */
@@ -86,10 +86,10 @@ typedef enum {
 	DRILL_G_INCREMENTAL, /* Incremental input mode */
 
 	DRILL_G_ZEROSET = 93, /* Sets work zero relative to absolute zero */
-} drill_g_code_t;
+};
 
 /* NOTE: keep drill_m_code_t in actual M code order. */
-typedef enum {
+enum drill_m_code_t {
 	DRILL_M_UNKNOWN = -1,
 
 	DRILL_M_END = 0,
@@ -134,7 +134,7 @@ typedef enum {
 	DRILL_M_CANNEDTEXTX = 97,
 	DRILL_M_CANNEDTEXTY,
 	DRILL_M_USERDEFPATTERN,
-} drill_m_code_t;
+};
 
 const char *drill_g_code_name(drill_g_code_t g_code);
 const char *drill_m_code_name(drill_m_code_t m_code);

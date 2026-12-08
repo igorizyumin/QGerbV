@@ -76,7 +76,7 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <array>
 #include <optional>
 
-typedef struct _cairo cairo_t;
+struct _cairo;
 
 #ifndef M_PI
 # define M_PI		3.14159265358979323846	/* pi */
@@ -132,7 +132,7 @@ typedef struct _cairo cairo_t;
 #define GERB_NOTE(...)  gerbv_log_write(GERBV_LOG_INFO, __VA_ARGS__)
 
 /*! The aperture macro commands */  
-typedef enum {GERBV_OPCODE_NOP, /*!< no operation */
+enum gerbv_opcodes_t {GERBV_OPCODE_NOP, /*!< no operation */
 	      GERBV_OPCODE_PUSH, /*!< push the instruction onto the stack */
 	      GERBV_OPCODE_PPUSH, /*!< push parameter onto stack */ 
 	      GERBV_OPCODE_PPOP, /*!< pop parameter from stack */ 
@@ -141,19 +141,19 @@ typedef enum {GERBV_OPCODE_NOP, /*!< no operation */
 	      GERBV_OPCODE_MUL, /*!< mathmatical multiply operation */
 	      GERBV_OPCODE_DIV, /*!< mathmatical divide operation */
 	      GERBV_OPCODE_PRIM /*!< draw macro primative */
-} gerbv_opcodes_t;
+};
 
 /*! The different message types used in libgerbv */   
-typedef enum {GERBV_MESSAGE_FATAL, /*!< processing cannot continue */
+enum gerbv_message_type_t {GERBV_MESSAGE_FATAL, /*!< processing cannot continue */
 		GERBV_MESSAGE_ERROR, /*!< something went wrong, but processing can still continue */
 		GERBV_MESSAGE_WARNING, /*!< something was encountered that may provide the wrong output */
 		GERBV_MESSAGE_NOTE /*!< an irregularity was encountered, but needs no intervention */
-} gerbv_message_type_t;
+};
 
 /*! The different aperture types available.
  *  Please keep these in sync with the aperture names defined in
  *  gerbv_aperture_type_name() in gerbv.c */
-typedef enum {
+enum gerbv_aperture_type_t {
 		GERBV_APTYPE_NONE, /*!< no aperture used */
 		GERBV_APTYPE_CIRCLE, /*!< a round aperture */
 		GERBV_APTYPE_RECTANGLE, /*!< a rectangular aperture */
@@ -169,28 +169,28 @@ typedef enum {
 			GERBV_APTYPE_MACRO_LINE21, /*!< a RS274X centered line (code 21) macro */
 			GERBV_APTYPE_MACRO_LINE22, /*!< a RS274X lower left line (code 22) macro */
 			GERBV_APTYPE_BLOCK /*!< a block aperture (AB command) */
-} gerbv_aperture_type_t;
+};
 
 const char *gerbv_aperture_type_name(gerbv_aperture_type_t type);
 
 /*! The current state of the aperture drawing tool */
-typedef enum {GERBV_APERTURE_STATE_OFF, /*!< tool drawing is off, and nothing will be drawn */
+enum gerbv_aperture_state_t {GERBV_APERTURE_STATE_OFF, /*!< tool drawing is off, and nothing will be drawn */
 		GERBV_APERTURE_STATE_ON, /*!< tool drawing is on, and something will be drawn */
 		GERBV_APERTURE_STATE_FLASH /*!< tool is flashing, and will draw a single aperture */
-} gerbv_aperture_state_t;
+};
 
 const char *gerbv_aperture_state_name(gerbv_aperture_state_t state);
 
 /*! The circle aperture macro parameter indexes */
-typedef enum {
+enum gerbv_aptype_macro_circle_index_t {
 		CIRCLE_EXPOSURE,
 		CIRCLE_DIAMETER,
 		CIRCLE_CENTER_X,
 		CIRCLE_CENTER_Y,
 		CIRCLE_ROTATION,
-} gerbv_aptype_macro_circle_index_t;
+};
 
-typedef enum {
+enum gerbv_aptype_macro_outline_index_t {
 		OUTLINE_EXPOSURE,
 		OUTLINE_NUMBER_OF_POINTS,
 		OUTLINE_FIRST_X, /* x0 */
@@ -198,7 +198,7 @@ typedef enum {
 		/* x1, y1, x2, y2, ..., rotation */
 		OUTLINE_ROTATION, /* Rotation index is correct if outline has
 				     no point except first */
-} gerbv_aptype_macro_outline_index_t;
+};
 
 /* Point number is from 0 (first) to (including) OUTLINE_NUMBER_OF_POINTS */
 #define OUTLINE_X_IDX_OF_POINT(number) (2*(number) + OUTLINE_FIRST_X)
@@ -207,16 +207,16 @@ typedef enum {
 			((int)param_array[OUTLINE_NUMBER_OF_POINTS]*2 + \
 			OUTLINE_ROTATION)
 
-typedef enum {
+enum gerbv_aptype_macro_polygon_index_t {
 		POLYGON_EXPOSURE,
 		POLYGON_NUMBER_OF_POINTS,
 		POLYGON_CENTER_X,
 		POLYGON_CENTER_Y,
 		POLYGON_DIAMETER,
 		POLYGON_ROTATION,
-} gerbv_aptype_macro_polygon_index_t;
+};
 
-typedef enum {
+enum gerbv_aptype_macro_moire_index_t {
 		MOIRE_CENTER_X,
 		MOIRE_CENTER_Y,
 		MOIRE_OUTSIDE_DIAMETER,
@@ -226,19 +226,19 @@ typedef enum {
 		MOIRE_CROSSHAIR_THICKNESS,
 		MOIRE_CROSSHAIR_LENGTH,
 		MOIRE_ROTATION,
-} gerbv_aptype_macro_moire_index_t;
+};
 
-typedef enum {
+enum gerbv_aptype_macro_thermal_index_t {
 		THERMAL_CENTER_X,
 		THERMAL_CENTER_Y,
 		THERMAL_OUTSIDE_DIAMETER,
 		THERMAL_INSIDE_DIAMETER,
 		THERMAL_CROSSHAIR_THICKNESS,
 		THERMAL_ROTATION,
-} gerbv_aptype_macro_thermal_index_t;
+};
 
 /*! The vector line aperture macro parameter indexes */
-typedef enum {
+enum gerbv_aptype_macro_line20_index_t {
 		LINE20_EXPOSURE,
 		LINE20_LINE_WIDTH,
 		LINE20_WIDTH = LINE20_LINE_WIDTH,	/* Unification alias */
@@ -247,58 +247,58 @@ typedef enum {
 		LINE20_END_X,
 		LINE20_END_Y,
 		LINE20_ROTATION,
-} gerbv_aptype_macro_line20_index_t;
+};
 
 /*! The centered line aperture macro parameter indexes */
-typedef enum {
+enum gerbv_aptype_macro_line21_index_t {
 		LINE21_EXPOSURE,
 		LINE21_WIDTH,
 		LINE21_HEIGHT,
 		LINE21_CENTER_X,
 		LINE21_CENTER_Y,
 		LINE21_ROTATION,
-} gerbv_aptype_macro_line21_index_t;
+};
 
 /*! The lower left line aperture macro parameter indexes */
-typedef enum {
+enum gerbv_aptype_macro_line22_index_t {
 		LINE22_EXPOSURE,
 		LINE22_WIDTH,
 		LINE22_HEIGHT,
 		LINE22_LOWER_LEFT_X,
 		LINE22_LOWER_LEFT_Y,
 		LINE22_ROTATION,
-} gerbv_aptype_macro_line22_index_t;
+};
 
 
 /*! The current unit used */
-typedef enum {GERBV_UNIT_INCH, /*!< inches */
+enum gerbv_unit_t {GERBV_UNIT_INCH, /*!< inches */
 		GERBV_UNIT_MM, /*!< mm */
 		GERBV_UNIT_UNSPECIFIED /*!< use default units */
-} gerbv_unit_t;
+};
 
 /*! The different drawing polarities available */
-typedef enum {GERBV_POLARITY_POSITIVE, /*!< draw "positive", using the current layer's polarity */
+enum gerbv_polarity_t {GERBV_POLARITY_POSITIVE, /*!< draw "positive", using the current layer's polarity */
 		GERBV_POLARITY_NEGATIVE, /*!< draw "negative", reversing the current layer's polarity */
 		GERBV_POLARITY_DARK, /*!< add to the current rendering */
 		GERBV_POLARITY_CLEAR /*!< subtract from the current rendering */
-} gerbv_polarity_t;
+};
 
 /*! The decimal point parsing style used */
-typedef enum {GERBV_OMIT_ZEROS_LEADING, /*!< omit extra zeros before the decimal point */
+enum gerbv_omit_zeros_t {GERBV_OMIT_ZEROS_LEADING, /*!< omit extra zeros before the decimal point */
 		GERBV_OMIT_ZEROS_TRAILING, /*!< omit extra zeros after the decimal point */
 		GERBV_OMIT_ZEROS_EXPLICIT, /*!< explicitly specify how many decimal places are used */
 		GERBV_OMIT_ZEROS_UNSPECIFIED /*!< use the default parsing style */
-} gerbv_omit_zeros_t;
+};
 
 /*! The coordinate system used */
-typedef enum {GERBV_COORDINATE_ABSOLUTE, /*!< all coordinates are absolute from a common origin */
+enum gerbv_coordinate_t {GERBV_COORDINATE_ABSOLUTE, /*!< all coordinates are absolute from a common origin */
 		GERBV_COORDINATE_INCREMENTAL /*!< all coordinates are relative to the previous coordinate */
-} gerbv_coordinate_t;
+};
 
 /*! The interpolation methods available.
  *  Please keep these in sync with the interpolation names defined in
  *  gerbv_interpolation_name() in gerbv.c */
-typedef enum {GERBV_INTERPOLATION_LINEARx1, /*!< draw a line */
+enum gerbv_interpolation_t {GERBV_INTERPOLATION_LINEARx1, /*!< draw a line */
 		GERBV_INTERPOLATION_LINEARx10, /*!< draw a line */
 		GERBV_INTERPOLATION_LINEARx01, /*!< draw a line */
 		GERBV_INTERPOLATION_LINEARx001, /*!< draw a line */
@@ -307,53 +307,53 @@ typedef enum {GERBV_INTERPOLATION_LINEARx1, /*!< draw a line */
 		GERBV_INTERPOLATION_PAREA_START, /*!< start a polygon draw */
 		GERBV_INTERPOLATION_PAREA_END, /*!< end a polygon draw */
 		GERBV_INTERPOLATION_DELETED /*!< the net has been deleted by the user, and will not be drawn */
-} gerbv_interpolation_t;
+};
 
 /* For backward compatibility */
 enum {GERBV_INTERPOLATION_x10 = GERBV_INTERPOLATION_LINEARx10};
 
 const char *gerbv_interpolation_name(gerbv_interpolation_t interp);
 
-typedef enum {GERBV_ENCODING_NONE,
+enum gerbv_encoding_t {GERBV_ENCODING_NONE,
 		GERBV_ENCODING_ASCII,
 		GERBV_ENCODING_EBCDIC,
 		GERBV_ENCODING_BCD,
 		GERBV_ENCODING_ISO_ASCII,
 		GERBV_ENCODING_EIA
-} gerbv_encoding_t;
+};
 
 /*! The different layer types used */
-typedef enum {
+enum gerbv_layertype_t {
 		GERBV_LAYERTYPE_RS274X, /*!< the file is a RS274X file */
 		GERBV_LAYERTYPE_DRILL, /*!< the file is an Excellon drill file */
 		GERBV_LAYERTYPE_PICKANDPLACE_TOP, /*!< the file is a CSV pick and place file, top side */
 		GERBV_LAYERTYPE_PICKANDPLACE_BOT, /*!< the file is a CSV pick and place file, bottom side */
-} gerbv_layertype_t;
+};
 
-typedef enum {GERBV_KNOCKOUT_TYPE_NOKNOCKOUT,
+enum gerbv_knockout_type_t {GERBV_KNOCKOUT_TYPE_NOKNOCKOUT,
 		GERBV_KNOCKOUT_TYPE_FIXEDKNOCK,
 		GERBV_KNOCKOUT_TYPE_BORDER
-} gerbv_knockout_type_t;
+};
 
-typedef enum {GERBV_MIRROR_STATE_NOMIRROR,
+enum gerbv_mirror_state_t {GERBV_MIRROR_STATE_NOMIRROR,
 		GERBV_MIRROR_STATE_FLIPA,
 		GERBV_MIRROR_STATE_FLIPB,
 		GERBV_MIRROR_STATE_FLIPAB
-} gerbv_mirror_state_t;
+};
 
-typedef enum {GERBV_AXIS_SELECT_NOSELECT,
+enum gerbv_axis_select_t {GERBV_AXIS_SELECT_NOSELECT,
 		GERBV_AXIS_SELECT_SWAPAB
-} gerbv_axis_select_t;
+};
 
-typedef enum {GERBV_JUSTIFY_NOJUSTIFY,
+enum gerbv_image_justify_type_t {GERBV_JUSTIFY_NOJUSTIFY,
 		GERBV_JUSTIFY_LOWERLEFT,
 		GERBV_JUSTIFY_CENTERJUSTIFY
-} gerbv_image_justify_type_t;
+};
 
 /*! The different selection modes available */
-typedef enum {	GERBV_SELECTION_POINT_CLICK = 1, /*!< the user clicked on a single point */
+enum gerbv_selection_t {	GERBV_SELECTION_POINT_CLICK = 1, /*!< the user clicked on a single point */
 		GERBV_SELECTION_DRAG_BOX /*!< the user dragged a box to encompass one or more objects */
-} gerbv_selection_t;
+};
 
 enum draw_mode {
 	DRAW_IMAGE = 0,
@@ -363,10 +363,10 @@ enum draw_mode {
 };
 
 /*! The different rendering modes available to libgerbv */
-typedef enum {GERBV_RENDER_TYPE_CAIRO_NORMAL, /*!< use the cairo library */
+enum gerbv_render_types_t {GERBV_RENDER_TYPE_CAIRO_NORMAL, /*!< use the cairo library */
 		GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY, /*!< use the cairo library with the smoothest edges */
 		GERBV_RENDER_TYPE_MAX /*!< End-of-enum indicator */
-} gerbv_render_types_t;
+};
 
 /* 
  * The following typedef's are taken directly from src/hid.h in the
@@ -380,17 +380,17 @@ typedef enum {GERBV_RENDER_TYPE_CAIRO_NORMAL, /*!< use the cairo library */
    default str_value.  HID_Mixed is a real_value followed by an enum,
    like 0.5in or 100mm. 
 */
-typedef struct {
+struct gerbv_HID_Attr_Val {
     int int_value;
     std::string str_value;
     double real_value;
-} gerbv_HID_Attr_Val;
+};
 
-typedef enum {
+enum gerbv_HID_Attribute_type_t {
     HID_Label, HID_Integer, HID_Real, HID_String,
     HID_Boolean, HID_Enum, HID_Mixed, HID_Path
-} gerbv_HID_Attribute_type_t;
-typedef struct {
+};
+struct gerbv_HID_Attribute {
     std::string name;
     std::string help_text;
     gerbv_HID_Attribute_type_t type;
@@ -398,40 +398,45 @@ typedef struct {
     gerbv_HID_Attr_Val default_val;	/* Also actual value for global attributes.  */
     const char **enumerations;
     int hash; /* for detecting changes. */
-} gerbv_HID_Attribute;
+};
 /* end of HID attributes from PCB */
 
 /*! A list of errors found in the files */
-typedef struct error_list {
+struct error_list {
     int layer;
     std::string error_text;
     gerbv_message_type_t type;
-} gerbv_error_list_t;
+};
+using gerbv_error_list_t = error_list;
 
-typedef struct instruction {
+struct instruction {
     gerbv_opcodes_t opcode;
     union {
 	int ival;
 	float fval;
     } data;
-} gerbv_instruction_t;
+};
+using gerbv_instruction_t = instruction;
 
-typedef struct amacro {
+struct amacro {
     std::string name;
     std::vector<gerbv_instruction_t> program;
     unsigned int nuf_push;  /* Nuf pushes in program to estimate stack size */
-} gerbv_amacro_t;
+};
+using gerbv_amacro_t = amacro;
 
-typedef struct gerbv_simplified_amacro {
+struct gerbv_simplified_amacro {
     gerbv_aperture_type_t type;
     double parameter[APERTURE_PARAMETERS_MAX];
-} gerbv_simplified_amacro_t;
+};
+using gerbv_simplified_amacro_t = gerbv_simplified_amacro;
 
 /*! Forward declaration so the block net list can be a vector of nets
     before gerbv_net_t itself is defined below. */
-typedef struct gerbv_net gerbv_net_t;
+struct gerbv_net;
+using gerbv_net_t = gerbv_net;
 
-typedef struct gerbv_aperture {
+struct gerbv_aperture {
     gerbv_aperture_type_t type;
     gerbv_amacro_t *amacro;
     std::vector<gerbv_simplified_amacro_t> simplified;
@@ -440,20 +445,22 @@ typedef struct gerbv_aperture {
     gerbv_unit_t unit;
     std::vector<gerbv_net_t> block_netlist; /*!< net list for block apertures (AB command) */
   ~gerbv_aperture();
-} gerbv_aperture_t;
+};
+using gerbv_aperture_t = gerbv_aperture;
 
 /* the gerb_aperture_list is used to keep track of
  * apertures used in stats reporting */
-typedef struct gerbv_aperture_list {
+struct gerbv_aperture_list {
     int number;
     int layer;
     int count;
     gerbv_aperture_type_t type;
     double parameter[5];
-} gerbv_aperture_list_t;
+};
+using gerbv_aperture_list_t = gerbv_aperture_list;
 
 /*! Contains statistics on the various codes used in a RS274X file */
-typedef struct gerbv_stats {
+struct gerbv_stats {
     std::vector<gerbv_error_list_t> error_list;
     std::vector<gerbv_aperture_list_t> aperture_list;
     std::vector<gerbv_aperture_list_t> D_code_list;
@@ -501,18 +508,20 @@ typedef struct gerbv_stats {
     int unknown;
 
   void add_layer(struct gerbv_stats *input_stats, int this_layer);
-} gerbv_stats_t;
+};
+using gerbv_stats_t = gerbv_stats;
 
 /*! List of drills found in active layers.  Used in reporting statistics */
-typedef struct drill_list {
+struct drill_list {
     int drill_num;
     double drill_size;
     std::string drill_unit;
     int drill_count;
-} gerbv_drill_list_t;
+};
+using gerbv_drill_list_t = drill_list;
 
 /*! Struct holding statistics of drill commands used.  Used in reporting statistics */
-typedef struct gerbv_drill_stats {
+struct gerbv_drill_stats {
     int layer_count;
     
     std::vector<gerbv_error_list_t> error_list;
@@ -567,30 +576,32 @@ typedef struct gerbv_drill_stats {
     std::string detect;
 
   void add_layer(struct gerbv_drill_stats *input_stats, int this_layer);
-} gerbv_drill_stats_t;
+};
+using gerbv_drill_stats_t = gerbv_drill_stats;
 
 /*! Forward declaration so selection items can hold image pointers
     before gerbv_image_t itself is defined below. */
-typedef struct gerbv_image gerbv_image_t;
+struct gerbv_image;
+using gerbv_image_t = gerbv_image;
 
-typedef struct {
+struct gerbv_selection_item_t {
 	gerbv_image_t *image;
 	gerbv_net_t *net;
-} gerbv_selection_item_t;
+};
 
 /*! Struct holding info about the last selection */
-typedef struct {
+struct gerbv_selection_info_t {
 	gerbv_selection_t type;
 	double lowerLeftX;
 	double lowerLeftY;
 	double upperRightX;
 	double upperRightY;
 	std::vector<gerbv_selection_item_t> selectedNodeArray;
-} gerbv_selection_info_t;
+};
 
 /*!  Stores image transformation information, used to modify the rendered
 position/scale/etc of an image. */
-typedef struct {
+struct gerbv_user_transformation_t {
     double translateX; /*!< the X translation (in inches) */
     double translateY; /*!< the Y translation (in inches) */
     double scaleX; /*!< the X scale factor (1.0 is default) */
@@ -599,33 +610,35 @@ typedef struct {
     bool mirrorAroundX;  /*!< true if the layer is mirrored around the X axis (vertical flip) */
     bool mirrorAroundY;  /*!< true if the layer is mirrored around the Y axis (vertical flip) */
     bool inverted; /*!< true if the image should be rendered "inverted" (light is dark and vice versa) */
-} gerbv_user_transformation_t;
+};
 
 /*!  This defines a box location and size (used to rendering logic) */
-typedef struct {
+struct gerbv_render_size_t {
     double left; /*!< the X coordinate of the left side */
     double right; /*!< the X coordinate of the right side */
     double bottom; /*!< the Y coordinate of the bottom side */
     double top; /*!< the Y coordinate of the top side */
-} gerbv_render_size_t;
+};
 
-typedef struct gerbv_cirseg {
+struct gerbv_cirseg {
     double cp_x;   /* center point x */
     double cp_y;   /* center point y */
     double width;  /* used as diameter */
     double height; /* */
     double angle1; /* in degrees */
     double angle2; /* in degrees */
-} gerbv_cirseg_t;
+};
+using gerbv_cirseg_t = gerbv_cirseg;
 
-typedef struct gerbv_step_and_repeat { /* SR parameters */
+struct gerbv_step_and_repeat { /* SR parameters */
     int X;
     int Y;
     double dist_X;
     double dist_Y;
-} gerbv_step_and_repeat_t;
+};
+using gerbv_step_and_repeat_t = gerbv_step_and_repeat;
  
-typedef struct {
+struct gerbv_knockout_t {
     bool firstInstance;
     gerbv_knockout_type_t type;
     gerbv_polarity_t polarity;
@@ -634,20 +647,21 @@ typedef struct {
     double width;
     double height;
     double border;
-} gerbv_knockout_t;
+};
  
 /*!  The structure used to keep track of RS274X layer groups */
-typedef struct gerbv_layer {
+struct gerbv_layer {
     gerbv_step_and_repeat_t stepAndRepeat; /*!< the current step and repeat group (refer to RS274X spec) */
     gerbv_knockout_t knockout; /*!< the current knockout group (refer to RS274X spec) */
     double rotation; /*!< the current rotation around the origin */
     gerbv_polarity_t polarity; /*!< the polarity of this layer */
     std::string name; /*!< the layer name (empty for none) */
     struct gerbv_layer *next; /*!< the next layer group in the array */
-} gerbv_layer_t;
+};
+using gerbv_layer_t = gerbv_layer;
 
 /*!  The structure used to keep track of RS274X state groups */
-typedef struct gerbv_netstate {
+struct gerbv_netstate {
     gerbv_axis_select_t axisSelect; /*!< the AB to XY coordinate mapping (refer to RS274X spec) */
     gerbv_mirror_state_t mirrorState; /*!< any mirroring around the X or Y axis */
     gerbv_unit_t unit; /*!< the current length unit */
@@ -657,10 +671,11 @@ typedef struct gerbv_netstate {
     double scaleB; /*!< the scale factor in the B axis (usually this is the Y axis) */
     double rotation; /*!< per-object rotation in radians (LR command) */
     struct gerbv_netstate *next; /*!< the next state group in the array */
-} gerbv_netstate_t;
+};
+using gerbv_netstate_t = gerbv_netstate;
 
 /*!  The structure used to hold a geometric entity (line/polygon/etc)*/
-typedef struct gerbv_net {
+struct gerbv_net {
     double start_x; /*!< the X coordinate of the start point */
     double start_y; /*!< the Y coordinate of the start point */
     double stop_x; /*!< the X coordinate of the end point */
@@ -673,11 +688,11 @@ typedef struct gerbv_net {
     std::string label; /*!< a label string for this net */
     gerbv_layer_t *layer; /*!< the RS274X layer this net belongs to */
     gerbv_netstate_t *state; /*!< the RS274X state this net belongs to */
-} gerbv_net_t;
+};
 
 /*! Struct holding info about interpreting the Gerber files read
  *  e.g. leading zeros, etc.  */
-typedef struct gerbv_format {
+struct gerbv_format {
     gerbv_omit_zeros_t omit_zeros;
     gerbv_coordinate_t coordinate;
     int x_int;
@@ -688,11 +703,12 @@ typedef struct gerbv_format {
     int lim_gf;    /* Length limit for codes of general function */
     int lim_pf;    /* Length limit for codes of plot function */
     int lim_mf;    /* Length limit for codes of miscellaneous function */
-} gerbv_format_t;
+};
+using gerbv_format_t = struct gerbv_format;
 	
 
 /*! Struct holding info about a particular image */
-typedef struct gerbv_image_info {
+struct gerbv_image_info {
     std::string name;
     gerbv_polarity_t polarity;
     double min_x; /* Always in inches */
@@ -721,10 +737,11 @@ typedef struct gerbv_image_info {
     */ 
     gerbv_HID_Attribute *attr_list;
     int n_attr;
-} gerbv_image_info_t;
+};
+using gerbv_image_info_t = gerbv_image_info;
 
 /*!  The structure used to hold a layer (RS274X, drill, or pick-and-place data) */
-typedef struct gerbv_image {
+struct gerbv_image {
   gerbv_layertype_t layertype; /*!< the type of layer (RS274X, drill, or pick-and-place) */
   std::array<std::unique_ptr<gerbv_aperture_t>, APERTURE_MAX> aperture; /*!< an array with all apertures used */
   gerbv_layer_t *layers; /*!< an array of all RS274X layers used (only used in RS274X types) */
@@ -747,7 +764,7 @@ typedef struct gerbv_image {
   struct gerbv_image *duplicate_image(gerbv_user_transformation_t *transform);
   void copy_image(gerbv_user_transformation_t *transform,
 		struct gerbv_image *destinationImage);
-} gerbv_image_t;
+};
 
 /*! Append a new net to the end of a netlist.  When layer/state are NULL the
     new net inherits them from the previous net — or, while the list is
@@ -778,14 +795,14 @@ bool gerbv_image_find_net(gerbv_image_t *image, gerbv_net_t *net,
 
 /*!  An RGB color with 16-bit-per-component values, used throughout libgerbv.
     Replaces GdkColor so the core library does not depend on GTK/GDK. */
-typedef struct {
+struct gerbv_color_t {
   uint16_t red;   /*!< red component (0-65535) */
   uint16_t green; /*!< green component (0-65535) */
   uint16_t blue;  /*!< blue component (0-65535) */
-} gerbv_color_t;
+};
 
 /*!  Holds information related to an individual layer that is part of a project */
-typedef struct gerbv_fileinfo {
+struct gerbv_fileinfo {
   std::unique_ptr<gerbv_image_t> image; /*!< the image holding all the geometry of the layer */
   gerbv_color_t color; /*!< the color to render this layer with */
   uint16_t alpha; /*!< the transparency to render this layer with */
@@ -795,13 +812,15 @@ typedef struct gerbv_fileinfo {
   gerbv_user_transformation_t transform; /*!< user-specified transformation for this layer (mirroring, translating, etc) */
   bool layer_dirty;  /*!< True if layer has been modified since last save */
   ~gerbv_fileinfo(); /*!< RAII: releases the image and the render surface */
-} gerbv_fileinfo_t;
+};
+using gerbv_fileinfo_t = gerbv_fileinfo;
 
 /*!  The top-level structure used in libgerbv.  A gerbv_project_t groups together
 any number of layers, while keeping track of other basic paramters needed for rendering */
-typedef struct gerbv_render_info gerbv_render_info_t;
+struct gerbv_render_info;
+using gerbv_render_info_t = gerbv_render_info;
 
-typedef struct gerbv_project {
+struct gerbv_project {
   gerbv_color_t background; /*!< the background color used for rendering */
   int max_files; /*!< the current number of fileinfos in the file array */
   std::vector<gerbv_fileinfo_t *> file; /*!< the vector holding the child fileinfos */
@@ -852,18 +871,19 @@ typedef struct gerbv_project {
   void export_svg(gerbv_render_info_t *renderInfo, const char *filename);
   void export_svg_with_options(gerbv_render_info_t *renderInfo,
 		const char *filename, bool exportLayersAsSvgLayers);
-} gerbv_project_t;
+};
+using gerbv_project_t = gerbv_project;
 
 /*! Color of layer */
-typedef struct{
+struct gerbv_layer_color {
     unsigned char red;
     unsigned char green;
     unsigned char blue;
     unsigned char alpha;
-}gerbv_layer_color;
+};
 
 /*!  This contains the rendering info for a scene */
-typedef struct gerbv_render_info {
+struct gerbv_render_info {
 	double scaleFactorX; /*!< the X direction scale factor */
 	double scaleFactorY; /*!< the Y direction scale factor */
 	double lowerLeftX; /*!< the X coordinate of the lower left corner (in real world coordinates, in inches) */
@@ -872,7 +892,7 @@ typedef struct gerbv_render_info {
 	int displayWidth; /*!< the width of the scene (in pixels, or points depending on the surface type) */
 	int displayHeight; /*!< the height of the scene (in pixels, or points depending on the surface type) */
 	bool show_cross_on_drill_holes; /*!< true to show cross on drill holes */
-} gerbv_render_info_t;
+};
 
 //! Allocate a new gerbv_image structure
 //! \return the newly created image

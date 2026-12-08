@@ -39,10 +39,10 @@
 #include "gerber.h"
 #include "amacro.h"
 
-typedef struct {
+struct gerb_translation_entry_t {
     int oldAperture;
     int newAperture;
-} gerb_translation_entry_t;
+};
 
 gerbv_image_t *
 gerbv_create_image(gerbv_image_t *image, const char *type)

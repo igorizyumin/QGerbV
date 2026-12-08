@@ -33,7 +33,7 @@
 #define SVG_COORD_PRECISION 3
 
 /** A unique fill/stroke style, emitted once in <style> and referenced by class name */
-typedef struct svg_style_class {
+struct svg_style_class {
 	double fill_r, fill_g, fill_b;
 	double stroke_r, stroke_g, stroke_b;
 	double stroke_width;
@@ -41,16 +41,18 @@ typedef struct svg_style_class {
 	bool has_fill;
 	bool has_stroke;
 	char   class_name[16];       /* "c0", "c1", ... */
-} svg_style_class_t;
+};
+using svg_style_class_t = svg_style_class;
 
 /** Registry of all unique styles discovered during rendering */
-typedef struct svg_style_registry {
+struct svg_style_registry {
 	svg_style_class_t classes[SVG_MAX_STYLES];
 	int count;
-} svg_style_registry_t;
+};
+using svg_style_registry_t = svg_style_registry;
 
 /** Main context for the custom SVG writer */
-typedef struct svg_writer_ctx {
+struct svg_writer_ctx {
 	std::string            body;
 	std::string            defs;       /* <defs> content: styles + aperture symbols */
 	svg_style_registry_t  styles;
@@ -58,7 +60,8 @@ typedef struct svg_writer_ctx {
 	int                  id_counter;
 	double               bg_r, bg_g, bg_b;
 	int                  indent;
-} svg_writer_ctx_t;
+};
+using svg_writer_ctx_t = svg_writer_ctx;
 
 /** Render the entire project to an optimized SVG file */
 void export_svg_render_project (gerbv_project_t *project,
