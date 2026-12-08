@@ -238,7 +238,7 @@ gerbv_destroy_project (gerbv_project_t *gerbvProject)
 /* ------------------------------------------------------------------ */
 gerbv_fileinfo_t::~gerbv_fileinfo()
 {
-	delete image;
+
 	if (privateRenderData) {
 		cairo_surface_destroy ((cairo_surface_t *) privateRenderData);
 	}
@@ -465,13 +465,12 @@ gerbv_project::add_parsed_image(gerbv_image_t *parsed_image,
      * a new memory before we define anything more.
      */
     if (reload) {
-	gerbv_destroy_image(gerbvProject->file[idx]->image);
-	gerbvProject->file[idx]->image = parsed_image;
+	gerbvProject->file[idx]->image.reset(parsed_image);
 	return 0;
     } else {
 	/* Load new file. */
 	gerbvProject->file[idx] = new gerbv_fileinfo_t();
-	gerbvProject->file[idx]->image = parsed_image;
+	gerbvProject->file[idx]->image.reset(parsed_image);
     }
     
     /*

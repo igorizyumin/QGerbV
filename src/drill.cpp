@@ -710,7 +710,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	GERB_FATAL_ERROR("malloc state failed in %s()", __FUNCTION__);
     }
 
-    image->format = new gerbv_format_t{};
+    image->format = std::make_unique<gerbv_format_t>();
     if (image->format == NULL) {
 	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
     }

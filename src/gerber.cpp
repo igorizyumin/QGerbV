@@ -1348,7 +1348,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
 
     case A2I('F','S'): /* Format Statement */
-	image->format = new gerbv_format_t{};
+	image->format = std::make_unique<gerbv_format_t>();
 	
 	switch (gerb_fgetc(fd)) {
 	case 'L':

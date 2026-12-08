@@ -60,7 +60,7 @@ gerbv_create_image(gerbv_image_t *image, const char *type)
     /* Construct space for image->info; value-initialization keeps the
      * same zeroed state the old g_new0() produced (parsers rely on
      * untouched fields being zero). */
-    image->info = new gerbv_image_info_t();
+    image->info = std::make_unique<gerbv_image_info_t>();
 
     /* Set aside position for stats struct */
     image->gerbv_stats = NULL;
@@ -148,15 +148,8 @@ gerbv_image_t::~gerbv_image()
     /*
      * Free format
      */
-    if (image->format)
-	delete image->format;
-    
-    /*
-     * Free info
-     */
     if (image->info) {
 	gerbv_attribute_destroy_HID_attribute (image->info->attr_list, image->info->n_attr);
-	delete image->info;
     }
     
     /*

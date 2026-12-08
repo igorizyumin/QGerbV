@@ -72,6 +72,7 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <cairo.h>
 #include "gerbv_log.h"
 #include <vector>
+#include <memory>
 
 #ifndef M_PI
 # define M_PI		3.14159265358979323846	/* pi */
@@ -730,8 +731,8 @@ typedef struct gerbv_image {
   gerbv_layer_t *layers; /*!< an array of all RS274X layers used (only used in RS274X types) */
   gerbv_netstate_t *states; /*!< an array of all RS274X states used (only used in RS274X types) */
   gerbv_amacro_t *amacro; /*!< an array of all macros used (only used in RS274X types) */
-  gerbv_format_t *format; /*!< formatting info */
-  gerbv_image_info_t *info; /*!< miscellaneous info regarding the layer such as overall size, etc */
+  std::unique_ptr<gerbv_format_t> format; /*!< formatting info */
+  std::unique_ptr<gerbv_image_info_t> info; /*!< miscellaneous info regarding the layer such as overall size, etc */
   gerbv_net_t *netlist; /*!< an array of all geometric entities in the layer */
   gerbv_stats_t *gerbv_stats; /*!< RS274X statistics for the layer */
   gerbv_drill_stats_t *drill_stats;  /*!< Excellon drill statistics for the layer */
@@ -759,7 +760,7 @@ typedef struct {
 
 /*!  Holds information related to an individual layer that is part of a project */
 typedef struct gerbv_fileinfo {
-  gerbv_image_t *image; /*!< the image holding all the geometry of the layer */
+  std::unique_ptr<gerbv_image_t> image; /*!< the image holding all the geometry of the layer */
   gerbv_color_t color; /*!< the color to render this layer with */
   uint16_t alpha; /*!< the transparency to render this layer with */
   bool isVisible; /*!< true if this layer should be rendered with the project */

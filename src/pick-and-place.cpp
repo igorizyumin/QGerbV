@@ -568,7 +568,7 @@ pick_and_place_convert_pnp_data_to_image(
 	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
     }
 
-    image->format = new gerbv_format_t{};
+    image->format = std::make_unique<gerbv_format_t>();
     if (image->format == NULL) {
 	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
     }
