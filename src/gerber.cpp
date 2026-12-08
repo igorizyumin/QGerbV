@@ -31,6 +31,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string_view>
 #include <limits.h>
 #include <math.h>  /* pow() */
 #include <cfloat>  /* DBL_EPSILON */
@@ -1700,9 +1701,9 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    str[ano] = (char)op[0];
 	}
 	
-	if (strncmp(str, "POS", 3) == 0) 
+	if (std::string_view(str, 3) == "POS")
 	    image->info->polarity = GERBV_POLARITY_POSITIVE;
-	else if (strncmp(str, "NEG", 3) == 0)
+	else if (std::string_view(str, 3) == "NEG")
 	    image->info->polarity = GERBV_POLARITY_NEGATIVE;
 	else {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -2310,7 +2311,8 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 {
     int ano, i;
     std::string ad;
-    char *token;
+    std::string_view token;
+    std::string_view rest;
     std::vector<gerbv_error_list_t> &error_list = image->gerbv_stats->error_list;
     double tempHolder;
     
@@ -2340,18 +2342,35 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	return -1;
     }
 
-    /* strtok() needs a mutable, NUL-terminated copy of the definition */
-    std::vector<char> ad_buf(ad.begin(), ad.end());
-    ad_buf.push_back('\0');
-    token = strtok(ad_buf.data(), ",");
-    
-    if (token == nullptr) {
+    /* Tokenize the definition with strtok semantics: the first token is
+       comma-delimited; the 'X' tokenization below then runs over the
+       remainder after that first comma, so later commas stay inside the
+       X-delimited parameter tokens (e.g. "C,1,2X3" yields "1,2" and "3"; a second
+       comma, as in "C,,1,2X3", stays inside the token: ",1,2" and "3"). */
+    rest = ad;
+
+    /* strtok() skips leading and repeated delimiters and never returns
+       an empty token */
+    while (!rest.empty() && rest.front() == ',') {
+        rest.remove_prefix(1);
+    }
+    if (!rest.empty()) {
+        const size_t comma = rest.find(',');
+        token = rest.substr(0, comma);
+        if (comma != std::string_view::npos) {
+            rest.remove_prefix(comma + 1);
+        } else {
+            rest = std::string_view();
+        }
+    }
+
+    if (token.empty()) {
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Invalid aperture definition at line %ld in file \"%s\""),
 		*line_num_p, fd->filename.c_str());
 	return -1;
     }
-    if (strlen(token) == 1) {
+    if (token.length() == 1) {
 	switch (token[0]) {
 	case 'C':
 	    aperture->type = GERBV_APTYPE_CIRCLE;
@@ -2374,8 +2393,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	 * used in the defintion
 	 */
 	for (auto &am : image->amacro) {
-	    if ((am->name.length() == strlen(token)) &&
-		(am->name == token)) {
+	    if (am->name == token) {
 		aperture->amacro = am.get();
 		break;
 	    }
@@ -2385,8 +2403,21 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     /*
      * Parse all parameters
      */
-    for (token = strtok(nullptr, "X"), i = 0; token != nullptr; 
-	 token = strtok(nullptr, "X"), i++) {
+    /* strtok(nullptr, "X"): skip leading/repeated 'X' delimiters;
+       a token runs from its first non-'X' char to the next 'X' or end */
+    for (i = 0; ; i++) {
+        const size_t start = rest.find_first_not_of('X');
+        if (start == std::string_view::npos) {
+            break;
+        }
+        rest.remove_prefix(start);
+        const size_t x = rest.find('X');
+        token = rest.substr(0, x);
+        if (x != std::string_view::npos) {
+            rest.remove_prefix(x + 1);
+        } else {
+            rest = std::string_view();
+        }
 	if (i == APERTURE_PARAMETERS_MAX) {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Maximum number of allowed parameters exceeded "
@@ -2396,7 +2427,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	}
 	errno = 0;
 
-	tempHolder = strtod(token, nullptr);
+	tempHolder = strtod(std::string(token).c_str(), nullptr);
 	/* convert any MM values to inches */
 	/* don't scale polygon angles or side numbers, or macro parmaeters */
 	if (!(((aperture->type == GERBV_APTYPE_POLYGON) && ((i==1) || (i==2)))||

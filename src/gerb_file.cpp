@@ -33,6 +33,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <string_view>
 #include <unistd.h>
 
 #include <filesystem>
@@ -271,15 +272,16 @@ gerb_find_file(char const * filename, char **paths)
 	 * Environment variables start with a $ sign 
 	 */
 	if (paths[i][0] == '$') {
-	    const char *tmp = strchr(paths[i], '/');
+	    const std::string_view p(paths[i]);
+	    const size_t slash = p.find('/');
 	    int len;
 
 	    /* Extract environment name. Remember we start with a $ */
 
-	    if (tmp == nullptr) 
-		len = strlen(paths[i]) - 1;
+	    if (slash == std::string_view::npos)
+		len = static_cast<int>(p.size()) - 1;
 	    else
-		len = tmp - paths[i] - 1;
+		len = static_cast<int>(slash) - 1;
 	    std::string env_name(paths[i] + 1, len);
 
 	    const char *env_value = getenv(env_name.c_str());

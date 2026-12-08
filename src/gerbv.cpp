@@ -29,6 +29,7 @@
 
 #include "gerbv.h"
 #include <cstdint>
+#include <string_view>
 
 #include <assert.h>
 #include <stdio.h>
@@ -1040,9 +1041,5 @@ gerbv_transform_coord_for_image(double *x, double *y,
 
 bool
 gerbv_endswith(const char *path, const char *ext) {
-    int plen = strlen(path);
-    int elen = strlen(ext);
-    if ( plen < elen ) return false;                    // false if string too short to check
-    return (strcmp(path+plen-elen, ext) == 0) ? true    // true if last chars match extension
-                                              : false;
+    return std::string_view(path).ends_with(ext);
 }

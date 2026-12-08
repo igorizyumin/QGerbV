@@ -39,6 +39,7 @@
 #ifdef HAVE_STRING_H
 #include <string.h>
 #endif
+#include <string_view>
 
 #include <math.h>  /* pow(), atan2(), hypot(), cos(), sin(), fabs(), floor() */
 #include <float.h> /* DBL_EPSILON */
@@ -1974,7 +1975,7 @@ drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
     switch (m_code = static_cast<drill_m_code_t>(atoi(op))) {
     case 0:
 	/* atoi() return 0 in case of error, recheck string */
-	if (0 != strncmp(op, "00", 2)) {
+	if (std::string_view(op, 2) != "00") {
 	    m_code = DRILL_M_UNKNOWN;
 	    gerb_ungetc(fd);
 	    gerb_ungetc(fd);
@@ -2163,7 +2164,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 		break;
 	    }
 
-	    if (0 == strcmp(op, "0.")) {
+	    if (std::string_view(op) == "0.") {
 		/* expecting FMT_0000_00,
 		   two trailing 0s must follow */
 		if ('0' != gerb_fgetc(fd)
@@ -2181,7 +2182,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 		break;
 	    }
 
-	    if (0 != strcmp(op, ".0")) {
+	    if (std::string_view(op) != ".0") {
 		found_junk = true;
 		break;
 	    }
@@ -2467,7 +2468,7 @@ drill_parse_G_code(gerb_file_t *fd, gerbv_image_t *image, unsigned int file_line
     switch (g_code = static_cast<drill_g_code_t>(atoi(op))) {
     case 0:
 	/* atoi() return 0 in case of error, recheck string */
-	if (0 != strncmp(op, "00", 2)) {
+	if (std::string_view(op, 2) != "00") {
 	    g_code = DRILL_G_UNKNOWN;
 	    gerb_ungetc(fd);
 	    gerb_ungetc(fd);
@@ -2737,22 +2738,25 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	     * preceeding the decimal point, insert a decimal point
 	     * and append the rest of the digits.
 	     */
+	    size_t const temp_len = strlen(temp);
 	    DPRINTF("%s():  wantdigits = %d, strlen(\"%s\") = %ld\n",
-		    __FUNCTION__, wantdigits, temp, (long) strlen(temp));
-	    for (i = 0 ; i < wantdigits && i < strlen(temp) ; i++) {
+		    __FUNCTION__, wantdigits, temp, (long) temp_len);
+	    for (i = 0 ; i < wantdigits && i < temp_len ; i++) {
 	      tmp2[i] = temp[i];
 	    }
 	    for ( ; i < wantdigits ; i++) {
 	      tmp2[i] = '0';
 	    }
 	    tmp2[i++] = '.';
-	    for ( ; i <= strlen(temp) ; i++) {
+	    for ( ; i <= temp_len ; i++) {
 	      tmp2[i] = temp[i-1];
 	    }
 	    DPRINTF("%s():  After dealing with trailing zero suppression, convert \"%s\"\n", __FUNCTION__, tmp2);
 	    scale = 1.0;
-	    
-	    for (i = 0 ; i <= strlen(tmp2) && i < sizeof (temp) ; i++) {
+
+	    size_t const tmp2_len = strlen(tmp2);
+
+	    for (i = 0 ; i <= tmp2_len && i < sizeof (temp) ; i++) {
 	      temp[i] = tmp2[i];
 	    }
 

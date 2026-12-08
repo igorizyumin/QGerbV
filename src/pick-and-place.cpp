@@ -31,6 +31,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string_view>
 
 #include "gerber.h"
 #include "common.h"
@@ -141,30 +142,31 @@ pick_and_place_get_float_unit(const char *str, const char *def_unit)
 
     if (unit_str[0] == '\0')
 	unit = def_unit;
+    const std::string_view u(unit);
 
     /* NOTE: in order of comparability,
      * i.e. "mm" before "m", as "m" will match "mm" */
-    if (strstr(unit, "mm")) {
+    if (u.contains("mm")) {
 	x /= 25.4;
-    } else if (strstr(unit, "in")) {
+    } else if (u.contains("in")) {
 	/* NOTE: "in" is without scaling. */
-    } else if (strstr(unit, "cmil")) {
+    } else if (u.contains("cmil")) {
 	x /= 1e5;
-    } else if (strstr(unit, "dmil")) {
+    } else if (u.contains("dmil")) {
 	x /= 1e4;
-    } else if (strstr(unit, "mil")) {
+    } else if (u.contains("mil")) {
 	x /= 1e3;
-    } else if (strstr(unit, "km")) {
+    } else if (u.contains("km")) {
 	x /= 25.4/1e6;
-    } else if (strstr(unit, "dm")) {
+    } else if (u.contains("dm")) {
 	x /= 25.4/100;
-    } else if (strstr(unit, "cm")) {
+    } else if (u.contains("cm")) {
 	x /= 25.4/10;
-    } else if (strstr(unit, "um")) {
+    } else if (u.contains("um")) {
 	x /= 25.4*1e3;
-    } else if (strstr(unit, "nm")) {
+    } else if (u.contains("nm")) {
 	x /= 25.4*1e6;
-    } else if (strstr(unit,  "m")) {
+    } else if (u.contains("m")) {
 	x /= 25.4/1e3;
     } else { /* default to "mil" */
 	x /= 1e3;
@@ -239,6 +241,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
     bool foundValidDataRow = false;
     /* Unit declaration for "PcbXY Version 1.0" files as exported by pcb */
     const char *def_unit_prefix = "# X,Y in ";
+    size_t const prefix_len = std::char_traits<char>::length(def_unit_prefix);
     
     /*
      * many locales redefine "." as "," and so on, so sscanf has problems when
@@ -264,8 +267,9 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	if(len >= 0 && buf[len] == '\r') {
 	    buf[len--] = 0;
 	}
-	if (0 == strncmp(buf, def_unit_prefix, strlen(def_unit_prefix))) {
-	    sscanf(&buf[strlen(def_unit_prefix)], "%40s.", def_unit);
+    const std::string_view b(buf);
+	if (b.starts_with(def_unit_prefix)) {
+	    sscanf(buf + prefix_len, "%40s.", def_unit);
 	}
 	if (len <= 11)  {  //lets check a minimum length of 11
 	    continue;
@@ -276,12 +280,12 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	}
 
 	/* Abort if we see a G54 */
-	if ((len > 4) && (strncmp(buf,"G54 ", 4) == 0)) {
+	if ((len > 4) && b.starts_with("G54 ")) {
 	    return std::vector<PnpPartData>();
 	}
 
 	/* abort if we see a G04 code */
-	if ((len > 4) && (strncmp(buf,"G04 ", 4) == 0)) {
+	if ((len > 4) && b.starts_with("G04 ")) {
 	    return std::vector<PnpPartData>();
 	}
 
