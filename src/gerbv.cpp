@@ -620,8 +620,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
     
     if (parsed_image) {
 	/* Warn if the file parsed successfully but contains no geometry */
-	if ((parsed_image->netlist != NULL)
-	&&  (parsed_image->netlist->next == NULL)) {
+	if (parsed_image->netlist.empty()) {
 	    if ((parsed_image->layertype == GERBV_LAYERTYPE_DRILL)
 	    &&  (parsed_image->drill_stats != NULL)) {
 		gerbv_stats_printf(

@@ -82,9 +82,7 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 	DL_WriterA* dw;
 	gerbv_aperture_t *apert;
 	gerbv_image_t *img;
-	gerbv_net_t *net;
 	double x[4], y[4], r, dx, dy, nom;
-	unsigned int i;
 
 	dw = dxf->out(file_name, exportVersion);
 
@@ -175,7 +173,8 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 	DL_Attributes *attr = new DL_Attributes("0", 0, -1, "ByLayer");
 #endif
 
-	for (net = img->netlist; net != NULL; net = net->next) {
+	for (size_t i = 0; i < img->netlist.size(); i++) {
+		gerbv_net_t *net = &img->netlist[i];
 		apert = img->aperture[net->aperture].get();
 		if (!apert)
 			continue;
@@ -185,22 +184,23 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 				DL_PolylineData(1, 0, 0, DL_CLOSED_PLINE),
 				*attr);
 
-			net = net->next;
-
-			while (net != NULL && net->interpolation !=
+			size_t j = i + 1;
+			while (j < img->netlist.size() &&
+					img->netlist[j].interpolation !=
 					GERBV_INTERPOLATION_PAREA_END) {
-				if (net->aperture_state ==
+				gerbv_net_t *vnet = &img->netlist[j];
+				if (vnet->aperture_state ==
 						GERBV_APERTURE_STATE_ON) {
-					if ((net->interpolation == GERBV_INTERPOLATION_CW_CIRCULAR ||
-					     net->interpolation == GERBV_INTERPOLATION_CCW_CIRCULAR) &&
-					    net->cirseg) {
-						double a1 = DEG2RAD(net->cirseg->angle1);
-						double a2 = DEG2RAD(net->cirseg->angle2);
-						double ar = net->cirseg->width / 2.0;
-						double cx = net->cirseg->cp_x;
-						double cy = net->cirseg->cp_y;
-						int steps = (int)(fabs(net->cirseg->angle2 -
-								net->cirseg->angle1) / 2.0) + 1;
+					if ((vnet->interpolation == GERBV_INTERPOLATION_CW_CIRCULAR ||
+					     vnet->interpolation == GERBV_INTERPOLATION_CCW_CIRCULAR) &&
+					    vnet->cirseg) {
+						double a1 = DEG2RAD(vnet->cirseg->angle1);
+						double a2 = DEG2RAD(vnet->cirseg->angle2);
+						double ar = vnet->cirseg->width / 2.0;
+						double cx = vnet->cirseg->cp_x;
+						double cy = vnet->cirseg->cp_y;
+						int steps = (int)(fabs(vnet->cirseg->angle2 -
+								vnet->cirseg->angle1) / 2.0) + 1;
 						for (int s = 1; s <= steps; s++) {
 							double a = a1 + (a2 - a1) * s / steps;
 							dxf->writeVertex(*dw,
@@ -212,16 +212,20 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 					} else {
 						dxf->writeVertex(*dw,
 							DL_VertexData(
-								COORD2INS(net->stop_x),
-								COORD2INS(net->stop_y),
+								COORD2INS(vnet->stop_x),
+								COORD2INS(vnet->stop_y),
 								0, 0));
 					}
 				}
-				net = net->next;
+				j++;
 			}
 
 			dxf->writePolylineEnd(*dw);
 
+			if (j < img->netlist.size())
+				i = j;	/* the loop increment moves past PAREA_END */
+			else
+				break;	/* unterminated polygon */
 			continue;
 		}
 

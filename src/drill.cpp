@@ -167,17 +167,14 @@ static void drill_parse_coordinate(gerb_file_t *fd, char firstchar,
 static drill_state_t *new_state(void);
 static gerbv_net_t *drill_add_route_segment(gerbv_image_t *image,
 				drill_state_t *state,
-				gerbv_net_t *curr_net,
 				double prev_x, double prev_y);
 static gerbv_net_t *drill_add_arc_segment(gerbv_image_t *image,
 				drill_state_t *state,
 				gerbv_drill_stats_t *stats,
-				gerbv_net_t *curr_net,
 				double prev_x, double prev_y);
 static gerbv_net_t *drill_add_circle_segment(gerbv_image_t *image,
 				drill_state_t *state,
 				gerbv_drill_stats_t *stats,
-				gerbv_net_t *curr_net,
 				double start_x, double start_y,
 				double center_x, double center_y,
 				bool cw);
@@ -283,8 +280,7 @@ drill_update_image_info_min_max_from_bbox(gerbv_image_info_t *info,
  * Adds the actual drill hole to the drawing 
  */
 static gerbv_net_t *
-drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state,
-		gerbv_net_t *curr_net)
+drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state)
 {
     gerbv_render_size_t *bbox;
     double r;
@@ -293,9 +289,9 @@ drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state,
     drill_stats_increment_drill_counter(image->drill_stats->drill_list,
 	    state->current_tool);
 
-    curr_net->next = new gerbv_net_t();
+    image->netlist.emplace_back();
 
-    curr_net = curr_net->next;
+    gerbv_net_t *curr_net = &image->netlist.back();
     curr_net->layer = image->layers;
     curr_net->state = image->states;
     curr_net->start_x = state->curr_x;
@@ -342,15 +338,15 @@ drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state,
  */
 static gerbv_net_t *
 drill_add_route_segment(gerbv_image_t *image, drill_state_t *state,
-		gerbv_net_t *curr_net, double prev_x, double prev_y)
+		double prev_x, double prev_y)
 {
     gerbv_render_size_t *bbox;
     double r;
     double start_x, start_y, stop_x, stop_y;
 
-    curr_net->next = new gerbv_net_t();
+    image->netlist.emplace_back();
 
-    curr_net = curr_net->next;
+    gerbv_net_t *curr_net = &image->netlist.back();
     curr_net->layer = image->layers;
     curr_net->state = image->states;
 
@@ -401,7 +397,7 @@ drill_add_route_segment(gerbv_image_t *image, drill_state_t *state,
  */
 static gerbv_net_t *
 drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
-		gerbv_drill_stats_t *stats, gerbv_net_t *curr_net,
+		gerbv_drill_stats_t *stats,
 		double prev_x, double prev_y)
 {
     gerbv_render_size_t *bbox;
@@ -410,9 +406,9 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
     double delta_cp_x, delta_cp_y;
     int cw;
 
-    curr_net->next = new gerbv_net_t();
+    image->netlist.emplace_back();
 
-    curr_net = curr_net->next;
+    gerbv_net_t *curr_net = &image->netlist.back();
     curr_net->layer = image->layers;
     curr_net->state = image->states;
 
@@ -498,9 +494,7 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
     curr_net->interpolation = cw ? GERBV_INTERPOLATION_CW_CIRCULAR
 				 : GERBV_INTERPOLATION_CCW_CIRCULAR;
 
-    curr_net->cirseg = new gerbv_cirseg_t{};
-    if (curr_net->cirseg == NULL)
-	GERB_FATAL_ERROR("malloc cirseg failed in %s()", __FUNCTION__);
+    curr_net->cirseg = gerbv_cirseg_t{};
 
     calc_cirseg_mq(curr_net, cw, delta_cp_x, delta_cp_y);
 
@@ -566,7 +560,7 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
  * center_x/y is the circle center. Both in file units. */
 static gerbv_net_t *
 drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
-	gerbv_drill_stats_t *stats, gerbv_net_t *curr_net,
+	gerbv_drill_stats_t *stats,
 	double start_x, double start_y,
 	double center_x, double center_y, bool cw)
 {
@@ -575,9 +569,9 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
     double cx, cy, sx, sy;
     double start_angle;
 
-    curr_net->next = new gerbv_net_t();
+    image->netlist.emplace_back();
 
-    curr_net = curr_net->next;
+    gerbv_net_t *curr_net = &image->netlist.back();
     curr_net->layer = image->layers;
     curr_net->state = image->states;
 
@@ -605,9 +599,7 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
 				 : GERBV_INTERPOLATION_CCW_CIRCULAR;
 
     /* Populate cirseg for full 360 degree circle */
-    curr_net->cirseg = new gerbv_cirseg_t{};
-    if (curr_net->cirseg == NULL)
-	GERB_FATAL_ERROR("malloc cirseg failed in %s()", __FUNCTION__);
+    curr_net->cirseg = gerbv_cirseg_t{};
 
     r = hypot(sx - cx, sy - cy);
     curr_net->cirseg->cp_x = cx;
@@ -694,9 +686,6 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			 attr_list, n_attr);
     }
     
-    curr_net = image->netlist;
-    curr_net->layer = image->layers;
-    curr_net->state = image->states;
     image->layertype = GERBV_LAYERTYPE_DRILL;
     stats = gerbv_drill_stats_new();
     if (stats == NULL) {
@@ -866,7 +855,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 	    case DRILL_G_SLOT : {
 		/* Parse drilled slot end coords */
-		gerbv_render_size_t *bbox = &curr_net->boundingBox;
+		gerbv_render_size_t *bbox;
 		double r;
 
 		if (EOF == (read = gerb_fgetc(fd))) {
@@ -879,7 +868,11 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 		drill_parse_coordinate(fd, read, image, state, file_line);
 
+		if (curr_net == NULL)
+		    break;	/* slot before any net exists: nothing to modify */
+
 		/* Modify last curr_net as drilled slot */
+		bbox = &curr_net->boundingBox;
 		curr_net->stop_x = state->curr_x;
 		curr_net->stop_y = state->curr_y;
 
@@ -920,7 +913,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 		drill_parse_coordinate(fd, read, image, state, file_line);
 
-		curr_net = drill_add_route_segment(image, state, curr_net,
+		curr_net = drill_add_route_segment(image, state,
 			prev_x, prev_y);
 		break;
 	    }
@@ -943,7 +936,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 		/* curr_x/y now holds the center; start is on the circle */
 		curr_net = drill_add_circle_segment(image, state, stats,
-			curr_net, circ_start_x, circ_start_y,
+			circ_start_x, circ_start_y,
 			state->curr_x, state->curr_y,
 			g_code == DRILL_G_ROUTCIRCLE);
 
@@ -1187,12 +1180,10 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 			if (e->is_route) {
 			    curr_net = drill_add_route_segment(image, state,
-				    curr_net,
 				    e->prev_x + offset_x,
 				    e->prev_y + offset_y);
 			} else {
-			    curr_net = drill_add_drill_hole(image, state,
-				    curr_net);
+			    curr_net = drill_add_drill_hole(image, state);
 			}
 		    }
 
@@ -1341,7 +1332,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		state->curr_x = start_x + c*step_x;
 		state->curr_y = start_y + c*step_y;
 		DPRINTF("    Repeat #%d - new location is (%g, %g)\n", c, state->curr_x, state->curr_y);
-		curr_net = drill_add_drill_hole (image, state, curr_net);
+		curr_net = drill_add_drill_hole (image, state);
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
 			state->curr_x, state->curr_y,
@@ -1403,7 +1394,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		 state->route_mode == DRILL_G_CCWMOVE) && state->tool_down) {
 		/* Arc routing mode, tool down: create arc segment */
 		curr_net = drill_add_arc_segment(image, state, stats,
-			curr_net, prev_x, prev_y);
+			prev_x, prev_y);
 		state->delta_cp_x = 0;
 		state->delta_cp_y = 0;
 		state->found_arc_radius = false;
@@ -1411,7 +1402,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		 state->route_mode == DRILL_G_ROUT) && state->tool_down) {
 		/* Routing mode, tool down: create line segment */
 		curr_net = drill_add_route_segment(image, state,
-			curr_net, prev_x, prev_y);
+			prev_x, prev_y);
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
 			state->curr_x, state->curr_y,
@@ -1421,7 +1412,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		}
 	    } else {
 		/* Drill mode (default): create flash hole */
-		curr_net = drill_add_drill_hole(image, state, curr_net);
+		curr_net = drill_add_drill_hole(image, state);
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
 			state->curr_x, state->curr_y,

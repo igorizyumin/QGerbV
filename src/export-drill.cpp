@@ -44,7 +44,6 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 	FilePtr fp = gerbv_open_file(filename, "w");
 	FILE *fd = fp.get();
 	std::vector<int> apertureTable;
-	gerbv_net_t *net;
 	
 	/* force gerbv to output decimals as dots (not commas for other locales) */
 	setlocale(LC_NUMERIC, "C");
@@ -94,22 +93,22 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 		fprintf(fd, "T%d\n", aperture_idx);
 		
 		/* run through all nets and look for drills using this aperture */
-		for (net = image->netlist; net; net = net->next) {
-			if (net->aperture != aperture_idx)
+		for (const gerbv_net_t &net : image->netlist) {
+			if (net.aperture != aperture_idx)
 				continue;
 
-			switch (net->aperture_state) {
+			switch (net.aperture_state) {
 			case GERBV_APERTURE_STATE_FLASH:
 				fprintf(fd, "X%06ldY%06ld\n",
-					(long)round(net->stop_x * 10000.0),
-					(long)round(net->stop_y * 10000.0));
+					(long)round(net.stop_x * 10000.0),
+					(long)round(net.stop_y * 10000.0));
 				break;
 			case GERBV_APERTURE_STATE_ON:	/* Cut slot */
 				fprintf(fd, "X%06ldY%06ldG85X%06ldY%06ld\n",
-					(long)round(net->start_x * 10000.0),
-					(long)round(net->start_y * 10000.0),
-					(long)round(net->stop_x * 10000.0),
-					(long)round(net->stop_y * 10000.0));
+					(long)round(net.start_x * 10000.0),
+					(long)round(net.start_y * 10000.0),
+					(long)round(net.stop_x * 10000.0),
+					(long)round(net.stop_y * 10000.0));
 				break;
 			default:
 				break;

@@ -46,15 +46,16 @@ typedef struct gerb_state {
     gerbv_aperture_state_t aperture_state;
     gerbv_interpolation_t interpolation;
     gerbv_interpolation_t prev_interpolation;
-    gerbv_net_t *parea_start_node;
+    std::vector<gerbv_net_t> *parea_start_list; /* List holding the polygon start net */
+    size_t parea_start_index;		/* Index of the polygon start net in that list */
     gerbv_layer_t *layer;
     gerbv_netstate_t *state;
     int in_parea_fill;
     int mq_on;		/* Is multiquadrant circular iterpolation */
     bool in_block;			/* Recording an aperture block */
     int block_aperture_num;		/* D-code for the block */
-    gerbv_net_t *block_netlist;		/* Block net list head */
-    gerbv_net_t *saved_curr_net;	/* Saved main chain tail */
+    std::vector<gerbv_net_t> block_netlist;	/* Block net list */
+    std::vector<gerbv_net_t> *saved_curr_net_list; /* Saved main netlist while recording a block */
 } gerb_state_t;
 
 /*
@@ -63,8 +64,6 @@ typedef struct gerb_state {
 gerbv_image_t *parse_gerb(gerb_file_t *fd, const char *directoryPath);
 bool gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary);
 bool gerber_is_rs274d_p(gerb_file_t *fd);
-gerbv_net_t *
-gerber_create_new_net (gerbv_net_t *currentNet, gerbv_layer_t *layer, gerbv_netstate_t *state);
 
 bool
 gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,

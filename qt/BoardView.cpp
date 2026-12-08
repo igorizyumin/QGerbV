@@ -402,7 +402,12 @@ int BoardView::deleteSelectedObjects()
         }
         file->layer_dirty = true;
         selection_clear_item_by_index(&m_selection, i);
-        static_cast<gerbv_net_t *>(item.net)->mark_deleted();
+        std::vector<gerbv_net_t> *netlist = nullptr;
+        size_t index = 0;
+        if (gerbv_image_find_net(static_cast<gerbv_image_t *>(item.image),
+                static_cast<gerbv_net_t *>(item.net), &netlist, &index)) {
+            gerbv_net_mark_deleted(*netlist, index);
+        }
         ++deleted;
     }
     if (deleted > 0) {

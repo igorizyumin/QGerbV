@@ -807,23 +807,24 @@ draw_apply_netstate_transformation (cairo_t *cairoTarget, gerbv_netstate_t *stat
 }
 
 void
-draw_render_polygon_object (gerbv_net_t *oldNet, cairo_t *cairoTarget,
+draw_render_polygon_object (std::vector<gerbv_net_t> &netlist,
+		size_t startIndex, cairo_t *cairoTarget,
 		double sr_x, double sr_y, gerbv_image_t *image,
 		enum draw_mode drawMode, gerbv_selection_info_t *selectionInfo,
 		bool pixelOutput)
 {
-	gerbv_net_t *currentNet, *polygonStartNet;
+	gerbv_net_t *polygonStartNet;
 	int haveDrawnFirstFillPoint = 0;
 	double x2,y2,cp_x=0,cp_y=0;
 
 	haveDrawnFirstFillPoint = false;
 	/* save the first net in the polygon as the "ID" net pointer
 	   in case we are saving this net to the selection array */
-	polygonStartNet = oldNet;
+	polygonStartNet = &netlist[startIndex];
 	cairo_new_path(cairoTarget);
 
-	for (currentNet = oldNet->next; currentNet!=NULL;
-			currentNet = currentNet->next) {
+	for (size_t i = startIndex + 1; i < netlist.size(); i++) {
+		gerbv_net_t *currentNet = &netlist[i];
 		x2 = currentNet->stop_x + sr_x;
 		y2 = currentNet->stop_y + sr_y;
 
@@ -889,11 +890,11 @@ draw_cairo_cross (cairo_t *cairoTarget, double xc, double yc, double r)
 }
 
 static int
-draw_calc_pnp_mark_coords(struct gerbv_net *start_net,
-		double *label_x, double *label_y)
+draw_calc_pnp_mark_coords(const std::vector<gerbv_net_t> &netlist,
+		size_t startIndex, double *label_x, double *label_y)
 {
 	double x, y;
-	struct gerbv_net *net = start_net;
+	const struct gerbv_net *net = &netlist[startIndex];
 	const char *label = NULL;
 	
 	if (net && !net->label.empty())
@@ -903,7 +904,9 @@ draw_calc_pnp_mark_coords(struct gerbv_net *start_net,
 		return 0;
 
 	x = HUGE_VAL; y = -HUGE_VAL;
-	do {
+	for (size_t i = startIndex; i < netlist.size();
+			i = gerbv_next_renderable_object(netlist, i)) {
+		net = &netlist[i];
 		if (net->label.empty()
 		||  0 != strcmp (net->label.c_str(), label))
 			break;
@@ -918,8 +921,7 @@ draw_calc_pnp_mark_coords(struct gerbv_net *start_net,
 			y = MAX(y, net->stop_y + 0.01/2);
 						/* 0.01 default line width */
 		}
-	} while (NULL !=
-			(net = net->next_renderable_object()));
+	}
 
 	*label_x = x;
 	*label_y = y;
@@ -936,7 +938,7 @@ draw_calc_pnp_mark_coords(struct gerbv_net *start_net,
  *
  * @param cairoTarget        Cairo context to render into.
  * @param image              The Gerber image (for aperture table lookup).
- * @param block_netlist      Head of the block's net list (iteration starts at ->next).
+ * @param block_netlist      The block's net list (every net is rendered).
  * @param flash_net          The outer flash net (used by draw_stroke/draw_fill for
  *                           selection tracking).
  * @param drawMode           Current draw mode (normal / selections / etc.).
@@ -949,29 +951,30 @@ draw_calc_pnp_mark_coords(struct gerbv_net *start_net,
  */
 static void
 draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
-		gerbv_net_t *block_netlist, gerbv_net_t *flash_net,
+		std::vector<gerbv_net_t> &block_netlist, gerbv_net_t *flash_net,
 		enum draw_mode drawMode, gerbv_selection_info_t *selectionInfo,
 		bool pixelOutput, double pixelWidth, double lineWidth,
 		cairo_operator_t drawOperatorClear, cairo_operator_t drawOperatorDark)
 {
-	gerbv_net_t *block_net;
 	double bx1, by1, bx2, by2;
 
-	for (block_net = block_netlist->next;
-			block_net != NULL;
-			block_net = block_net->next) {
+	for (size_t i = 0; i < block_netlist.size(); i++) {
+		gerbv_net_t *block_net = &block_netlist[i];
 
 		/* 1. Polygon regions — must be checked first (aperture_state is OFF) */
 		if (block_net->interpolation == GERBV_INTERPOLATION_PAREA_START) {
-			draw_render_polygon_object (block_net, cairoTarget,
-				0, 0, image, drawMode, selectionInfo, pixelOutput);
+			draw_render_polygon_object (block_netlist, i,
+				cairoTarget, 0, 0, image, drawMode,
+				selectionInfo, pixelOutput);
 			/* Advance past PAREA_END */
-			while (block_net->next != NULL &&
-					block_net->next->interpolation !=
+			size_t j = i + 1;
+			while (j < block_netlist.size() &&
+					block_netlist[j].interpolation !=
 					GERBV_INTERPOLATION_PAREA_END)
-				block_net = block_net->next;
-			if (block_net->next != NULL)
-				block_net = block_net->next;
+				j++;
+			if (j >= block_netlist.size())
+				break;	/* unterminated polygon: nothing follows */
+			i = j;	/* the loop increment moves past PAREA_END */
 			continue;
 		}
 
@@ -1004,7 +1007,7 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 				draw_fill (cairoTarget, drawMode, selectionInfo, image, flash_net);
 			}
 			/* 3. Arc strokes (CW/CCW circular interpolation) */
-			else if (block_net->cirseg != NULL &&
+			else if (block_net->cirseg &&
 					(block_net->interpolation == GERBV_INTERPOLATION_CW_CIRCULAR ||
 					 block_net->interpolation == GERBV_INTERPOLATION_CCW_CIRCULAR)) {
 				cairo_new_path (cairoTarget);
@@ -1240,8 +1243,11 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 
 	const char *pnp_net_label_str_prev = NULL;
 
-	for (net = image->netlist->next; net != NULL;
-			net = net->next_renderable_object()) {
+	std::vector<gerbv_net_t> &netlist = image->netlist;
+
+	for (size_t i = 0; i < netlist.size();
+			i = gerbv_next_renderable_object(netlist, i)) {
+		net = &netlist[i];
 
 		/* check if this is a new layer */
 		if (net->layer != oldLayer){
@@ -1345,7 +1351,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 			pnp_net_label_str_prev =
 				net->label.c_str();
 
-			if (draw_calc_pnp_mark_coords(net, &mark_x, &mark_y)) {
+			if (draw_calc_pnp_mark_coords(netlist, i, &mark_x, &mark_y)) {
 				cairo_save (cairoTarget);
 
 				cairo_set_font_size (cairoTarget, 0.05);
@@ -1401,7 +1407,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 							cairoTarget, bg_r,
 							bg_g, bg_b, 1.0);
 
-						draw_render_polygon_object (net,
+						draw_render_polygon_object (netlist, i,
 							cairoTarget,
 							sr_x, sr_y, image,
 							drawMode, selectionInfo,
@@ -1409,7 +1415,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 
 						cairo_restore (cairoTarget);
 					} else {
-						draw_render_polygon_object (net,
+						draw_render_polygon_object (netlist, i,
 							cairoTarget,
 							sr_x, sr_y, image,
 							drawMode, selectionInfo,

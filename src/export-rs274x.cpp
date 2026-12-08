@@ -284,12 +284,11 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 	/* write rest of image */
 	fprintf(fd, "G04 --Start main section--*\n");
 	int currentAperture = 0;
-	gerbv_net_t *currentNet;
 	
 	oldLayer = image->layers;
 	oldState = image->states;
-	/* skip the first net, since it's always zero due to the way we parse things */
-	for (currentNet = image->netlist->next; currentNet; currentNet = currentNet->next){
+	for (size_t i = 0; i < image->netlist.size(); i++) {
+		gerbv_net_t *currentNet = &image->netlist[i];
 		/* check for "layer" changes (RS274X commands) */
 		if (currentNet->layer != oldLayer)
 			export_rs274x_write_layer_change (oldLayer, currentNet->layer, fd);

@@ -48,7 +48,6 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 	FilePtr fp = gerbv_open_file(filename, "w");
 	FILE *fd = fp.get();
 	std::vector<int> apertureTable;
-	gerbv_net_t *currentNet;
 
 	/* force gerbv to output decimals as dots (not commas for other locales) */
 	setlocale(LC_NUMERIC, "C");
@@ -127,8 +126,8 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 		fprintf(fd, "GETTOOL %d\r\n",currentAperture+1);
 
 		/* run through all nets and look for drills using this aperture */
-		for (currentNet = image->netlist; currentNet;
-				currentNet = currentNet->next) {
+		for (size_t i = 0; i < image->netlist.size(); i++) {
+			gerbv_net_t *currentNet = &image->netlist[i];
 
 			if (currentNet->aperture != currentAperture)
 				continue;

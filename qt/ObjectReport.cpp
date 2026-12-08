@@ -330,9 +330,14 @@ void pareaReport(QStringList &out, gerbv_net_t *net, gerbv_image_t *img,
     if (net->interpolation != GERBV_INTERPOLATION_PAREA_START) {
         return;
     }
+    std::vector<gerbv_net_t> *netlist = nullptr;
+    size_t index = 0;
+    if (!gerbv_image_find_net(img, net, &netlist, &index)) {
+        return;
+    }
     unsigned int c = 0;
-    for (gerbv_net_t *n = net->next; n != nullptr; n = n->next) {
-        if (n->interpolation == GERBV_INTERPOLATION_PAREA_END) {
+    for (size_t i = index + 1; i < netlist->size(); i++) {
+        if ((*netlist)[i].interpolation == GERBV_INTERPOLATION_PAREA_END) {
             break;
         }
         c++;
@@ -341,9 +346,10 @@ void pareaReport(QStringList &out, gerbv_net_t *net, gerbv_image_t *img,
     msg("    Number of vertices: %u", c - 1);
 
     gerbv_interpolation_t interPrev = net->interpolation;
-    for (gerbv_net_t *n = net->next; n != nullptr
-         && n->interpolation != GERBV_INTERPOLATION_PAREA_END;
-         n = n->next) {
+    for (size_t i = index + 1; i < netlist->size()
+         && (*netlist)[i].interpolation != GERBV_INTERPOLATION_PAREA_END;
+         i++) {
+        gerbv_net_t *n = &(*netlist)[i];
         double x = 0, y = 0;
         switch (n->interpolation) {
         case GERBV_INTERPOLATION_LINEARx1:

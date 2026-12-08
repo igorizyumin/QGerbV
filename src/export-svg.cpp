@@ -615,15 +615,15 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 
 /**
  * Render a polygon area fill (PAREA_START ... PAREA_END) into SVG.
- * Walks the net chain from oldNet->next until PAREA_END, building
- * a single <path> element.
+ * Walks the netlist from netlist[startIndex + 1] until PAREA_END,
+ * building a single <path> element.
  */
 static void
-svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
+svg_render_polygon_area (svg_writer_ctx_t *ctx,
+		const std::vector<gerbv_net_t> &netlist, size_t startIndex,
 		double sr_x, double sr_y, const char *fill_class,
 		bool isClear)
 {
-	gerbv_net_t *currentNet;
 	bool haveFirst = false;
 	const char *cls;
 
@@ -636,8 +636,8 @@ svg_render_polygon_area (svg_writer_ctx_t *ctx, gerbv_net_t *oldNet,
 	svg_indent (ctx->body, ctx->indent);
 	ctx->body += gerbv_format("<path class=\"%s\" d=\"", cls);
 
-	for (currentNet = oldNet->next; currentNet != NULL;
-			currentNet = currentNet->next) {
+	for (size_t i = startIndex + 1; i < netlist.size(); i++) {
+		const gerbv_net_t *currentNet = &netlist[i];
 		double x2 = currentNet->stop_x + sr_x;
 		double y2 = currentNet->stop_y + sr_y;
 
@@ -906,8 +906,11 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	oldLayer = image->layers;
 	oldState = image->states;
 
-	for (net = image->netlist->next; net != NULL;
-			net = net->next_renderable_object()) {
+	std::vector<gerbv_net_t> &netlist = image->netlist;
+
+	for (size_t i = 0; i < netlist.size();
+			i = gerbv_next_renderable_object(netlist, i)) {
+		net = &netlist[i];
 
 		/* Check for new layer */
 		if (net->layer != oldLayer) {
@@ -1035,7 +1038,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 
 				/* Polygon area fill */
 				if (net->interpolation == GERBV_INTERPOLATION_PAREA_START) {
-					svg_render_polygon_area (ctx, net,
+					svg_render_polygon_area (ctx, netlist, i,
 						sr_x, sr_y, currentFillClass,
 						isClearOp);
 					continue;

@@ -62,7 +62,7 @@ static int parse_M_code(gerb_file_t *fd, gerbv_image_t *image,
 			long int *line_num_p);
 static void parse_rs274x(int levelOfRecursion, gerb_file_t *fd, 
 			 gerbv_image_t *image, gerb_state_t *state, 
-			 gerbv_net_t *curr_net, gerbv_stats_t *stats, 
+			 std::vector<gerbv_net_t> *curr_net_list, gerbv_stats_t *stats, 
 			 const char *directoryPath, long int *line_num_p);
 static int parse_aperture_definition(gerb_file_t *fd, 
 				     gerbv_aperture_t *aperture,
@@ -89,23 +89,6 @@ double knockoutLimitXmin, knockoutLimitYmin,
 	knockoutLimitXmax, knockoutLimitYmax;
 gerbv_layer_t *knockoutLayer = NULL;
 cairo_matrix_t currentMatrix;
-
-/* --------------------------------------------------------- */
-gerbv_net_t *
-gerber_create_new_net (gerbv_net_t *currentNet, gerbv_layer_t *layer, gerbv_netstate_t *state){
-	gerbv_net_t *newNet = new gerbv_net_t();
-	
-	currentNet->next = newNet;
-	if (layer)
-		newNet->layer = layer;
-	else
-		newNet->layer = currentNet->layer;
-	if (state)
-		newNet->state = state;
-	else
-		newNet->state = currentNet->state;
-	return newNet;
-}
 
 /* --------------------------------------------------------- */
 bool
@@ -139,11 +122,12 @@ gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,
  */
 bool
 gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image, 
-			   gerb_state_t *state,	gerbv_net_t *curr_net, 
+			   gerb_state_t *state,	std::vector<gerbv_net_t> *curr_net_list, 
 			   gerbv_stats_t *stats, gerb_file_t *fd, 
 			   const char *directoryPath)
 {
     int read, coord, len, polygonPoints=0;
+    gerbv_net_t *curr_net = NULL;	/* cursor: last net appended to *curr_net_list */
     double x_scale = 0.0, y_scale = 0.0;
     double delta_cp_x = 0.0, delta_cp_y = 0.0;
     double aperture_sizeX, aperture_sizeY;
@@ -246,18 +230,18 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	case '%':
 	    DPRINTF("... Found %% code at line %ld\n", line_num);
 	    while (1) {
-	    	parse_rs274x(levelOfRecursion, fd, image, state, curr_net,
+	    	parse_rs274x(levelOfRecursion, fd, image, state, curr_net_list,
 				stats, directoryPath, &line_num);
 
 		/* Handle aperture block open/close transitions */
-		if ((state->in_block) && (state->saved_curr_net == NULL)) {
-		    /* Just entered a block — redirect curr_net */
-		    state->saved_curr_net = curr_net;
-		    curr_net = state->block_netlist;
-		} else if ((!state->in_block) && (state->saved_curr_net != NULL)) {
-		    /* Just closed a block — restore curr_net */
-		    curr_net = state->saved_curr_net;
-		    state->saved_curr_net = NULL;
+		if ((state->in_block) && (state->saved_curr_net_list == NULL)) {
+		    /* Just entered a block — redirect to the block net list */
+		    state->saved_curr_net_list = curr_net_list;
+		    curr_net_list = &state->block_netlist;
+		} else if ((!state->in_block) && (state->saved_curr_net_list != NULL)) {
+		    /* Just closed a block — restore the main net list */
+		    curr_net_list = state->saved_curr_net_list;
+		    state->saved_curr_net_list = NULL;
 		}
 
 	    	/* advance past any whitespace here */
@@ -317,7 +301,8 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		state->prev_y = state->curr_y;
 		break;
 	    }
-	    curr_net = gerber_create_new_net (curr_net, state->layer, state->state);
+	    curr_net = &gerbv_netlist_append (*curr_net_list, state->layer,
+		    state->state, image->layers, image->states);
 	    /*
 	     * Scale to given coordinate format
 	     * XXX only "omit leading zeros".
@@ -340,7 +325,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    case GERBV_INTERPOLATION_CCW_CIRCULAR : {
 		int cw = (state->interpolation == GERBV_INTERPOLATION_CW_CIRCULAR);
 
-		curr_net->cirseg = new gerbv_cirseg_t{};
+		curr_net->cirseg = gerbv_cirseg_t{};
 		if (state->mq_on) {
 		    calc_cirseg_mq(curr_net, cw, delta_cp_x, delta_cp_y);
 		} else {
@@ -368,24 +353,25 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		/* 
 		 * To be able to get back and fill in number of polygon corners
 		 */
-		state->parea_start_node = curr_net;
+		state->parea_start_list = curr_net_list;
+		state->parea_start_index = curr_net_list->size() - 1;
 		state->in_parea_fill = 1;
 		polygonPoints = 0;
 		boundingBox = boundingBoxNew;
 		break;
 	    case GERBV_INTERPOLATION_PAREA_END :
 		/* save the calculated bounding box to the master node */
-		if (state->parea_start_node != NULL) {
-		    state->parea_start_node->boundingBox = boundingBox;
+		if (state->parea_start_list != NULL) {
+		    (*state->parea_start_list)[state->parea_start_index].boundingBox = boundingBox;
 		} else {
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			    _("End of polygon without start "
-				"at line %ld in file \"%s\""),
+			"at line %ld in file \"%s\""),
 			    line_num, fd->filename.c_str());
 		}
 
 		/* close out the polygon */
-		state->parea_start_node = NULL;
+		state->parea_start_list = NULL;
 		state->in_parea_fill = 0;
 		polygonPoints = 0;
 		break;
@@ -396,7 +382,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    /* 
 	     * Count number of points in Polygon Area 
 	     */
-	    if (state->in_parea_fill && state->parea_start_node) {
+	    if (state->in_parea_fill && state->parea_start_list) {
 		/* 
 		 * "...all lines drawn with D01 are considered edges of the
 		 * polygon. D02 closes and fills the polygon."
@@ -411,12 +397,15 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		&&  state->interpolation  != GERBV_INTERPOLATION_PAREA_START
 		&&  polygonPoints > 0) {
 		    curr_net->interpolation = GERBV_INTERPOLATION_PAREA_END;
-		    curr_net = gerber_create_new_net (curr_net, state->layer, state->state);
+		    curr_net = &gerbv_netlist_append (*curr_net_list, state->layer,
+			    state->state, image->layers, image->states);
 		    curr_net->interpolation = GERBV_INTERPOLATION_PAREA_START;
-		    state->parea_start_node->boundingBox = boundingBox;
-		    state->parea_start_node = curr_net;
+		    (*state->parea_start_list)[state->parea_start_index].boundingBox = boundingBox;
+		    state->parea_start_list = curr_net_list;
+		    state->parea_start_index = curr_net_list->size() - 1;
 		    polygonPoints = 0;
-		    curr_net = gerber_create_new_net (curr_net, state->layer, state->state);		    
+		    curr_net = &gerbv_netlist_append (*curr_net_list, state->layer,
+			    state->state, image->layers, image->states);
 		    curr_net->start_x = (double)state->prev_x / x_scale;
 		    curr_net->start_y = (double)state->prev_y / y_scale;
 		    curr_net->stop_x = (double)state->curr_x / x_scale;
@@ -426,7 +415,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		else if (state->interpolation != GERBV_INTERPOLATION_PAREA_START)
 		    polygonPoints++;
 		
-	    }  /* if (state->in_parea_fill && state->parea_start_node) */
+	    }  /* if (state->in_parea_fill && state->parea_start_list) */
 	    
 	    curr_net->interpolation = state->interpolation;
 
@@ -667,7 +656,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 					GERBV_INTERPOLATION_CW_CIRCULAR) ||
 			(curr_net->interpolation ==
 					GERBV_INTERPOLATION_CCW_CIRCULAR)) {
-				calc_cirseg_bbox(curr_net->cirseg,
+				calc_cirseg_bbox(&*curr_net->cirseg,
 						aperture_sizeX, aperture_sizeY,
 						&boundingBox);
 		    } else {
@@ -758,7 +747,6 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
 {
     gerb_state_t *state = NULL;
     gerbv_image_t *image = NULL;
-    gerbv_net_t *curr_net = NULL;
     gerbv_stats_t *stats;
     bool foundEOF = false;
     
@@ -780,7 +768,6 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
     image = gerbv_create_image(image, "RS274-X (Gerber) File");
     if (image == NULL)
 	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
-    curr_net = image->netlist;
     image->layertype = GERBV_LAYERTYPE_RS274X;
     image->gerbv_stats.reset(gerbv_stats_new());
     if (image->gerbv_stats == NULL)
@@ -791,15 +778,13 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
     /* set active layer and netstate to point to first default one created */
     state->layer = image->layers;
     state->state = image->states;
-    curr_net->layer = state->layer;
-    curr_net->state = state->state;
 
     /*
      * Start parsing
      */
     DPRINTF("In %s(), starting to parse file...\n", __func__);
-    foundEOF = gerber_parse_file_segment (1, image, state, curr_net, stats,
-					  fd, directoryPath);
+    foundEOF = gerber_parse_file_segment (1, image, state, &image->netlist,
+					  stats, fd, directoryPath);
 
     if (!foundEOF) {
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1226,7 +1211,7 @@ parse_M_code(gerb_file_t *fd, gerbv_image_t *image, long int *line_num_p)
 /* ------------------------------------------------------------------ */
 static void 
 parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image, 
-	     gerb_state_t *state, gerbv_net_t *curr_net, gerbv_stats_t *stats, 
+	     gerb_state_t *state, std::vector<gerbv_net_t> *curr_net_list, gerbv_stats_t *stats, 
 	     const char *directoryPath, long int *line_num_p)
 {
     int op[2];
@@ -1262,7 +1247,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    }
 	    if (state->in_block) {
 		/* Reject nested %ABD*% — the parser keeps a single
-		 * (block_aperture_num, block_netlist, saved_curr_net)
+		 * (block_aperture_num, block_netlist, saved_curr_net_list)
 		 * triple, not a stack. Silently overwriting it would
 		 * leak the outer block's net pointer and route the
 		 * inner block's flashes into the outer's net list. The
@@ -1294,19 +1279,19 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 					GERBV_APTYPE_BLOCK,
 					image->aperture[ap_num]->parameter);
 		gerbv_stats_add_to_D_list(stats->D_code_list, ap_num);
-		/* Create head node for the block net list */
-		state->block_netlist = new gerbv_net_t();
-		state->block_netlist->layer = state->layer;
-		state->block_netlist->state = state->state;
+		/* Start with an empty block net list; the parser passes
+		 * state->layer/state->state explicitly for every net, so no
+		 * seed node is needed. */
+		state->block_netlist.clear();
 	    }
 	} else {
 	    /* %AB*% — close block definition */
 	    gerb_ungetc(fd);
 	    if (state->in_block) {
 		image->aperture[state->block_aperture_num]->block_netlist =
-			state->block_netlist;
+			std::move(state->block_netlist);
 		state->in_block = false;
-		state->block_netlist = NULL;
+		state->block_netlist.clear();
 	    }
 	}
 	break;
@@ -1550,7 +1535,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    
 		    includefd = gerb_fopen(fullPath.c_str());
 		    if (includefd) {
-			gerber_parse_file_segment (levelOfRecursion + 1, image, state, curr_net, stats, includefd, directoryPath);
+			gerber_parse_file_segment (levelOfRecursion + 1, image, state, curr_net_list, stats, includefd, directoryPath);
 			gerb_fclose(includefd);
 		    } else {
 			gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,

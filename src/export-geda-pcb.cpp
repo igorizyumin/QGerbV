@@ -75,30 +75,32 @@ write_element_with_pad(FILE *fd, gerbv_net_t *net, double thick,
 			sflags);		/* String flags */
 }
 
-static void
-write_polygon(FILE *fd, gerbv_net_t *net,
-		double dx_p, double dy_m, const char *sflags)
+static size_t
+write_polygon(FILE *fd, const std::vector<gerbv_net_t> &nets,
+		size_t startIndex, double dx_p, double dy_m, const char *sflags)
 {
 	dx_p = COORD2MILS(dx_p);
 	dy_m = COORD2MILS(dy_m);
 
 	fprintf(fd, "\tPolygon(\"%s\")\n\t(", sflags);
-	net = net->next;
 
 	unsigned int i = 0;
-	while (net != NULL
-		&& net->interpolation != GERBV_INTERPOLATION_PAREA_END) {
-		if (net->aperture_state == GERBV_APERTURE_STATE_ON) {
+	size_t k = startIndex + 1;
+	for (; k < nets.size()
+		&& nets[k].interpolation != GERBV_INTERPOLATION_PAREA_END;
+		k++) {
+		const gerbv_net_t &net = nets[k];
+		if (net.aperture_state == GERBV_APERTURE_STATE_ON) {
 			fprintf(fd, "%s[%.2fmil %.2fmil] ",
 				!(i%5)? "\n\t\t": "",
-				dx_p + COORD2MILS(net->stop_x),
-				dy_m - COORD2MILS(net->stop_y));
+				dx_p + COORD2MILS(net.stop_x),
+				dy_m - COORD2MILS(net.stop_y));
 				i++;
 		}
-		net = net->next;
 	}
 
 	fprintf(fd, "\n\t)\n");
+	return k;	/* index of PAREA_END, or nets.size() if unterminated */
 }
 
 bool
@@ -108,7 +110,6 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 {
 	gerbv_aperture_t *apert;
 	gerbv_image_t *img;
-	gerbv_net_t *net;
 	double dx_p, dy_m;
 	double thick, len;
 	FilePtr fp = gerbv_open_file(file_name, "w");
@@ -142,7 +143,8 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 
 	/* Write all apertures as elements with single pad, before layer
 	 * definition */
-	for (net = img->netlist; net != NULL; net = net->next) {
+	for (size_t i = 0; i < img->netlist.size(); i++) {
+		gerbv_net_t *net = &img->netlist[i];
 		apert = img->aperture[net->aperture].get();
 		if (!apert)
 			continue;
@@ -150,10 +152,13 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 		/* Skip polygon, it will be written in layer section */
 		if (net->interpolation == GERBV_INTERPOLATION_PAREA_START) {
 			/* Skip to the end for polygon */
-			do {
-				net = net->next;
-			} while (net != NULL && net->interpolation !=
-					GERBV_INTERPOLATION_PAREA_END);
+			size_t j = i + 1;
+			while (j < img->netlist.size() && img->netlist[j].interpolation !=
+					GERBV_INTERPOLATION_PAREA_END)
+				j++;
+			if (j >= img->netlist.size())
+				break;	/* unterminated polygon */
+			i = j;	/* the loop increment moves past PAREA_END */
 			continue;
 		}
 
@@ -223,19 +228,20 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	/* Write all lines in layer definition */
 	fputs("Layer(1 \"top\")\n(\n", fd);
 
-	for (net = img->netlist; net != NULL; net = net->next) {
+	for (size_t i = 0; i < img->netlist.size(); i++) {
+		gerbv_net_t *net = &img->netlist[i];
 		apert = img->aperture[net->aperture].get();
 		if (!apert)
 			continue;
 
 		if (net->interpolation == GERBV_INTERPOLATION_PAREA_START) {
-			write_polygon(fd, net, dx_p, dy_m, "clearpoly");
+			size_t j = write_polygon(fd, img->netlist, i,
+				dx_p, dy_m, "clearpoly");
 
 			/* Skip to the end for polygon */
-			do {
-				net = net->next;
-			} while (net != NULL && net->interpolation !=
-					GERBV_INTERPOLATION_PAREA_END);
+			if (j >= img->netlist.size())
+				break;	/* unterminated polygon */
+			i = j + 1;	/* the loop increment moves past the next net */
 			continue;
 		}
 

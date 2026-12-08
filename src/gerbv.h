@@ -74,6 +74,7 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <vector>
 #include <memory>
 #include <array>
+#include <optional>
 
 typedef struct _cairo cairo_t;
 
@@ -433,6 +434,10 @@ typedef struct gerbv_simplified_amacro {
     double parameter[APERTURE_PARAMETERS_MAX];
 } gerbv_simplified_amacro_t;
 
+/*! Forward declaration so the block net list can be a vector of nets
+    before gerbv_net_t itself is defined below. */
+typedef struct gerbv_net gerbv_net_t;
+
 typedef struct gerbv_aperture {
     gerbv_aperture_type_t type;
     gerbv_amacro_t *amacro;
@@ -440,7 +445,7 @@ typedef struct gerbv_aperture {
     double parameter[APERTURE_PARAMETERS_MAX];
     int nuf_parameters;
     gerbv_unit_t unit;
-    struct gerbv_net *block_netlist; /*!< net list for block apertures (AB command) */
+    std::vector<gerbv_net_t> block_netlist; /*!< net list for block apertures (AB command) */
   ~gerbv_aperture();
 } gerbv_aperture_t;
 
@@ -667,13 +672,10 @@ typedef struct gerbv_net {
     int aperture; /*!< the index of the aperture used for this entity */
     gerbv_aperture_state_t aperture_state; /*!< the state of the aperture tool (on/off/etc) */
     gerbv_interpolation_t interpolation; /*!< the path interpolation method (linear/etc) */
-    gerbv_cirseg_t *cirseg; /*!< information for arc nets */
-    struct gerbv_net *next; /*!< the next net in the array */
+    std::optional<gerbv_cirseg_t> cirseg; /*!< information for arc nets */
     std::string label; /*!< a label string for this net */
     gerbv_layer_t *layer; /*!< the RS274X layer this net belongs to */
     gerbv_netstate_t *state; /*!< the RS274X state this net belongs to */
-  void mark_deleted();
-  struct gerbv_net *next_renderable_object();
 } gerbv_net_t;
 
 /*! Struct holding info about interpreting the Gerber files read
@@ -733,10 +735,10 @@ typedef struct gerbv_image {
   std::vector<std::unique_ptr<gerbv_amacro_t>> amacro; /*!< an array of all macros used (only used in RS274X types) */
   std::unique_ptr<gerbv_format_t> format; /*!< formatting info */
   std::unique_ptr<gerbv_image_info_t> info; /*!< miscellaneous info regarding the layer such as overall size, etc */
-  gerbv_net_t *netlist; /*!< an array of all geometric entities in the layer */
+  std::vector<gerbv_net_t> netlist; /*!< an array of all geometric entities in the layer */
   std::unique_ptr<gerbv_stats_t> gerbv_stats; /*!< RS-274X statistics for the layer */
   std::unique_ptr<gerbv_drill_stats_t> drill_stats;  /*!< Excellon drill statistics for the layer */
-  ~gerbv_image(); /*!< RAII: releases apertures, macros, format, info, netlist, layers, states, stats */
+  ~gerbv_image(); /*!< RAII: releases apertures, macros, format, info, layers, states, stats */
   void create_line_object(double startX, double startY, double endX,
 		double endY, double lineWidth, gerbv_aperture_type_t apertureType);
   void create_arc_object(double centerX, double centerY, double radius,
@@ -749,6 +751,33 @@ typedef struct gerbv_image {
   void copy_image(gerbv_user_transformation_t *transform,
 		struct gerbv_image *destinationImage);
 } gerbv_image_t;
+
+/*! Append a new net to the end of a netlist.  When layer/state are NULL the
+    new net inherits them from the previous net — or, while the list is
+    still empty, from the fallback pair (this mirrors the old sentinel-node
+    design, whose layer/state seeded the first net).
+    \return the newly appended net */
+gerbv_net_t &gerbv_netlist_append(std::vector<gerbv_net_t> &netlist,
+		gerbv_layer_t *layer, gerbv_netstate_t *state,
+		gerbv_layer_t *fallbackLayer, gerbv_netstate_t *fallbackState);
+
+/*! Index of the next renderable net following netlist[index]: a PAREA_START
+    net skips its whole polygon and yields the index after its PAREA_END,
+    any other net yields index+1.  Returns netlist.size() when there is no
+    next renderable net. */
+size_t gerbv_next_renderable_object(const std::vector<gerbv_net_t> &netlist,
+		size_t index);
+
+/*! Mark netlist[index] deleted (user object deletion): zeroes its
+    aperture/aperture_state and, for a polygon start, does the same for all
+    nets up to and including its PAREA_END. */
+void gerbv_net_mark_deleted(std::vector<gerbv_net_t> &netlist, size_t index);
+
+/*! Locate a net inside an image — the main netlist or one of the aperture
+    block netlists — filling in the containing list and the net's index
+    inside it.  \return true when the net was found */
+bool gerbv_image_find_net(gerbv_image_t *image, gerbv_net_t *net,
+		std::vector<gerbv_net_t> **netlist, size_t *index);
 
 /*!  An RGB color with 16-bit-per-component values, used throughout libgerbv.
     Replaces GdkColor so the core library does not depend on GTK/GDK. */
