@@ -33,17 +33,12 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 
-#include <sys/types.h>
-#include <sys/stat.h>
-#ifdef HAVE_UNISTD_H
-#include <unistd.h>
-#endif
-#ifdef HAVE_SYS_MMAN_H
-#include <sys/mman.h>
-#endif
 #include <errno.h>
 
 #include "common.h"
@@ -57,84 +52,27 @@
 gerb_file_t *
 gerb_fopen(char const * filename)
 {
-    gerb_file_t *fd;
-    struct stat statinfo;
-    
     DPRINTF("---> Entering gerb_fopen, filename = %s\n", filename);
+    gerb_file_t *fd = new gerb_file_t();
 
-    fd = new gerb_file_t();
-
-    DPRINTF("     Doing fopen\n");
-    /* fopen() can't open files with non ASCII filenames on windows */
-    fd->fd = fopen(filename, "rb");
-    if (fd->fd == NULL) {
-	int saved_errno = errno;
-	delete fd;
-	errno = saved_errno;
-	return NULL;
-    }
-
-    DPRINTF("     Doing fstat\n");
-    fd->ptr = 0;
-    fd->fileno = fileno(fd->fd);
-    if (fstat(fd->fileno, &statinfo) < 0) {
-	int saved_errno = errno;
-	delete fd;
-	errno = saved_errno;
-	return NULL;
-    }
-
-    DPRINTF("     Checking S_ISREG\n");
-    if (!S_ISREG(statinfo.st_mode)) {
-	delete fd;
-	errno = EISDIR;
-	return NULL;
-    }
-
-    DPRINTF("     Checking statinfo.st_size\n");
-    if ((int)statinfo.st_size == 0) {
-	delete fd;
-	errno = EIO; /* More compatible with the world outside Linux */
-	return NULL;
-    }
-
-#ifdef HAVE_SYS_MMAN_H
-
-    DPRINTF("     Doing mmap\n");
-    fd->datalen = (int)statinfo.st_size;
-    char *map = (char *)mmap(0, statinfo.st_size, PROT_READ, MAP_PRIVATE,
-			     fd->fileno, 0);
-    if (map == MAP_FAILED) {
-	int saved_errno = errno;
-	delete fd;
-	errno = saved_errno;
-	return NULL;
-    }
-    /* Copy into the std::string so strtol/strtod have a safe stopping
-     * point — mmap does not guarantee '\0' after the file content,
-     * while std::string's data()/c_str() is always NUL-terminated. */
-    fd->data.assign(map, fd->datalen);
-    munmap(map, fd->datalen);
-
-#else
-    /* all systems without mmap, not only MINGW32 */
-
-    DPRINTF("     Doing calloc\n");
-    fd->datalen = (int)statinfo.st_size;
-    fd->data.resize(fd->datalen);
-    if (fread(&fd->data[0], 1, statinfo.st_size, fd->fd) != statinfo.st_size) {
-	int saved_errno = errno;
+    std::ifstream in(filename, std::ios::binary);
+    if (!in) {
+        int saved_errno = errno ? errno : ENOENT;
         delete fd;
-	errno = saved_errno;
-	return NULL;
+        errno = saved_errno;
+        return NULL;
     }
-    rewind (fd->fd);
-
-#endif
-
-    DPRINTF("     Setting filename\n");
+    std::ostringstream content;
+    content << in.rdbuf();
+    fd->data = content.str();
+    fd->datalen = (int)fd->data.size();
+    fd->ptr = 0;
+    if (fd->data.empty()) {
+        errno = EIO;
+        delete fd;
+        return NULL;
+    }
     fd->filename = filename;
-
     DPRINTF("<--- Leaving gerb_fopen\n");
     return fd;
 } /* gerb_fopen */
@@ -149,6 +87,31 @@ gerb_fgetc(gerb_file_t *fd)
 
     return (int) fd->data[fd->ptr++];
 } /* gerb_fgetc */
+
+/* Emulate fgets() over the in-memory buffer: reads at most size-1 chars,
+ * stopping just after a '\n' (included) or at end of data, and NUL-terminates.
+ * Advances fd->ptr. Returns buf, or NULL at end of data. */
+char *
+gerb_fgets(char *buf, int size, gerb_file_t *fd)
+{
+    if (size <= 0 || fd->ptr >= fd->datalen)
+	return NULL;
+
+    int remaining = fd->datalen - fd->ptr;
+    int max = (remaining < size - 1) ? remaining : (size - 1);
+    const char *start = fd->data.data() + fd->ptr;
+    int i = 0;
+    while (i < max) {
+	char c = start[i];
+	i++;
+	if (c == '\n')
+	    break;
+    }
+    memcpy(buf, start, (size_t) i);
+    buf[i] = '\0';
+    fd->ptr += i;
+    return buf;
+} /* gerb_fgets */
 
 
 int
@@ -244,14 +207,6 @@ gerb_ungetc(gerb_file_t *fd)
     return;
 } /* gerb_ungetc */
 
-
-void
-file::~file()
-{
-    if (fd != NULL) {
-        std::fclose(fd);
-    }
-}
 
 void
 gerb_fclose(gerb_file_t *fd)

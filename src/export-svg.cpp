@@ -1054,7 +1054,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 				switch (net->aperture_state) {
 				case GERBV_APERTURE_STATE_ON: {
 					/* Stroke operations */
-					gerbv_aperture_t *ap = image->aperture[net->aperture];
+					gerbv_aperture_t *ap = image->aperture[net->aperture].get();
 					double lineWidth = ap->parameter[0];
 					const char *strokeClass;
 					int linecap;
@@ -1218,7 +1218,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 					break;
 
 				case GERBV_APERTURE_STATE_FLASH: {
-					gerbv_aperture_t *ap = image->aperture[net->aperture];
+					gerbv_aperture_t *ap = image->aperture[net->aperture].get();
 					double *p = ap->parameter;
 					const char *cls;
 
@@ -1569,7 +1569,7 @@ export_svg_render_project (gerbv_project_t *project,
 			ctx.indent++;
 		}
 
-		svg_render_layer (&ctx, fileInfo->image,
+		svg_render_layer (&ctx, fileInfo->image.get(),
 			fileInfo->transform, lr, lg, lb);
 
 		if (exportLayersAsSvgLayers) {

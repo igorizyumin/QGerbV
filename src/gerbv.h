@@ -75,6 +75,8 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <memory>
 #include <array>
 
+typedef struct _cairo cairo_t;
+
 #ifndef M_PI
 # define M_PI		3.14159265358979323846	/* pi */
 #endif
@@ -506,7 +508,7 @@ typedef struct gerbv_stats {
     int unknown;
 
   ~gerbv_stats();
-  void add_layer(gerbv_stats_t *input_stats, int this_layer);
+  void add_layer(struct gerbv_stats *input_stats, int this_layer);
 } gerbv_stats_t;
 
 /*! Linked list of drills found in active layers.  Used in reporting statistics */
@@ -574,7 +576,7 @@ typedef struct gerbv_drill_stats {
     std::string detect;
 
   ~gerbv_drill_stats();
-  void add_layer(gerbv_drill_stats_t *input_stats, int this_layer);
+  void add_layer(struct gerbv_drill_stats *input_stats, int this_layer);
 } gerbv_drill_stats_t;
 
 typedef struct {
@@ -679,7 +681,7 @@ typedef struct gerbv_net {
     gerbv_layer_t *layer; /*!< the RS274X layer this net belongs to */
     gerbv_netstate_t *state; /*!< the RS274X state this net belongs to */
   void mark_deleted();
-  gerbv_net_t *next_renderable_object();
+  struct gerbv_net *next_renderable_object();
 } gerbv_net_t;
 
 /*! Struct holding info about interpreting the Gerber files read
@@ -751,9 +753,9 @@ typedef struct gerbv_image {
   void create_rectangle_object(double coordinateX, double coordinateY,
 		double width, double height);
   void create_dummy_apertures();
-  gerbv_image_t *duplicate_image(gerbv_user_transformation_t *transform);
+  struct gerbv_image *duplicate_image(gerbv_user_transformation_t *transform);
   void copy_image(gerbv_user_transformation_t *transform,
-		gerbv_image_t *destinationImage);
+		struct gerbv_image *destinationImage);
 } gerbv_image_t;
 
 /*!  An RGB color with 16-bit-per-component values, used throughout libgerbv.
@@ -780,6 +782,8 @@ typedef struct gerbv_fileinfo {
 
 /*!  The top-level structure used in libgerbv.  A gerbv_project_t groups together
 any number of layers, while keeping track of other basic paramters needed for rendering */
+typedef struct gerbv_render_info gerbv_render_info_t;
+
 typedef struct gerbv_project {
   gerbv_color_t background; /*!< the background color used for rendering */
   int max_files; /*!< the current number of fileinfos in the file array */
@@ -811,9 +815,9 @@ typedef struct gerbv_project {
   void get_boundingbox(gerbv_render_size_t *boundingbox);
   void zoom_to_fit_display(gerbv_render_info_t *renderInfo);
   void translate_to_fit_display(gerbv_render_info_t *renderInfo);
-  void render_all_layers_to_cairo_target(struct cairo_t *cr,
+  void render_all_layers_to_cairo_target(cairo_t *cr,
 		gerbv_render_info_t *renderInfo);
-  void render_all_layers_to_cairo_target_for_vector_output(struct cairo_t *cr,
+  void render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 		gerbv_render_info_t *renderInfo);
   gerbv_stats_t *analyze_stats();
   gerbv_drill_stats_t *analyze_drill_stats();
@@ -842,7 +846,7 @@ typedef struct{
 }gerbv_layer_color;
 
 /*!  This contains the rendering info for a scene */
-typedef struct {
+typedef struct gerbv_render_info {
 	double scaleFactorX; /*!< the X direction scale factor */
 	double scaleFactorY; /*!< the Y direction scale factor */
 	double lowerLeftX; /*!< the X coordinate of the lower left corner (in real world coordinates, in inches) */

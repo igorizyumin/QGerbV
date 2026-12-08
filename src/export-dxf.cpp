@@ -176,7 +176,7 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 #endif
 
 	for (net = img->netlist; net != NULL; net = net->next) {
-		apert = img->aperture[net->aperture];
+		apert = img->aperture[net->aperture].get();
 		if (!apert)
 			continue;
 

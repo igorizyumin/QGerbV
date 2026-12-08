@@ -100,7 +100,6 @@ gerbv_destroy_aperture_list (gerbv_aperture_list_t *apertureList) {
 }
 
 /* ------------------------------------------------------- */
-void
 gerbv_stats_t::~gerbv_stats()
 {
 	gerbv_destroy_error_list (error_list);

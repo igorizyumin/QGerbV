@@ -177,7 +177,7 @@ void BoardView::rebuildSelectionOverlay()
         for (unsigned int j = 0; j < selection_length(&m_selection); ++j) {
             const gerbv_selection_item_t item =
                 selection_get_item_by_index(&m_selection, j);
-            if (file->image != item.image) {
+            if (file->image.get() != item.image) {
                 continue;
             }
             // Fresh context per layer, exactly like the legacy GTK
@@ -191,7 +191,7 @@ void BoardView::rebuildSelectionOverlay()
             gerbv_render_cairo_set_scale_and_translation(layerCr,
                                                          &m_renderInfo);
             cairo_set_source_rgba(layerCr, 1.0, 1.0, 1.0, 0.85);
-            draw_image_to_cairo_target(layerCr, file->image, pixelWidth,
+            draw_image_to_cairo_target(layerCr, file->image.get(), pixelWidth,
                                        DRAW_SELECTIONS, &m_selection,
                                        &m_renderInfo, true, file->transform,
                                        true);
@@ -390,7 +390,7 @@ int BoardView::deleteSelectedObjects()
             selection_get_item_by_index(&m_selection, i);
         gerbv_fileinfo_t *file = nullptr;
         for (int f = 0; f <= m_project->last_loaded; ++f) {
-            if (m_project->file[f] && m_project->file[f]->image == item.image) {
+            if (m_project->file[f] && m_project->file[f]->image.get() == item.image) {
                 file = m_project->file[f];
                 break;
             }
@@ -453,7 +453,7 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
     cairo_t *cr = cairo_create(surface);
     gerbv_render_cairo_set_scale_and_translation(cr, &m_renderInfo);
     draw_image_to_cairo_target(
-        cr, file->image, 1.0
+        cr, file->image.get(), 1.0
                                  / std::max(m_renderInfo.scaleFactorX,
                                             m_renderInfo.scaleFactorY),
         action == SELECTION_TOGGLE ? FIND_SELECTIONS_TOGGLE : FIND_SELECTIONS,
@@ -473,7 +473,7 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
             int n = 0;
             for (unsigned int k = 0; k < count; ++k) {
                 n += selection_get_item_by_index(&m_selection, k).image
-                     == m_project->file[i]->image;
+                     == m_project->file[i]->image.get();
             }
             fprintf(stderr, " L%d:%d", i, n);
         }

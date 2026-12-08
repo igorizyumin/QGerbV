@@ -47,13 +47,12 @@ private:
     QStringList &m_out;
 };
 
-void apertureReport(QStringList &out, gerbv_aperture_t *apertures[],
-                    int apertureNum, double &x, double &y,
+void apertureReport(QStringList &out, int apertureNum, double &x, double &y,
                     gerbv_image_t *img, gerbv_project_t *prj)
 {
-    const gerbv_aperture_type_t type = apertures[apertureNum]->type;
-    double *params = apertures[apertureNum]->parameter;
-    gerbv_simplified_amacro_t *sam = apertures[apertureNum]->simplified;
+    const gerbv_aperture_type_t type = img->aperture[apertureNum]->type;
+    double *params = img->aperture[apertureNum]->parameter;
+    gerbv_simplified_amacro_t *sam = img->aperture[apertureNum]->simplified;
     LineBuilder msg(out);
 
     msg("    Aperture used: D%d", apertureNum);
@@ -172,11 +171,10 @@ void apertureReport(QStringList &out, gerbv_aperture_t *apertures[],
     }
 }
 
-void drillReport(QStringList &out, gerbv_aperture_t *apertures[],
-                 int apertureNum)
+void drillReport(QStringList &out, gerbv_image_t *img, int apertureNum)
 {
-    const gerbv_aperture_type_t type = apertures[apertureNum]->type;
-    double *params = apertures[apertureNum]->parameter;
+    const gerbv_aperture_type_t type = img->aperture[apertureNum]->type;
+    double *params = img->aperture[apertureNum]->parameter;
     LineBuilder msg(out);
 
     msg("    Tool used: T%d", apertureNum);
@@ -196,7 +194,7 @@ void netLayerFileReport(QStringList &out, gerbv_net_t *net,
         msg("    Layer name: %s", net->layer->name.c_str());
     }
     for (int i = 0; i <= prj->last_loaded; i++) {
-        if (img == prj->file[i]->image) {
+        if (img == prj->file[i]->image.get()) {
             msg("    In file: %s", prj->file[i]->name.c_str());
         }
     }
@@ -244,10 +242,10 @@ void apertureStateReport(QStringList &out, gerbv_net_t *net,
         }
         if (apertureIsValid) {
             if (layerType != GERBV_LAYERTYPE_DRILL) {
-                apertureReport(out, img->aperture, net->aperture,
+                apertureReport(out, net->aperture,
                                net->start_x, net->start_y, img, prj);
             } else {
-                drillReport(out, img->aperture, net->aperture);
+                drillReport(out, img, net->aperture);
             }
         }
 
@@ -288,7 +286,7 @@ void apertureStateReport(QStringList &out, gerbv_net_t *net,
         }
 
         if (showLength) {
-            gerbv_aperture_t *aper = img->aperture[net->aperture];
+            gerbv_aperture_t *aper = img->aperture[net->aperture].get();
             if (layerType == GERBV_LAYERTYPE_DRILL && apertureIsValid
                 && aper->type == GERBV_APTYPE_CIRCLE) {
                 msg("    Slot length: %g %s", su(len + aper->parameter[0]),
@@ -308,10 +306,10 @@ void apertureStateReport(QStringList &out, gerbv_net_t *net,
                 : "Object type: Drill");
         if (apertureIsValid) {
             if (layerType != GERBV_LAYERTYPE_DRILL) {
-                apertureReport(out, img->aperture, net->aperture,
+                apertureReport(out, net->aperture,
                                net->stop_x, net->stop_y, img, prj);
             } else {
-                drillReport(out, img->aperture, net->aperture);
+                drillReport(out, img, net->aperture);
             }
         }
         x = net->stop_x;

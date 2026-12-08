@@ -139,7 +139,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             addRow(general, {QString::number(i + 1), tr("RS-274X file"),
                              QString::fromUtf8(file->fullPathname.c_str())});
             addRow(general, {QString::number(i + 1), tr("Bounding size"),
-                             boundingSize(file->image, unit)});
+                             boundingSize(file->image.get(), unit)});
             if (stat->layer_count > 0 && !stat->error_list->error_text.empty()) {
                 fillGeneralErrors(general, stat->error_list, i);
             }
@@ -284,7 +284,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         addRow(general, {QString::number(i + 1), tr("Excellon file"),
                          QString::fromUtf8(file->fullPathname.c_str())});
         addRow(general, {QString::number(i + 1), tr("Bounding size"),
-                         boundingSize(file->image, unit)});
+                         boundingSize(file->image.get(), unit)});
         if (stat->layer_count > 0 && !stat->error_list->error_text.empty()) {
             fillGeneralErrors(general, stat->error_list, i);
         }

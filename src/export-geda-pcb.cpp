@@ -143,7 +143,7 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	/* Write all apertures as elements with single pad, before layer
 	 * definition */
 	for (net = img->netlist; net != NULL; net = net->next) {
-		apert = img->aperture[net->aperture];
+		apert = img->aperture[net->aperture].get();
 		if (!apert)
 			continue;
 
@@ -224,7 +224,7 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	fputs("Layer(1 \"top\")\n(\n", fd);
 
 	for (net = img->netlist; net != NULL; net = net->next) {
-		apert = img->aperture[net->aperture];
+		apert = img->aperture[net->aperture].get();
 		if (!apert)
 			continue;
 

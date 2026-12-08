@@ -196,7 +196,7 @@ bool saveTo(gerbv_project_t *project, const QString &filename,
                      QJsonArray{file->transform.mirrorAroundX != 0,
                                 file->transform.mirrorAroundY != 0});
         const QJsonArray attributes =
-            attributesToJson(file->image);
+            attributesToJson(file->image.get());
         if (!attributes.isEmpty()) {
             layer.insert(QStringLiteral("attributes"), attributes);
         }

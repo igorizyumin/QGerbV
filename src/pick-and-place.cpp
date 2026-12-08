@@ -246,7 +246,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
      */
     setlocale(LC_NUMERIC, "C" );
 
-    while ( fgets(buf, MAXL, fd->fd) != NULL ) {
+    while ( gerb_fgets(buf, MAXL, fd) != NULL ) {
 	int len = strlen(buf)-1;
 	int i_length = 0, i_width = 0;
 	
@@ -434,7 +434,7 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_C = false;
     bool found_boardside = false;
 
-    while (fgets(buf, MAXL, fd->fd) != NULL) {
+    while (gerb_fgets(buf, MAXL, fd) != NULL) {
 	len = strlen(buf);
      
 	/* First look through the file for indications of its type */
@@ -507,7 +507,7 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
 	}
 	
     }
-    rewind(fd->fd);
+    fd->ptr = 0;
 
     /* Now form logical expression determining if this is a pick-place file */
     *returnFoundBinary = found_binary;
@@ -583,7 +583,7 @@ pick_and_place_convert_pnp_data_to_image(
     if (stats == NULL)
         GERB_FATAL_ERROR("malloc pick_place_stats failed in %s()",
 			__FUNCTION__);
-    image->drill_stats = stats;
+    image->drill_stats.reset(stats);
 
 
     curr_net = image->netlist;

@@ -209,7 +209,7 @@ void exportimage_render_to_surface_and_destroy (gerbv_project_t *gerbvProject,
 		cairo_surface_t *cSurface, gerbv_render_info_t *renderInfo, const char* filename) {
       cairo_t *cairoTarget = cairo_create (cSurface);
       
-      gerbv_render_all_layers_to_cairo_target_for_vector_output (gerbvProject, cairoTarget, renderInfo);
+      gerbvProject->render_all_layers_to_cairo_target_for_vector_output (cairoTarget, renderInfo);
 	cairo_destroy (cairoTarget);
 	cairo_surface_destroy (cSurface);
 }

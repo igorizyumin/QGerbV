@@ -57,9 +57,9 @@ int main(int argc, char *argv[])
     gerbv_project_t *p = gerbv_create_project();
     p->execname = "gerbv";
     p->execpath = "/tmp";
-    gerbv_open_layer_from_filename_with_color(p, qUtf8Printable(layer0),
+    p->open_layer_from_filename_with_color(qUtf8Printable(layer0),
                                               65535, 0, 0, 65535);
-    gerbv_open_layer_from_filename_with_color(p, qUtf8Printable(drill),
+    p->open_layer_from_filename_with_color(qUtf8Printable(drill),
                                               0, 65535, 0, 65535);
 
     gerbv_fileinfo_t *f0 = p->file[0];

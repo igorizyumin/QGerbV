@@ -319,7 +319,7 @@ gerbv_project::save_layer_from_index(int index, const char *filename)
 		}
 
 		gerbv_export_rs274x_file_from_image (filename,
-				file->image, trans);
+				file->image.get(), trans);
 		break;
 
 	case GERBV_LAYERTYPE_DRILL:
@@ -333,7 +333,7 @@ gerbv_project::save_layer_from_index(int index, const char *filename)
 		}
 
 		gerbv_export_drill_file_from_image (filename,
-				file->image, trans);
+				file->image.get(), trans);
 		break;
 	default:
 		return false;
@@ -365,7 +365,7 @@ gerbv_project::revert_all_files()
   
   for (idx = 0; idx <= gerbvProject->last_loaded; idx++) {
     if (gerbvProject->file[idx] && !gerbvProject->file[idx]->fullPathname.empty()) {
-      (void) gerbv_revert_file (gerbvProject, idx);
+      (void) revert_file (idx);
       gerbvProject->file[idx]->layer_dirty = false;
     }
   }
@@ -400,7 +400,7 @@ gerbv_project::unload_all_layers()
      * layers down.  Otherwise, layers slide past the index */
     for (index = gerbvProject->last_loaded ; index >= 0; index--) {
 	if (gerbvProject->file[index] && !gerbvProject->file[index]->name.empty()) {
-	    gerbv_unload_layer (gerbvProject, index);
+	    unload_layer(index);
 	}
     }
 } /* gerbv_unload_all_layers */
@@ -641,7 +641,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 	/* strip the filename to the base */
 	std::string baseName = path_basename(filename);
 	std::string displayedName = isPnpFile ? baseName + _(" (top)") : baseName;
-    	retv = gerbv_add_parsed_image_to_project (gerbvProject, parsed_image, filename, displayedName.c_str(), idx, reload);
+    	retv = add_parsed_image (parsed_image, filename, displayedName.c_str(), idx, reload);
     }
 
     /* Set layer_dirty flag to false */
@@ -653,7 +653,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
       /* strip the filename to the base */
 	std::string baseName = path_basename(filename);
 	std::string displayedName = baseName + _(" (bottom)");
-    	retv = gerbv_add_parsed_image_to_project (gerbvProject, parsed_image2, filename, displayedName.c_str(), idx + 1, reload);
+    	retv = add_parsed_image (parsed_image2, filename, displayedName.c_str(), idx + 1, reload);
     }
 
     return retv;
@@ -732,7 +732,7 @@ gerbv_project::get_boundingbox(gerbv_render_size_t *boundingbox)
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible){
 			
 			
-			info = gerbvProject->file[i]->image->info;
+			info = gerbvProject->file[i]->image->info.get();
 			/* 
 			* Find the biggest image and use as a size reference
 			*/
@@ -953,7 +953,7 @@ gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_filei
 	/* translate, rotate, and modify the image based on the layer-specific transformation struct */
 	cairo_save (cr);
 	
-	draw_image_to_cairo_target (cr, fileInfo->image,
+	draw_image_to_cairo_target (cr, fileInfo->image.get(),
 		1.0/MAX(renderInfo->scaleFactorX, renderInfo->scaleFactorY), DRAW_IMAGE, NULL,
 		renderInfo, true, fileInfo->transform, pixelOutput);
 	cairo_restore (cr);
@@ -994,7 +994,7 @@ gerbv_get_fileinfo_for_image(const gerbv_image_t *image,
 	int i;
 
 	for (i = 0; i <= project->last_loaded; i++) {
-		if (project->file[i]->image == image)
+		if (project->file[i]->image.get() == image)
 			return project->file[i];
 	}
 

@@ -93,7 +93,6 @@ gerbv_drill_destroy_drill_list (gerbv_drill_list_t *apertureList) {
 	}
 }
 
-void
 gerbv_drill_stats_t::~gerbv_drill_stats()
 {
 	gerbv_drill_destroy_error_list (error_list);

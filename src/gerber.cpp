@@ -191,7 +191,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    if (image->format)
 		    add_trailing_zeros_if_omitted(&coord,
 			    image->format->x_int + image->format->x_dec - len,
-			    image->format);
+			    image->format.get());
 	    DPRINTF("... Found X code %d at line %ld\n", coord, line_num);
 	    if (image->format
 	    &&  image->format->coordinate==GERBV_COORDINATE_INCREMENTAL)
@@ -208,7 +208,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    if (image->format)
 		    add_trailing_zeros_if_omitted(&coord,
 			    image->format->y_int + image->format->y_dec - len,
-			    image->format);
+			    image->format.get());
 	    DPRINTF("... Found Y code %d at line %ld\n", coord, line_num);
 	    if (image->format
 	    &&  image->format->coordinate==GERBV_COORDINATE_INCREMENTAL)
@@ -225,7 +225,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    if (image->format)
 		    add_trailing_zeros_if_omitted(&coord,
 			    image->format->x_int + image->format->x_dec - len,
-			    image->format);
+			    image->format.get());
 	    DPRINTF("... Found I code %d at line %ld\n", coord, line_num);
 	    state->delta_cp_x = coord;
 	    state->changed = 1;
@@ -237,7 +237,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    if (image->format)
 		    add_trailing_zeros_if_omitted(&coord,
 			    image->format->y_int + image->format->y_dec - len,
-			    image->format);
+			    image->format.get());
 	    DPRINTF("... Found J code %d at line %ld\n", coord, line_num);
 	    state->delta_cp_y = coord;
 	    state->changed = 1;
@@ -784,11 +784,11 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
 	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
     curr_net = image->netlist;
     image->layertype = GERBV_LAYERTYPE_RS274X;
-    image->gerbv_stats = gerbv_stats_new();
+    image->gerbv_stats.reset(gerbv_stats_new());
     if (image->gerbv_stats == NULL)
 	GERB_FATAL_ERROR("malloc gerbv_stats failed in %s()", __FUNCTION__);
 
-    stats = image->gerbv_stats;
+    stats = image->gerbv_stats.get();
 
     /* set active layer and netstate to point to first default one created */
     state->layer = image->layers;
@@ -839,9 +839,9 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_X = false;
     bool found_Y = false;
 
-    DPRINTF("%s(%p, %p), fd->fd = %p\n",
-		    __func__, fd, returnFoundBinary, fd->fd);
-    while (fgets(buf, MAXL, fd->fd) != NULL) {
+    DPRINTF("%s(%p, %p)\n", __func__, fd, returnFoundBinary);
+    fd->ptr = 0;
+    while (gerb_fgets(buf, MAXL, fd) != NULL) {
         DPRINTF("buf = \"%s\"\n", buf);
 	len = strlen(buf);
     
@@ -901,7 +901,7 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
 	    }
 	}
     }
-    rewind(fd->fd);
+    fd->ptr = 0;
    
     *returnFoundBinary = found_binary;
 
@@ -937,7 +937,8 @@ gerber_is_rs274d_p(gerb_file_t *fd)
     bool found_X = false;
     bool found_Y = false;
     
-    while (fgets(buf, MAXL, fd->fd) != NULL) {
+    fd->ptr = 0;
+    while (gerb_fgets(buf, MAXL, fd) != NULL) {
 	len = strlen(buf);
     
 	/* First look through the file for indications of its type */
@@ -982,7 +983,7 @@ gerber_is_rs274d_p(gerb_file_t *fd)
 	    }
 	}
     }
-    rewind(fd->fd);
+    fd->ptr = 0;
 
     /* Now form logical expression determining if the file is RS-274D */
     if ((found_D0 || found_D2 || found_M0 || found_M2) && 
@@ -1004,8 +1005,8 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
 		gerbv_image_t *image, long int *line_num_p)
 {
     int  op_int;
-    gerbv_format_t *format = image->format;
-    gerbv_stats_t *stats = image->gerbv_stats;
+    gerbv_format_t *format = image->format.get();
+    gerbv_stats_t *stats = image->gerbv_stats.get();
     gerbv_error_list_t *error_list = stats->error_list;
     int c;
 
@@ -1147,7 +1148,7 @@ parse_D_code(gerb_file_t *fd, gerb_state_t *state,
 		gerbv_image_t *image, long int *line_num_p)
 {
     int a;
-    gerbv_stats_t *stats = image->gerbv_stats;
+    gerbv_stats_t *stats = image->gerbv_stats.get();
     gerbv_error_list_t *error_list = stats->error_list;
 
     a = gerb_fgetint(fd, NULL);
@@ -1199,7 +1200,7 @@ static int
 parse_M_code(gerb_file_t *fd, gerbv_image_t *image, long int *line_num_p)
 {
     int op_int;
-    gerbv_stats_t *stats = image->gerbv_stats;
+    gerbv_stats_t *stats = image->gerbv_stats.get();
     
     op_int=gerb_fgetint(fd, NULL);
     

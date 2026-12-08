@@ -1152,7 +1152,7 @@ void MainWindow::exportGedaPcb()
         return;
     }
     const QByteArray name = filename.toUtf8();
-    gerbv_export_geda_pcb_file_from_image(name.constData(), file->image,
+    gerbv_export_geda_pcb_file_from_image(name.constData(), file->image.get(),
                                           &file->transform);
 }
 
@@ -1247,7 +1247,7 @@ void MainWindow::removeLayer()
         return;
     }
     if (m_project->file[index]) {
-        m_view->removeSelectionOf(m_project->file[index]->image);
+        m_view->removeSelectionOf(m_project->file[index]->image.get());
     }
     m_project->unload_layer(index);
     refreshLayers();
@@ -1262,7 +1262,7 @@ void MainWindow::editFileFormat()
         return;
     }
     gerbv_fileinfo_t *file = m_project->file[index];
-    gerbv_image_info_t *info = file && file->image ? file->image->info : nullptr;
+    gerbv_image_info_t *info = file && file->image ? file->image->info.get() : nullptr;
     if (!info || !info->attr_list || info->n_attr == 0) {
         QMessageBox::warning(
             this, tr("Gerbv Alert"),
@@ -1566,10 +1566,10 @@ void MainWindow::updateAlignPossibility()
             selection_get_item_by_index(&sel, 0),
             selection_get_item_by_index(&sel, 1)};
         for (int i = 0; i <= m_project->last_loaded; ++i) {
-            if (m_project->file[i]->image == si[0].image) {
+            if (m_project->file[i]->image.get() == si[0].image) {
                 ids[0] = i;
             }
-            if (m_project->file[i]->image == si[1].image) {
+            if (m_project->file[i]->image.get() == si[1].image) {
                 ids[1] = i;
             }
         }

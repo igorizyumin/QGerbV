@@ -34,18 +34,16 @@
 #include <string>
 
 typedef struct file {
-    FILE *fd;     /* File descriptor */
-    int   fileno; /* The integer version of fd */
     std::string data; /* File content, NUL-terminated via data()/c_str() */
-    int   datalen;/* Length of mmaped data ie file length */
+    int   datalen;/* Length of loaded data ie file length */
     int   ptr;    /* Index in data where we are reading */
     std::string filename;  /* File name */
-    ~file();               /* RAII: closes fd */
 } gerb_file_t;
 
 
 gerb_file_t *gerb_fopen(char const* filename);
 int gerb_fgetc(gerb_file_t *fd);
+char *gerb_fgets(char *buf, int size, gerb_file_t *fd); /* fgets semantics over the in-memory buffer */
 int gerb_fgetint(gerb_file_t *fd, int *len); /* If len != NULL, returns number
 						of chars parsed in len */
 double gerb_fgetdouble(gerb_file_t *fd);

@@ -121,7 +121,7 @@ export_rs274x_write_apertures (FILE *fd, gerbv_image_t *image) {
 	for (i=APERTURE_MIN; i<APERTURE_MAX; i++) {
 		bool writeAperture=true;
 		
-		currentAperture = image->aperture[i];
+		currentAperture = image->aperture[i].get();
 		
 		if (!currentAperture)
 			continue;

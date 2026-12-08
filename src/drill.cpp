@@ -330,7 +330,7 @@ drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state,
     bbox->bottom = curr_net->start_y - r;
     bbox->top    = curr_net->start_y + r;
 
-    drill_update_image_info_min_max_from_bbox(image->info, bbox);
+    drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
 
     return curr_net;
 }
@@ -391,7 +391,7 @@ drill_add_route_segment(gerbv_image_t *image, drill_state_t *state,
     bbox->bottom = MIN(start_y, stop_y) - r;
     bbox->top    = MAX(start_y, stop_y) + r;
 
-    drill_update_image_info_min_max_from_bbox(image->info, bbox);
+    drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
 
     return curr_net;
 }
@@ -555,7 +555,7 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
 	bbox->top    = MAX(bbox->top,    y + r);
     }
 
-    drill_update_image_info_min_max_from_bbox(image->info, bbox);
+    drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
 
     return curr_net;
 }
@@ -640,7 +640,7 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
     bbox->bottom = cy - r - tool_r;
     bbox->top    = cy + r + tool_r;
 
-    drill_update_image_info_min_max_from_bbox(image->info, bbox);
+    drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
 
     return curr_net;
 }
@@ -702,7 +702,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
     if (stats == NULL) {
 	GERB_FATAL_ERROR("malloc stats failed in %s()", __FUNCTION__);
     }
-    image->drill_stats = stats;
+    image->drill_stats.reset(stats);
 
     /* Create local state variable to track photoplotter state */
     state = new_state();
@@ -897,7 +897,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		bbox->bottom = MIN(bbox->bottom, curr_net->stop_y - r);
 		bbox->top    = MAX(bbox->top,    curr_net->stop_y + r);
 
-		drill_update_image_info_min_max_from_bbox(image->info, bbox);
+		drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
 
 		curr_net->aperture_state = GERBV_APERTURE_STATE_ON;
 
@@ -1095,7 +1095,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			    _("Assuming all tool sizes are MM in file \"%s\""),
 			    fd->filename.c_str());
 
-		    stats = image->drill_stats;
+		    stats = image->drill_stats.get();
 		    for (int tool_num = TOOL_MIN; tool_num < TOOL_MAX;
 			    tool_num++) {
 			if (image->aperture[tool_num]) {
@@ -1575,7 +1575,8 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_Y = false;
     bool end_comments=false;
  
-    while (fgets(tbuf, MAXL, fd->fd) != NULL) {
+    fd->ptr = 0;
+    while (gerb_fgets(tbuf, MAXL, fd) != NULL) {
 	len = strlen(tbuf);
 	buf = tbuf;
 	/* check for comments at top of file.  */
@@ -1656,7 +1657,7 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 	}
     } /* while (fgets(buf, MAXL, fd->fd) */
 
-    rewind(fd->fd);
+    fd->ptr = 0;
     *returnFoundBinary = found_binary;
     
     /* Now form logical expression determining if this is a drill file */
@@ -1685,7 +1686,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     bool done = false;
     int temp;
     double size;
-    gerbv_drill_stats_t *stats = image->drill_stats;
+    gerbv_drill_stats_t *stats = image->drill_stats.get();
     gerbv_aperture_t *apert;
     std::string tmps;
     std::string string;
@@ -1768,7 +1769,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
     /* Set the current tool to the correct one */
     state->current_tool = tool_num;
-    apert = image->aperture[tool_num];
+    apert = image->aperture[tool_num].get();
 
     /* Check for a size definition */
     temp = gerb_fgetc(fd);
@@ -1822,8 +1823,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 				tool_num, file_line, fd->filename.c_str());
 		    }
 		} else {
-		    apert = image->aperture[tool_num] =
-						new gerbv_aperture_t{};
+		    image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>(); apert = image->aperture[tool_num].get();
 		    if (apert == NULL) {
 			GERB_FATAL_ERROR("malloc tool failed in %s()",
 					__FUNCTION__);
@@ -1841,7 +1841,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	    
 	    /* Add the tool whose definition we just found into the list
 	     * of tools for this layer used to generate statistics. */
-	    stats = image->drill_stats;
+	    stats = image->drill_stats.get();
 	    string = state->unit == GERBV_UNIT_MM ? _("mm") : _("inch");
 	    drill_stats_add_to_drill_list(stats->drill_list, 
 					  tool_num, 
@@ -1881,7 +1881,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     if (apert == NULL) {
         double dia;
 
-	apert = image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>();
+	image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>(); apert = image->aperture[tool_num].get();
 	if (apert == NULL) {
 	    GERB_FATAL_ERROR("malloc tool failed in %s()", __FUNCTION__);
 	}
@@ -1917,7 +1917,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	 * of tools for this layer used to generate statistics. */
 	if (tool_num != 0) {  /* Only add non-zero tool nums.  
 			       * Zero = unload command. */
-	    stats = image->drill_stats;
+	    stats = image->drill_stats.get();
 	    string = state->unit == GERBV_UNIT_MM ? _("mm") : _("inch");
 	    drill_stats_add_to_drill_list(stats->drill_list, 
 					  tool_num, 
@@ -1937,7 +1937,7 @@ static drill_m_code_t
 drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
 	gerbv_image_t *image, unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats;
+    gerbv_drill_stats_t *stats = image->drill_stats.get();
     drill_m_code_t m_code;
     char op[3];
 
@@ -2047,7 +2047,7 @@ static int
 drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 			gerbv_image_t *image, unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats;
+    gerbv_drill_stats_t *stats = image->drill_stats.get();
     char c, op[3];
 
     DPRINTF("    %s(): entering\n", __FUNCTION__);
@@ -2238,7 +2238,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 static int
 drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
                                      gerbv_image_t *image, unsigned int file_line) {
-  gerbv_drill_stats_t *stats = image->drill_stats;
+  gerbv_drill_stats_t *stats = image->drill_stats.get();
 
   DPRINTF("    %s(): entering\n", __FUNCTION__);
   /* The leading semicolon is already gone. */
@@ -2312,7 +2312,7 @@ static int
 drill_parse_header_is_inch(gerb_file_t *fd, drill_state_t *state,
 			gerbv_image_t *image, unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats;
+    gerbv_drill_stats_t *stats = image->drill_stats.get();
     char c;
 
     DPRINTF("    %s(): entering\n", __FUNCTION__);
@@ -2398,7 +2398,7 @@ static int
 drill_parse_header_is_ici(gerb_file_t *fd, drill_state_t *state,
 			gerbv_image_t *image, unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats;
+    gerbv_drill_stats_t *stats = image->drill_stats.get();
 
     switch (file_check_str(fd, "ICI,ON")) {
     case -1:
@@ -2433,7 +2433,7 @@ drill_parse_G_code(gerb_file_t *fd, gerbv_image_t *image, unsigned int file_line
 {
     char op[3];
     drill_g_code_t g_code;
-    gerbv_drill_stats_t *stats = image->drill_stats;
+    gerbv_drill_stats_t *stats = image->drill_stats.get();
     
     DPRINTF("---> entering %s()...\n", __FUNCTION__);
 
@@ -2524,7 +2524,7 @@ drill_parse_coordinate(gerb_file_t *fd, char firstchar,
 		       gerbv_image_t *image, drill_state_t *state,
 		       unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats;
+    gerbv_drill_stats_t *stats = image->drill_stats.get();
 
     double x = 0;
     bool found_x = false;
