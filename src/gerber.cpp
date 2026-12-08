@@ -49,8 +49,6 @@
 
 #define A2I(a,b) (((a & 0xff) << 8) + (b & 0xff))
 
-#define MAXL 200
-
 /* Local function prototypes */
 static void parse_G_code(gerb_file_t *fd, gerb_state_t *state, 
 			 gerbv_image_t *image, long int *line_num_p);
@@ -799,16 +797,43 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
 
 
 /* ------------------------------------------------------------------- */
+/*! Read the next line of the file for file-type sniffing.
+ *  Returns false at end of data.  The line is returned without its
+ *  trailing '\n' (if any); a final line without a terminator is
+ *  returned as-is, and an empty line is returned empty.
+ */
+static bool
+read_sniff_line(gerb_file_t *fd, std::string &line)
+{
+    if (fd->pos() >= fd->datalen())
+	return false;
+
+    std::size_t start = fd->pos();
+    line = fd->get_string('\n');
+    if (fd->pos() > start) {
+	fd->get();   /* consume the '\n' */
+	return true;
+    }
+
+    /* No '\n' ahead: either an empty line ("\n"), or the last line of
+     * the file runs to EOF without a terminator. */
+    int c = fd->get();
+    if (c == '\n')
+	return true;
+    fd->unget();
+    while (fd->pos() < fd->datalen())
+	line += (char) fd->get();
+    return true;
+} /* read_sniff_line */
+
+
+/* ------------------------------------------------------------------- */
 /*! Checks for signs that this is a RS-274X file
  *  Returns true if it is, false if not.
  */
 bool
 gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary) 
 {
-    char buf[MAXL];
-    int len = 0;
-    char *letter;
-    int i;
     bool found_binary = false;
     bool found_ADD = false;
     bool found_percent_cmd = false;
@@ -819,66 +844,69 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_star = false;
     bool found_X = false;
     bool found_Y = false;
+    std::string line;
+    std::size_t pos;
 
     DPRINTF("%s(%p, %p)\n", __func__, fd, returnFoundBinary);
     fd->rewind();
-    while (gerb_fgets(buf, MAXL, fd) != nullptr) {
-        DPRINTF("buf = \"%s\"\n", buf);
-	len = strlen(buf);
-    
+    while (read_sniff_line(fd, line)) {
+	DPRINTF("buf = \"%s\"\n", line.c_str());
+
 	/* First look through the file for indications of its type by
-	 * checking that file is not binary (non-printing chars and white 
+	 * checking that file is not binary (non-printing chars and white
 	 * spaces)
 	 */
-	for (i = 0; i < len; i++) {
-	    if (!isprint((int) buf[i]) && (buf[i] != '\r') && 
-		(buf[i] != '\n') && (buf[i] != '\t')) {
+	for (char c : line) {
+	    if (!isprint((int) c) && (c != '\r') &&
+		(c != '\n') && (c != '\t')) {
 		found_binary = true;
-                DPRINTF("found_binary (%d)\n", buf[i]);
+		DPRINTF("found_binary (%d)\n", c);
 	    }
 	}
-	if (strstr(buf, "%ADD")) {
+	if (line.find("%ADD") != std::string::npos) {
 	    found_ADD = true;
-            DPRINTF("found_ADD\n");
+	    DPRINTF("found_ADD\n");
 	}
-	if (strstr(buf, "%FS") ||
-	    strstr(buf, "%MO") ||
-	    strstr(buf, "%LP") ||
-	    strstr(buf, "%AM")) {
+	if (line.find("%FS") != std::string::npos ||
+	    line.find("%MO") != std::string::npos ||
+	    line.find("%LP") != std::string::npos ||
+	    line.find("%AM") != std::string::npos) {
 	    found_percent_cmd = true;
 	    DPRINTF("found_percent_cmd\n");
 	}
-	if (strstr(buf, "D00") || strstr(buf, "D0")) {
+	if (line.find("D00") != std::string::npos || line.find("D0") != std::string::npos) {
 	    found_D0 = true;
-            DPRINTF("found_D0\n");
+	    DPRINTF("found_D0\n");
 	}
-	if (strstr(buf, "D02") || strstr(buf, "D2")) {
+	if (line.find("D02") != std::string::npos || line.find("D2") != std::string::npos) {
 	    found_D2 = true;
-            DPRINTF("found_D2\n");
+	    DPRINTF("found_D2\n");
 	}
-	if (strstr(buf, "M00") || strstr(buf, "M0")) {
+	if (line.find("M00") != std::string::npos || line.find("M0") != std::string::npos) {
 	    found_M0 = true;
-            DPRINTF("found_M0\n");
+	    DPRINTF("found_M0\n");
 	}
-	if (strstr(buf, "M02") || strstr(buf, "M2")) {
+	if (line.find("M02") != std::string::npos || line.find("M2") != std::string::npos) {
 	    found_M2 = true;
-            DPRINTF("found_M2\n");
+	    DPRINTF("found_M2\n");
 	}
-	if (strstr(buf, "*")) {
+	if (line.find("*") != std::string::npos) {
 	    found_star = true;
-            DPRINTF("found_star\n");
+	    DPRINTF("found_star\n");
 	}
 	/* look for X<number> or Y<number> */
-	if ((letter = strstr(buf, "X")) != nullptr) {
-	    if (isdigit((int) letter[1])) { /* grab char after X */
+	pos = line.find('X');
+	if (pos != std::string::npos) {
+	    if (isdigit((int) line[pos + 1])) { /* grab char after X */
 		found_X = true;
-                DPRINTF("found_X\n");
+		DPRINTF("found_X\n");
 	    }
 	}
-	if ((letter = strstr(buf, "Y")) != nullptr) {
-	    if (isdigit((int) letter[1])) { /* grab char after Y */
+	pos = line.find('Y');
+	if (pos != std::string::npos) {
+	    if (isdigit((int) line[pos + 1])) { /* grab char after Y */
 		found_Y = true;
-                DPRINTF("found_Y\n");
+		DPRINTF("found_Y\n");
 	    }
 	}
     }
@@ -904,10 +932,6 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
 bool
 gerber_is_rs274d_p(gerb_file_t *fd) 
 {
-    char buf[MAXL];
-    int len = 0;
-    char *letter;
-    int i;
     bool found_binary = false;
     bool found_ADD = false;
     bool found_D0 = false;
@@ -917,49 +941,51 @@ gerber_is_rs274d_p(gerb_file_t *fd)
     bool found_star = false;
     bool found_X = false;
     bool found_Y = false;
-    
+    std::string line;
+    std::size_t pos;
+
     fd->rewind();
-    while (gerb_fgets(buf, MAXL, fd) != nullptr) {
-	len = strlen(buf);
-    
+    while (read_sniff_line(fd, line)) {
 	/* First look through the file for indications of its type */
-    
+
 	/* check that file is not binary (non-printing chars */
-	for (i = 0; i < len; i++) {
-	    if (!isprint( (int) buf[i]) && (buf[i] != '\r') && 
-		(buf[i] != '\n') && (buf[i] != '\t')) {
+	for (char c : line) {
+	    if (!isprint( (int) c) && (c != '\r') &&
+		(c != '\n') && (c != '\t')) {
 		found_binary = true;
 	    }
 	}
-	
-	if (strstr(buf, "%ADD")) {
+
+	if (line.find("%ADD") != std::string::npos) {
 	    found_ADD = true;
 	}
-	if (strstr(buf, "D00") || strstr(buf, "D0")) {
+	if (line.find("D00") != std::string::npos || line.find("D0") != std::string::npos) {
 	    found_D0 = true;
 	}
-	if (strstr(buf, "D02") || strstr(buf, "D2")) {
+	if (line.find("D02") != std::string::npos || line.find("D2") != std::string::npos) {
 	    found_D2 = true;
 	}
-	if (strstr(buf, "M00") || strstr(buf, "M0")) {
+	if (line.find("M00") != std::string::npos || line.find("M0") != std::string::npos) {
 	    found_M0 = true;
 	}
-	if (strstr(buf, "M02") || strstr(buf, "M2")) {
+	if (line.find("M02") != std::string::npos || line.find("M2") != std::string::npos) {
 	    found_M2 = true;
 	}
-	if (strstr(buf, "*")) {
+	if (line.find("*") != std::string::npos) {
 	    found_star = true;
 	}
 	/* look for X<number> or Y<number> */
-	if ((letter = strstr(buf, "X")) != nullptr) {
+	pos = line.find('X');
+	if (pos != std::string::npos) {
 	    /* grab char after X */
-	    if (isdigit( (int) letter[1])) {
+	    if (isdigit( (int) line[pos + 1])) {
 		found_X = true;
 	    }
 	}
-	if ((letter = strstr(buf, "Y")) != nullptr) {
+	pos = line.find('Y');
+	if (pos != std::string::npos) {
 	    /* grab char after Y */
-	    if (isdigit( (int) letter[1])) {
+	    if (isdigit( (int) line[pos + 1])) {
 		found_Y = true;
 	    }
 	}

@@ -405,6 +405,35 @@ pick_and_place_parse_file(gerb_file_t *fd)
 } /* pick_and_place_parse_file */
 
 
+/* Read the next line of the file for pick-and-place sniffing.
+ * Returns false at end of data.  The line is returned without its
+ * trailing '\n' (if any); a final line without a terminator is
+ * returned as-is, and an empty line is returned empty. */
+static bool
+read_sniff_line(gerb_file_t *fd, std::string &line)
+{
+    if (fd->pos() >= fd->datalen())
+	return false;
+
+    std::size_t start = fd->pos();
+    line = fd->get_string('\n');
+    if (fd->pos() > start) {
+	fd->get();   /* consume the '\n' */
+	return true;
+    }
+
+    /* No '\n' ahead: either an empty line ("\n"), or the last line of
+     * the file runs to EOF without a terminator. */
+    int c = fd->get();
+    if (c == '\n')
+	return true;
+    fd->unget();
+    while (fd->pos() < fd->datalen())
+	line += (char) fd->get();
+    return true;
+} /* read_sniff_line */
+
+
 /*	------------------------------------------------------------------
  *	pick_and_place_check_file_type
  *	------------------------------------------------------------------
@@ -417,11 +446,6 @@ pick_and_place_parse_file(gerb_file_t *fd)
 bool
 pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
 {
-    char buf[MAXL];
-    int len = 0;
-    int i;
-    char *letter;
-    char *tmp;
     bool found_binary = false;
     bool found_G54 = false;
     bool found_M0 = false;
@@ -433,79 +457,82 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_U = false;
     bool found_C = false;
     bool found_boardside = false;
+    std::string line;
+    std::size_t pos;
 
-    while (gerb_fgets(buf, MAXL, fd) != nullptr) {
-	len = strlen(buf);
-     
+    while (read_sniff_line(fd, line)) {
 	/* First look through the file for indications of its type */
-	
+
 	/* check for non-binary file */
-	for (i = 0; i < len; i++) {
-	    if (!isprint((int) buf[i]) && (buf[i] != '\r') && 
-                (buf[i] != '\n') && (buf[i] != '\t')) {
+	for (char c : line) {
+	    if (!isprint((int) c) && (c != '\r') &&
+		(c != '\n') && (c != '\t')) {
 		found_binary = true;
 	    }
 	}
-	
-	if ((tmp = strstr(buf, "G54")) && (tmp - buf < 2)) {
+
+	if ((pos = line.find("G54")) != std::string::npos && pos < 2) {
 	    found_G54 = true;
 	}
-	if ((tmp = strstr(buf, "M00")) && (tmp - buf < 2)) {
+	if ((pos = line.find("M00")) != std::string::npos && pos < 2) {
 	    found_M0 = true;
 	}
-	if ((tmp = strstr(buf, "M02")) && (tmp - buf < 2)) {
+	if ((pos = line.find("M02")) != std::string::npos && pos < 2) {
 	    found_M2 = true;
 	}
-	if ((tmp = strstr(buf, "G02")) && (tmp - buf < 2)) {
+	if ((pos = line.find("G02")) != std::string::npos && pos < 2) {
 	    found_G2 = true;
 	}
-	if ((tmp = strstr(buf, "ADD")) && (tmp - buf < 2)) {
+	if ((pos = line.find("ADD")) != std::string::npos && pos < 2) {
 	    found_ADD = true;
 	}
-	if (strstr(buf, ",")) {
+	if (line.find(",") != std::string::npos) {
 	    found_comma = true;
 	}
 	/* Semicolon can be separator too */
-	if (strstr(buf, ";")) {
+	if (line.find(";") != std::string::npos) {
 	    found_comma = true;
 	}
-	
+
 	/* Look for refdes -- This is dumb, but what else can we do? */
-	if ((letter = strstr(buf, "R")) != nullptr) {
-	    if (isdigit((int) letter[1])) { /* grab char after R */
+	pos = line.find('R');
+	if (pos != std::string::npos) {
+	    if (isdigit((int) line[pos + 1])) { /* grab char after R */
 		found_R = true;
 	    }
 	}
-	if ((letter = strstr(buf, "C")) != nullptr) {
-	    if (isdigit((int) letter[1])) { /* grab char after C */
+	pos = line.find('C');
+	if (pos != std::string::npos) {
+	    if (isdigit((int) line[pos + 1])) { /* grab char after C */
 		found_C = true;
 	    }
 	}
-	if ((letter = strstr(buf, "U")) != nullptr) {
-	    if (isdigit((int) letter[1])) { /* grab char after U */
+	pos = line.find('U');
+	if (pos != std::string::npos) {
+	    if (isdigit((int) line[pos + 1])) { /* grab char after U */
 		found_U = true;
 	    }
 	}
-	
+
 	/* Look for board side indicator since this is required
 	 * by many vendors */
-	if (strstr(buf, "top")) {
+	if (line.find("top") != std::string::npos) {
 	    found_boardside = true;
 	}
-	if (strstr(buf, "Top")) {
+	if (line.find("Top") != std::string::npos) {
 	    found_boardside = true;
 	}
-	if (strstr(buf, "TOP")) {
+	if (line.find("TOP") != std::string::npos) {
 	    found_boardside = true;
 	}
 	/* Also look for evidence of "Layer" in header.... */
-	if (strstr(buf, "ayer")) {
+	if (line.find("ayer") != std::string::npos) {
 	    found_boardside = true;
 	}
-	if (strstr(buf, "AYER")) {
+	if (line.find("AYER") != std::string::npos) {
 	    found_boardside = true;
 	}
-	
+
     }
     fd->rewind();
 

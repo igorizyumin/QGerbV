@@ -56,7 +56,6 @@
 #include "drill_stats.h"
 #include "gerber.h"
 
-#define MAXL 200
 #define DRILL_READ_DOUBLE_SIZE 32
 
 typedef enum {
@@ -1538,6 +1537,40 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 
 /* -------------------------------------------------------------- */
+/*! Read the next line of the file for drill-file sniffing.
+ *  Returns false at end of data.  The line is returned with its
+ *  trailing '\n' (if any) intact, as the old fgets() buffer had it;
+ *  a final line without a terminator is returned as-is.
+ */
+static bool
+read_sniff_line(gerb_file_t *fd, std::string &line)
+{
+    if (fd->pos() >= fd->datalen())
+	return false;
+
+    std::size_t start = fd->pos();
+    line = fd->get_string('\n');
+    if (fd->pos() > start) {
+	fd->get();       /* consume the '\n' */
+	line += '\n';    /* keep it in the inspected data, as fgets() did */
+	return true;
+    }
+
+    /* No '\n' ahead: either an empty line ("\n"), or the last line of
+     * the file runs to EOF without a terminator. */
+    int c = fd->get();
+    if (c == '\n') {
+	line += '\n';
+	return true;
+    }
+    fd->unget();
+    while (fd->pos() < fd->datalen())
+	line += (char) fd->get();
+    return true;
+} /* read_sniff_line */
+
+
+/* -------------------------------------------------------------- */
 /*
  * Checks for signs that this is a drill file
  * Returns true if it is, false if not.
@@ -1545,14 +1578,9 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 bool
 drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 {
-    char tbuf[MAXL];
-    char *buf = tbuf;
-    int len = 0;
-    char *letter;
     int ascii;
     int zero = 48; /* ascii 0 */
     int nine = 57; /* ascii 9 */
-    int i;
     bool found_binary = false;
     bool found_M48 = false;
     bool found_M30 = false;
@@ -1561,88 +1589,86 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_X = false;
     bool found_Y = false;
     bool end_comments=false;
- 
+    std::string line;
+    std::size_t pos;
+
     fd->rewind();
-    while (gerb_fgets(tbuf, MAXL, fd) != nullptr) {
-	len = strlen(tbuf);
-	buf = tbuf;
+    while (read_sniff_line(fd, line)) {
 	/* check for comments at top of file.  */
 	if(!end_comments){
-		if(strstr(buf, ";")!=nullptr){/* comments at top of file  */
-			for (i = 0; i < len-1; ++i) {
-				if (buf[i] == '\n'
-				&&  buf[i+1] != ';'
-				&&  buf[i+1] != '\r'
-				&&  buf[i+1] != '\n') {
-					end_comments = true;
-					/* Set rest of parser to end of
-					 * comments */
-					buf = &tbuf[i+1];
-					
-				}
-			}
-			if(!end_comments) {
-				continue;
-			}
+		if(line.find(';') != std::string::npos){/* comments at top of file  */
+			/* The original code scanned this line for a '\n'
+			 * followed by a character that is not ';', '\r'
+			 * or '\n', to find where the comment block ends,
+			 * and resumed parsing after it.  A single line
+			 * read can only hold a '\n' at its very end, so
+			 * that scan never matched: every line containing
+			 * ';' was skipped until the first line without
+			 * one. */
+			continue;
 		} else {
 			end_comments=true;
 		}
 	}
 
 	/* First look through the file for indications of its type */
-	len = strlen(buf);
+
 	/* check that file is not binary (non-printing chars) */
-	for (i = 0; i < len; i++) {
-	    ascii = (int) buf[i];
+	for (char c : line) {
+	    ascii = (int) c;
 	    if ((ascii > 128) || (ascii < 0)) {
 		found_binary = true;
 	    }
 	}
 
 	/* Check for M48 = start of drill header */
-	if (strstr(buf, "M48")) {
-	    found_M48 = true; 
+	if (line.find("M48") != std::string::npos) {
+	    found_M48 = true;
 	}
 
 	/* Check for M30 = end of drill program */
-	if (strstr(buf, "M30")) {
+	if (line.find("M30") != std::string::npos) {
 	    if (found_percent) {
 		found_M30 = true; /* Found M30 after % = good */
 	    }
 	}
 
 	/* Check for % on its own line at end of header */
-	if ((letter = strstr(buf, "%")) != nullptr) {
-	    if ((letter[1] ==  '\r') || (letter[1] ==  '\n')) {
+	pos = line.find('%');
+	if (pos != std::string::npos) {
+	    if ((line[pos + 1] ==  '\r') || (line[pos + 1] ==  '\n')) {
 		found_percent = true;
 	    }
 	}
 
 	/* Check for T<number> */
-	if ((letter = strstr(buf, "T")) != nullptr) {
+	pos = line.find('T');
+	if (pos != std::string::npos) {
 	    if (!found_T && (found_X || found_Y)) {
 		found_T = false;  /* Found first T after X or Y */
 	    } else {
-		if (isdigit( (int) letter[1])) { /* verify next char is digit */
+		if (isdigit( (int) line[pos + 1])) { /* verify next char is digit */
 		    found_T = true;
 		}
 	    }
 	}
 
 	/* look for X<number> or Y<number> */
-	if ((letter = strstr(buf, "X")) != nullptr) {
-	    ascii = (int) letter[1]; /* grab char after X */
+	pos = line.find('X');
+	if (pos != std::string::npos) {
+	    ascii = (int) line[pos + 1]; /* grab char after X */
 	    if ((ascii >= zero) && (ascii <= nine)) {
 		found_X = true;
 	    }
 	}
-	if ((letter = strstr(buf, "Y")) != nullptr) {
-	    ascii = (int) letter[1]; /* grab char after Y */
+	pos = line.find('Y');
+	if (pos != std::string::npos) {
+	    ascii = (int) line[pos + 1]; /* grab char after Y */
 	    if ((ascii >= zero) && (ascii <= nine)) {
 		found_Y = true;
 	    }
 	}
-    } /* while (fgets(buf, MAXL, fd->fd) */
+    } /* while (read_sniff_line(fd, line)) */
 
     fd->rewind();
     *returnFoundBinary = found_binary;
