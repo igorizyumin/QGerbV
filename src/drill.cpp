@@ -1575,7 +1575,7 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_Y = false;
     bool end_comments=false;
  
-    fd->ptr = 0;
+    fd->rewind();
     while (gerb_fgets(tbuf, MAXL, fd) != NULL) {
 	len = strlen(tbuf);
 	buf = tbuf;
@@ -1657,7 +1657,7 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 	}
     } /* while (fgets(buf, MAXL, fd->fd) */
 
-    fd->ptr = 0;
+    fd->rewind();
     *returnFoundBinary = found_binary;
     
     /* Now form logical expression determining if this is a drill file */
@@ -1700,10 +1700,10 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	    gerbv_escape_char(temp), temp);
     
     /* might be a tool tool change stop switch on/off*/
-    if((temp == 'C') && ((fd->ptr + 2) < fd->datalen)){
+    if((temp == 'C') && ((fd->pos() + 2) < fd->datalen())){
     	if(gerb_fgetc(fd) == 'S'){
     	    if (gerb_fgetc(fd) == 'T' ){
-    	  	fd->ptr -= 4;
+    	  	fd->back(4);
     	  	tmps = get_line(fd++);
     	  	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Tool change stop switch found \"%s\" "

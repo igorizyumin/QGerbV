@@ -507,7 +507,7 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
 	}
 	
     }
-    fd->ptr = 0;
+    fd->rewind();
 
     /* Now form logical expression determining if this is a pick-place file */
     *returnFoundBinary = found_binary;

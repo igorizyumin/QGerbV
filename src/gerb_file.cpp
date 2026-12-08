@@ -49,116 +49,95 @@
 #undef DPRINTF
 #define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
 
-gerb_file_t *
-gerb_fopen(char const * filename)
-{
-    DPRINTF("---> Entering gerb_fopen, filename = %s\n", filename);
-    gerb_file_t *fd = new gerb_file_t();
-
-    std::ifstream in(filename, std::ios::binary);
-    if (!in) {
-        int saved_errno = errno ? errno : ENOENT;
-        delete fd;
-        errno = saved_errno;
-        return NULL;
-    }
-    std::ostringstream content;
-    content << in.rdbuf();
-    fd->data = content.str();
-    fd->datalen = (int)fd->data.size();
-    fd->ptr = 0;
-    if (fd->data.empty()) {
-        errno = EIO;
-        delete fd;
-        return NULL;
-    }
-    fd->filename = filename;
-    DPRINTF("<--- Leaving gerb_fopen\n");
-    return fd;
-} /* gerb_fopen */
-
-
 int
-gerb_fgetc(gerb_file_t *fd)
+gerb_file_t::get(void)
 {
 
-    if (fd->ptr >= fd->datalen)
+    if (ptr >= data_.size())
 	return EOF;
 
-    return (int) fd->data[fd->ptr++];
-} /* gerb_fgetc */
+    return (int) data_[ptr++];
+} /* gerb_file_t::get */
+
+void
+gerb_file_t::unget(void)
+{
+    if (ptr)
+	ptr--;
+
+    return;
+} /* gerb_file_t::unget */
 
 /* Emulate fgets() over the in-memory buffer: reads at most size-1 chars,
  * stopping just after a '\n' (included) or at end of data, and NUL-terminates.
- * Advances fd->ptr. Returns buf, or NULL at end of data. */
+ * Advances ptr. Returns buf, or NULL at end of data. */
 char *
-gerb_fgets(char *buf, int size, gerb_file_t *fd)
+gerb_file_t::fgets(char *buf, int size)
 {
-    if (size <= 0 || fd->ptr >= fd->datalen)
+    if (size <= 0 || ptr >= data_.size())
 	return NULL;
 
-    int remaining = fd->datalen - fd->ptr;
-    int max = (remaining < size - 1) ? remaining : (size - 1);
-    const char *start = fd->data.data() + fd->ptr;
-    int i = 0;
+    std::size_t remaining = data_.size() - ptr;
+    std::size_t max = (remaining < (std::size_t) (size - 1)) ?
+	    remaining : (std::size_t) (size - 1);
+    const char *start = data_.data() + ptr;
+    std::size_t i = 0;
     while (i < max) {
 	char c = start[i];
 	i++;
 	if (c == '\n')
 	    break;
     }
-    memcpy(buf, start, (size_t) i);
+    memcpy(buf, start, i);
     buf[i] = '\0';
-    fd->ptr += i;
+    ptr += i;
     return buf;
-} /* gerb_fgets */
-
+} /* gerb_file_t::fgets */
 
 int
-gerb_fgetint(gerb_file_t *fd, int *len)
+gerb_file_t::read_int(std::size_t *len)
 {
     long int result;
     char *end;
 
-    if (fd->ptr >= fd->datalen) {
+    if (ptr >= data_.size()) {
 	if (len)
 	    *len = 0;
 	return 0;
     }
 
     errno = 0;
-    result = strtol(fd->data.data() + fd->ptr, &end, 10);
+    result = strtol(data_.data() + ptr, &end, 10);
     if (errno) {
 	GERB_COMPILE_ERROR(_("Failed to read integer"));
 	return 0;
     }
 
     if (len) {
-	*len = end - (fd->data.data() + fd->ptr);
+	*len = end - (data_.data() + ptr);
     }
 
-    fd->ptr = end - fd->data.data();
+    ptr = end - data_.data();
 
     if (len && (result < 0))
 	*len -= 1;
 
     return (int)result;
-} /* gerb_fgetint */
-
+} /* gerb_file_t::read_int */
 
 double
-gerb_fgetdouble(gerb_file_t *fd)
+gerb_file_t::read_double(void)
 {
     char *start;
-    int remaining;
+    std::size_t remaining;
     double result;
     char *end;
 
-    if (fd->ptr >= fd->datalen)
+    if (ptr >= data_.size())
 	return 0.0;
 
-    start = fd->data.data() + fd->ptr;
-    remaining = fd->datalen - fd->ptr;
+    start = data_.data() + ptr;
+    remaining = data_.size() - ptr;
 
     /* Prevent strtod from consuming hex float notation (0x.../0X...).
      * In Gerber aperture macros, x/X is the multiplication operator,
@@ -166,7 +145,7 @@ gerb_fgetdouble(gerb_file_t *fd)
      * hexadecimal floating-point literal. */
     if (remaining >= 2
 	    && start[0] == '0' && (start[1] == 'x' || start[1] == 'X')) {
-	fd->ptr += 1;
+	ptr += 1;
 	return 0.0;
     }
 
@@ -177,36 +156,93 @@ gerb_fgetdouble(gerb_file_t *fd)
 	return 0.0;
     }
 
-    fd->ptr = end - fd->data.data();
+    ptr = end - data_.data();
 
     return result;
-} /* gerb_fgetdouble */
-
+} /* gerb_file_t::read_double */
 
 std::string
-gerb_fgetstring(gerb_file_t *fd, char term)
+gerb_file_t::get_string(char term)
 {
-    std::string::size_type pos = fd->data.find(term, fd->ptr);
+    std::string::size_type pos = data_.find(term, ptr);
 
     if (pos == std::string::npos)
 	return std::string();
 
-    std::string newstr = fd->data.substr(fd->ptr, pos - fd->ptr);
-    fd->ptr = static_cast<int>(pos);
+    std::string newstr = data_.substr(ptr, pos - ptr);
+    ptr = pos;
 
     return newstr;
-} /* gerb_fgetstring */
+} /* gerb_file_t::get_string */
 
+
+/* Thin wrappers over the gerb_file_t member functions, kept so that the
+ * existing call sites in gerber.cpp/drill.cpp/amacro.cpp/pick-and-place.cpp
+ * do not need to change. */
+
+gerb_file_t *
+gerb_fopen(char const * filename)
+{
+    DPRINTF("---> Entering gerb_fopen, filename = %s\n", filename);
+
+    std::ifstream in(filename, std::ios::binary);
+    if (!in) {
+        int saved_errno = errno ? errno : ENOENT;
+        errno = saved_errno;
+        return NULL;
+    }
+    std::ostringstream content;
+    content << in.rdbuf();
+    std::string data = content.str();
+    if (data.empty()) {
+        errno = EIO;
+        return NULL;
+    }
+    gerb_file_t *fd = new gerb_file_t(std::move(data), filename);
+    DPRINTF("<--- Leaving gerb_fopen\n");
+    return fd;
+} /* gerb_fopen */
+
+
+int
+gerb_fgetc(gerb_file_t *fd)
+{
+    return fd->get();
+} /* gerb_fgetc */
+
+char *
+gerb_fgets(char *buf, int size, gerb_file_t *fd)
+{
+    return fd->fgets(buf, size);
+} /* gerb_fgets */
+
+int
+gerb_fgetint(gerb_file_t *fd, int *len)
+{
+    std::size_t slen = 0;
+    int result = fd->read_int(len ? &slen : NULL);
+    if (len)
+	*len = (int)slen;
+    return result;
+} /* gerb_fgetint */
+
+double
+gerb_fgetdouble(gerb_file_t *fd)
+{
+    return fd->read_double();
+} /* gerb_fgetdouble */
+
+std::string
+gerb_fgetstring(gerb_file_t *fd, char term)
+{
+    return fd->get_string(term);
+} /* gerb_fgetstring */
 
 void 
 gerb_ungetc(gerb_file_t *fd)
 {
-    if (fd->ptr)
-	fd->ptr--;
-
-    return;
+    fd->unget();
 } /* gerb_ungetc */
-
 
 void
 gerb_fclose(gerb_file_t *fd)

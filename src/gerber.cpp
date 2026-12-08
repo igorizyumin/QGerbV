@@ -840,7 +840,7 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_Y = false;
 
     DPRINTF("%s(%p, %p)\n", __func__, fd, returnFoundBinary);
-    fd->ptr = 0;
+    fd->rewind();
     while (gerb_fgets(buf, MAXL, fd) != NULL) {
         DPRINTF("buf = \"%s\"\n", buf);
 	len = strlen(buf);
@@ -901,7 +901,7 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
 	    }
 	}
     }
-    fd->ptr = 0;
+    fd->rewind();
    
     *returnFoundBinary = found_binary;
 
@@ -937,7 +937,7 @@ gerber_is_rs274d_p(gerb_file_t *fd)
     bool found_X = false;
     bool found_Y = false;
     
-    fd->ptr = 0;
+    fd->rewind();
     while (gerb_fgets(buf, MAXL, fd) != NULL) {
 	len = strlen(buf);
     
@@ -983,7 +983,7 @@ gerber_is_rs274d_p(gerb_file_t *fd)
 	    }
 	}
     }
-    fd->ptr = 0;
+    fd->rewind();
 
     /* Now form logical expression determining if the file is RS-274D */
     if ((found_D0 || found_D2 || found_M0 || found_M2) && 
