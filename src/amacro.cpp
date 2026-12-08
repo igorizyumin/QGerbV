@@ -131,7 +131,7 @@ parse_aperture_macro(gerb_file_t *fd)
 		amacro->program.emplace_back();
 		amacro->program.back().opcode = GERBV_OPCODE_PPUSH;
 		amacro->nuf_push++;
-		amacro->program.back().data.ival = gerb_fgetint(fd, nullptr);
+		amacro->program.back().data = gerb_fgetint(fd, nullptr);
 		comma = 0;
 	    } else {
 		equate = gerb_fgetint(fd, nullptr);
@@ -150,10 +150,10 @@ parse_aperture_macro(gerb_file_t *fd)
 		amacro->program.emplace_back();
 		if (equate) {
 		    amacro->program.back().opcode = GERBV_OPCODE_PPOP;
-		    amacro->program.back().data.ival = equate;
+		    amacro->program.back().data = equate;
 		} else {
 		    amacro->program.back().opcode = GERBV_OPCODE_PRIM;
-		    amacro->program.back().data.ival = primitive;
+		    amacro->program.back().data = primitive;
 		}
 		equate = 0;
 		primitive = 0;
@@ -251,9 +251,9 @@ parse_aperture_macro(gerb_file_t *fd)
 	    amacro->program.emplace_back();
 	    amacro->program.back().opcode = GERBV_OPCODE_PUSH;
 	    amacro->nuf_push++;
-	    amacro->program.back().data.fval = gerb_fgetdouble(fd);
+	    amacro->program.back().data = static_cast<float>(gerb_fgetdouble(fd));
 	    if (neg) 
-		amacro->program.back().data.fval = -amacro->program.back().data.fval;
+		amacro->program.back().data = -std::get<float>(amacro->program.back().data);
 	    neg = 0;
 	    comma = 0;
 	    break;
@@ -284,13 +284,13 @@ print_program(gerbv_amacro_t *amacro)
 	    printf(" NOP\n");
 	    break;
 	case GERBV_OPCODE_PUSH: 
-	    printf(" PUSH %f\n", ip.data.fval);
+	    printf(" PUSH %f\n", std::get<float>(ip.data));
 	    break;
 	case GERBV_OPCODE_PPOP:
-	    printf(" PPOP %d\n", ip.data.ival);
+	    printf(" PPOP %d\n", std::get<int>(ip.data));
 	    break;
 	case GERBV_OPCODE_PPUSH:
-	    printf(" PPUSH %d\n", ip.data.ival);
+	    printf(" PPUSH %d\n", std::get<int>(ip.data));
 	    break;
 	case GERBV_OPCODE_ADD:
 	    printf(" ADD\n");
@@ -305,7 +305,7 @@ print_program(gerbv_amacro_t *amacro)
 	    printf(" DIV\n");
 	    break;
 	case GERBV_OPCODE_PRIM:
-	    printf(" PRIM %d\n", ip.data.ival);
+	    printf(" PRIM %d\n", std::get<int>(ip.data));
 	    break;
 	default :
 	    printf("  ERROR!\n");

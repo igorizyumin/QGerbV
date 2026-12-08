@@ -75,6 +75,7 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <memory>
 #include <array>
 #include <optional>
+#include <variant>
 
 struct _cairo;
 
@@ -396,7 +397,7 @@ struct gerbv_HID_Attribute {
     gerbv_HID_Attribute_type_t type;
     int min_val, max_val;	/* for integer and real */
     gerbv_HID_Attr_Val default_val;	/* Also actual value for global attributes.  */
-    const char **enumerations;
+    std::vector<std::string> enumerations;
     int hash; /* for detecting changes. */
 };
 /* end of HID attributes from PCB */
@@ -411,10 +412,7 @@ using gerbv_error_list_t = error_list;
 
 struct instruction {
     gerbv_opcodes_t opcode;
-    union {
-	int ival;
-	float fval;
-    } data;
+    std::variant<int, float> data;
 };
 using gerbv_instruction_t = instruction;
 

@@ -193,17 +193,15 @@ enum {
     SUP_TRAIL
 };
 
-static const char *suppression_list[] = {
+static const std::vector<std::string> suppression_list{
     N_("None"),
     N_("Leading"),
-    N_("Trailing"),
-    0
+    N_("Trailing")
 };
 
-static const char *units_list[] = {
+static const std::vector<std::string> units_list{
     N_("inch"),
-    N_("mm"),
-    0
+    N_("mm")
 };
 
 enum {
@@ -219,7 +217,7 @@ enum {
 static gerbv_HID_Attribute drill_attribute_list[] = {
     /* This should be first */
   {N_("autodetect"), N_("Try to autodetect the file format"),
-   HID_Boolean, 0, 0, {1, {}, 0}, 0, 0},
+   HID_Boolean, 0, 0, {1, {}, 0}, {}, 0},
 
   {N_("zero_suppression"), N_("Zero suppression"),
    HID_Enum, 0, 0, {0, {}, 0}, suppression_list, 0},
@@ -230,7 +228,7 @@ static gerbv_HID_Attribute drill_attribute_list[] = {
   {N_("digits"), N_("Number of digits.  For trailing zero suppression,"
    " this is the number of digits before the decimal point.  "
    "Otherwise this is the number of digits after the decimal point."),
-   HID_Integer, 0, 20, {5, {}, 0}, 0, 0},
+   HID_Integer, 0, 20, {5, {}, 0}, {}, 0},
 
 #if 0
   {"tool_units", "Tool size units",

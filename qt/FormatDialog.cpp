@@ -103,8 +103,8 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
         }
         case HID_Enum: {
             auto *combo = new QComboBox(this);
-            for (int i = 0; attr.enumerations && attr.enumerations[i]; ++i) {
-                combo->addItem(QString::fromUtf8(attr.enumerations[i]));
+            for (const auto &e : attr.enumerations) {
+                combo->addItem(QString::fromUtf8(e.c_str()));
             }
             combo->setCurrentIndex((*intValues)[j]);
             connect(combo, qOverload<int>(&QComboBox::currentIndexChanged),
