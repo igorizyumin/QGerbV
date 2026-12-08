@@ -49,7 +49,7 @@ selection_remove_items_of_image (gerbv_selection_info_t *sel_info,
 {
 	auto &items = sel_info->selectedNodeArray;
 	for (unsigned int i = 0; i < items.size();) {
-		if (image == static_cast<gerbv_image_t *>(items[i].image)) {
+		if (image == items[i].image) {
 			items.erase(items.begin() + i);
 		} else {
 			i++;

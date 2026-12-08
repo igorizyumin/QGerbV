@@ -238,10 +238,6 @@ gerbv_destroy_project (gerbv_project_t *gerbvProject)
 /* ------------------------------------------------------------------ */
 gerbv_fileinfo_t::~gerbv_fileinfo()
 {
-
-	if (privateRenderData) {
-		cairo_surface_destroy ((cairo_surface_t *) privateRenderData);
-	}
 }
 
 void

@@ -117,13 +117,13 @@ gerbv_image_t::~gerbv_image()
     for (layer = image->layers; layer != NULL; ) {
     	gerbv_layer_t *tempLayer = layer;
     	
-    	layer = static_cast<gerbv_layer_t *>(layer->next);
+    	layer = layer->next;
     	delete tempLayer;
     }
     for (state = image->states; state != NULL; ) {
     	gerbv_netstate_t *tempState = state;
     	
-    	state = static_cast<gerbv_netstate_t *>(state->next);
+    	state = state->next;
     	delete tempState;
     }
 }
@@ -386,7 +386,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 			srcLayer = currentNet.layer;
 			lastLayer->next =
 				gerbv_image_duplicate_layer (currentNet.layer);
-			lastLayer = static_cast<gerbv_layer_t *>(lastLayer->next);
+			lastLayer = lastLayer->next;
 		}
 
 		/* Check for any new states and duplicate them if needed.
@@ -395,7 +395,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 			srcState = currentNet.state;
 			lastState->next =
 				gerbv_image_duplicate_state (currentNet.state);
-			lastState = static_cast<gerbv_netstate_t *>(lastState->next);
+			lastState = lastState->next;
 		}
 
 		/* Create and copy the actual net over.  The struct copy
@@ -882,8 +882,8 @@ gerbv_image::copy_image (gerbv_user_transformation_t *transform, gerbv_image_t *
     gerbv_netstate_t *lastState;
     gerbv_layer_t *lastLayer;
     
-    for (lastState = destinationImage->states; lastState->next; lastState=static_cast<gerbv_netstate_t *>(lastState->next)){}
-    for (lastLayer = destinationImage->layers; lastLayer->next; lastLayer=static_cast<gerbv_layer_t *>(lastLayer->next)){}
+    for (lastState = destinationImage->states; lastState->next; lastState=lastState->next){}
+    for (lastLayer = destinationImage->layers; lastLayer->next; lastLayer=lastLayer->next){}
     
     /* and then copy them all to the destination image, using the aperture translation table we just built */
     gerbv_image_copy_all_nets (sourceImage, destinationImage, lastLayer, lastState, transform, apertureNumberTable);

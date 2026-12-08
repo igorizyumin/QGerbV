@@ -1610,9 +1610,9 @@ void MainWindow::alignLayers(int secondToFirst)
         selection_get_item_by_index(&sel, 1)};
     gerbv_fileinfo_t *fi[2] = {
         gerbv_get_fileinfo_for_image(
-            static_cast<gerbv_image_t *>(item[0].image), m_project),
+            item[0].image, m_project),
         gerbv_get_fileinfo_for_image(
-            static_cast<gerbv_image_t *>(item[1].image), m_project)};
+            item[1].image, m_project)};
     if (!fi[0] || !fi[1] || fi[0] == fi[1]) {
         return;
     }
@@ -1620,7 +1620,7 @@ void MainWindow::alignLayers(int secondToFirst)
     double x[2] = {0, 0};
     double y[2] = {0, 0};
     for (int i = 0; i < 2; ++i) {
-        gerbv_net_t *net = static_cast<gerbv_net_t *>(item[i].net);
+        gerbv_net_t *net = item[i].net;
         switch (net->aperture_state) {
         case GERBV_APERTURE_STATE_FLASH:
             x[i] = net->stop_x;
@@ -1650,7 +1650,7 @@ void MainWindow::alignLayers(int secondToFirst)
             return;
         }
         gerbv_transform_coord_for_image(x + i, y + i,
-                                        static_cast<gerbv_image_t *>(item[i].image),
+                                        item[i].image,
                                         m_project);
     }
 
@@ -1772,7 +1772,7 @@ void MainWindow::showObjectProperties()
     for (unsigned int i = 0; i < selection_length(&sel); ++i) {
         const gerbv_selection_item_t item =
             selection_get_item_by_index(&sel, i);
-        const auto *net = static_cast<gerbv_net_t *>(item.net);
+        const auto *net = item.net;
         const bool spaced =
             net->interpolation == GERBV_INTERPOLATION_PAREA_START
             || net->aperture_state == GERBV_APERTURE_STATE_ON
@@ -1781,8 +1781,8 @@ void MainWindow::showObjectProperties()
             m_messages->appendMessage(GERBV_LOG_MESSAGE, QString());
         }
         const QStringList lines =
-            objectReport::build(static_cast<gerbv_net_t *>(item.net),
-                               static_cast<gerbv_image_t *>(item.image),
+            objectReport::build(item.net,
+                               item.image,
                                m_project, m_unit);
         for (const QString &line : lines) {
             m_messages->appendMessage(GERBV_LOG_MESSAGE, line);

@@ -397,13 +397,6 @@ typedef struct {
     int min_val, max_val;	/* for integer and real */
     gerbv_HID_Attr_Val default_val;	/* Also actual value for global attributes.  */
     const char **enumerations;
-    /* If set, this is used for global attributes (i.e. those set
-       statically with REGISTER_ATTRIBUTES below) instead of changing
-       the default_val.  Note that a HID_Mixed attribute must specify a
-       pointer to gerbv_HID_Attr_Val here, and HID_Boolean assumes this is
-       "char *" so the value should be initialized to zero, and may be
-       set to non-zero (not always one).  */
-    void *value;
     int hash; /* for detecting changes. */
 } gerbv_HID_Attribute;
 /* end of HID attributes from PCB */
@@ -576,9 +569,13 @@ typedef struct gerbv_drill_stats {
   void add_layer(struct gerbv_drill_stats *input_stats, int this_layer);
 } gerbv_drill_stats_t;
 
+/*! Forward declaration so selection items can hold image pointers
+    before gerbv_image_t itself is defined below. */
+typedef struct gerbv_image gerbv_image_t;
+
 typedef struct {
-	void* image;		/* gerbv_image_t* */
-	void* net;		/* gerbv_net_t* */
+	gerbv_image_t *image;
+	gerbv_net_t *net;
 } gerbv_selection_item_t;
 
 /*! Struct holding info about the last selection */
@@ -640,17 +637,17 @@ typedef struct {
 } gerbv_knockout_t;
  
 /*!  The structure used to keep track of RS274X layer groups */
-typedef struct {
+typedef struct gerbv_layer {
     gerbv_step_and_repeat_t stepAndRepeat; /*!< the current step and repeat group (refer to RS274X spec) */
     gerbv_knockout_t knockout; /*!< the current knockout group (refer to RS274X spec) */
     double rotation; /*!< the current rotation around the origin */
     gerbv_polarity_t polarity; /*!< the polarity of this layer */
     std::string name; /*!< the layer name (empty for none) */
-    void* next; /*!< the next layer group in the array */
+    struct gerbv_layer *next; /*!< the next layer group in the array */
 } gerbv_layer_t;
 
 /*!  The structure used to keep track of RS274X state groups */
-typedef struct {
+typedef struct gerbv_netstate {
     gerbv_axis_select_t axisSelect; /*!< the AB to XY coordinate mapping (refer to RS274X spec) */
     gerbv_mirror_state_t mirrorState; /*!< any mirroring around the X or Y axis */
     gerbv_unit_t unit; /*!< the current length unit */
@@ -659,7 +656,7 @@ typedef struct {
     double scaleA; /*!< the scale factor in the A axis (usually this is the X axis) */
     double scaleB; /*!< the scale factor in the B axis (usually this is the Y axis) */
     double rotation; /*!< per-object rotation in radians (LR command) */
-    void* next; /*!< the next state group in the array */
+    struct gerbv_netstate *next; /*!< the next state group in the array */
 } gerbv_netstate_t;
 
 /*!  The structure used to hold a geometric entity (line/polygon/etc)*/
@@ -793,7 +790,6 @@ typedef struct gerbv_fileinfo {
   gerbv_color_t color; /*!< the color to render this layer with */
   uint16_t alpha; /*!< the transparency to render this layer with */
   bool isVisible; /*!< true if this layer should be rendered with the project */
-  void* privateRenderData; /*!< private data holder for the rendering backend */
   std::string fullPathname; /*!< this full pathname to the file */
   std::string name; /*!< the name used when referring to this layer (e.g. in a layer selection menu) */
   gerbv_user_transformation_t transform; /*!< user-specified transformation for this layer (mirroring, translating, etc) */
