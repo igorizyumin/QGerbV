@@ -30,6 +30,9 @@
 #include <string.h>
 #include <ctype.h>
 
+#include <array>
+#include <cstddef>
+
 #include "gerbv.h"
 #include "gerb_file.h"
 #include "amacro.h"
@@ -40,17 +43,9 @@
 static gerbv_instruction_t *
 new_instruction(void)
 {
-    gerbv_instruction_t *instruction;
-
-    instruction = (gerbv_instruction_t *)malloc(sizeof(gerbv_instruction_t));
-    if (instruction == NULL) {
-	free(instruction);
-	return NULL;
-    }
-
-    memset(instruction, 0, sizeof(gerbv_instruction_t));
-    
-    return instruction;
+    /* Value-initialization zeroes opcode/data/next, matching the old
+     * malloc + memset. */
+    return new gerbv_instruction_t{};
 } /* new_instruction */
 
 
@@ -91,15 +86,21 @@ math_op_prec(gerbv_opcodes_t math_op)
 
 /*
  * Operations on the operator stack. The operator stack is used in the
- * "shunting yard algorithm" to achive precedence.
+ * "shunting yard algorithm" to achieve precedence.
  * Aperture macros has a very limited set of operators and matching precedence,
  * so it is solved by a small array and an index to that array.
  */
-#define MATH_OP_STACK_SIZE 2
-#define MATH_OP_PUSH(val) math_op[math_op_idx++] = val
-#define MATH_OP_POP math_op[--math_op_idx]
-#define MATH_OP_TOP (math_op_idx > 0)?math_op[math_op_idx - 1]:GERBV_OPCODE_NOP
-#define MATH_OP_EMPTY (math_op_idx == 0)
+struct MathOpStack {
+    static constexpr std::size_t capacity = 2;
+    /* Value-init == all GERBV_OPCODE_NOP (NOP == 0). */
+    std::array<gerbv_opcodes_t, capacity> ops{};
+    std::size_t idx = 0;
+
+    bool empty() const { return idx == 0; }
+    gerbv_opcodes_t top() const { return idx > 0 ? ops[idx - 1] : GERBV_OPCODE_NOP; }
+    void push(gerbv_opcodes_t op) { ops[idx++] = op; }
+    gerbv_opcodes_t pop() { return ops[--idx]; }
+};
 
 
 /*
@@ -111,16 +112,13 @@ parse_aperture_macro(gerb_file_t *fd)
     gerbv_amacro_t *amacro;
     gerbv_instruction_t *ip = NULL;
     int primitive = 0, c, found_primitive = 0;
-    gerbv_opcodes_t math_op[MATH_OP_STACK_SIZE];
-    int math_op_idx = 0;
+    MathOpStack math_ops;
     int comma = 0; /* Just read an operator (one of '*+X/) */
     int neg = 0; /* negative numbers succeding , */
     unsigned char continueLoop = 1;
     int equate = 0;
 
     amacro = new_amacro();
-
-    memset(math_op, GERBV_OPCODE_NOP, sizeof(math_op));
 
     /*
      * Get macroname
@@ -155,10 +153,10 @@ parse_aperture_macro(gerb_file_t *fd)
 	    }
 	    break;
 	case '*':
-	    while (!MATH_OP_EMPTY) {
+	    while (!math_ops.empty()) {
 		ip->next = new_instruction(); /* XXX Check return value */
 		ip = ip->next;
-		ip->opcode = MATH_OP_POP;
+		ip->opcode = math_ops.pop();
 	    }
 	    /*
 	     * Check is due to some gerber files has spurious empty lines.
@@ -189,21 +187,21 @@ parse_aperture_macro(gerb_file_t *fd)
 		found_primitive = 1;
 		break;
 	    }
-	    while (!MATH_OP_EMPTY) {
+	    while (!math_ops.empty()) {
 		ip->next = new_instruction(); /* XXX Check return value */
 		ip = ip->next;
-		ip->opcode = MATH_OP_POP;
+		ip->opcode = math_ops.pop();
 	    }
 	    comma = 1;
 	    break;
 	case '+':
-	    while ((!MATH_OP_EMPTY) &&
-		   (math_op_prec(MATH_OP_TOP) >= math_op_prec(GERBV_OPCODE_ADD))) {
+	    while (!math_ops.empty() &&
+		   (math_op_prec(math_ops.top()) >= math_op_prec(GERBV_OPCODE_ADD))) {
 		ip->next = new_instruction(); /* XXX Check return value */
 		ip = ip->next;
-		ip->opcode = MATH_OP_POP;
+		ip->opcode = math_ops.pop();
 	    }
-	    MATH_OP_PUSH(GERBV_OPCODE_ADD);
+	    math_ops.push(GERBV_OPCODE_ADD);
 	    comma = 1;
 	    break;
 	case '-':
@@ -212,33 +210,33 @@ parse_aperture_macro(gerb_file_t *fd)
 		comma = 0;
 		break;
 	    }
-	    while((!MATH_OP_EMPTY) &&
-		  (math_op_prec(MATH_OP_TOP) >= math_op_prec(GERBV_OPCODE_SUB))) {
+	    while (!math_ops.empty() &&
+		  (math_op_prec(math_ops.top()) >= math_op_prec(GERBV_OPCODE_SUB))) {
 		ip->next = new_instruction(); /* XXX Check return value */
 		ip = ip->next;
-		ip->opcode = MATH_OP_POP;
+		ip->opcode = math_ops.pop();
 	    }
-	    MATH_OP_PUSH(GERBV_OPCODE_SUB);
+	    math_ops.push(GERBV_OPCODE_SUB);
 	    break;
 	case '/':
-	    while ((!MATH_OP_EMPTY)  &&
-		   (math_op_prec(MATH_OP_TOP) >= math_op_prec(GERBV_OPCODE_DIV))) {
+	    while (!math_ops.empty()  &&
+		   (math_op_prec(math_ops.top()) >= math_op_prec(GERBV_OPCODE_DIV))) {
 		ip->next = new_instruction(); /* XXX Check return value */
 		ip = ip->next;
-		ip->opcode = MATH_OP_POP;
+		ip->opcode = math_ops.pop();
 	    }
-	    MATH_OP_PUSH(GERBV_OPCODE_DIV);
+	    math_ops.push(GERBV_OPCODE_DIV);
 	    comma = 1;
 	    break;
 	case 'X':
 	case 'x':
-	    while ((!MATH_OP_EMPTY) &&
-		   (math_op_prec(MATH_OP_TOP) >= math_op_prec(GERBV_OPCODE_MUL))) {
+	    while (!math_ops.empty() &&
+		   (math_op_prec(math_ops.top()) >= math_op_prec(GERBV_OPCODE_MUL))) {
 		ip->next = new_instruction(); /* XXX Check return value */
 		ip = ip->next;
-		ip->opcode = MATH_OP_POP;
+		ip->opcode = math_ops.pop();
 	    }
-	    MATH_OP_PUSH(GERBV_OPCODE_MUL);
+	    math_ops.push(GERBV_OPCODE_MUL);
 	    comma = 1;
 	    break;
 	case '0':
@@ -294,7 +292,7 @@ parse_aperture_macro(gerb_file_t *fd)
 	    continueLoop = 0;
 	}
     }
-    delete amacro;
+    free_amacro(amacro);
     return NULL;
 }
 
@@ -312,7 +310,7 @@ free_amacro(gerbv_amacro_t *amacro)
 	while (instr1 != NULL) {
 	    instr2 = instr1;
 	    instr1 = instr1->next;
-	    free(instr2);
+	    delete instr2;
 	    instr2 = NULL;
 	}
 
