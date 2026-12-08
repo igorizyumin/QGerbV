@@ -40,6 +40,7 @@ typedef struct file {
     int   datalen;/* Length of mmaped data ie file length */
     int   ptr;    /* Index in data where we are reading */
     std::string filename;  /* File name */
+    ~file();               /* RAII: closes fd */
 } gerb_file_t;
 
 

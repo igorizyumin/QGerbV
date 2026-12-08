@@ -79,7 +79,6 @@ gerb_fopen(char const * filename)
     fd->fileno = fileno(fd->fd);
     if (fstat(fd->fileno, &statinfo) < 0) {
 	int saved_errno = errno;
-	fclose(fd->fd);
 	delete fd;
 	errno = saved_errno;
 	return NULL;
@@ -87,7 +86,6 @@ gerb_fopen(char const * filename)
 
     DPRINTF("     Checking S_ISREG\n");
     if (!S_ISREG(statinfo.st_mode)) {
-	fclose(fd->fd);
 	delete fd;
 	errno = EISDIR;
 	return NULL;
@@ -95,7 +93,6 @@ gerb_fopen(char const * filename)
 
     DPRINTF("     Checking statinfo.st_size\n");
     if ((int)statinfo.st_size == 0) {
-	fclose(fd->fd);
 	delete fd;
 	errno = EIO; /* More compatible with the world outside Linux */
 	return NULL;
@@ -109,7 +106,6 @@ gerb_fopen(char const * filename)
 			     fd->fileno, 0);
     if (map == MAP_FAILED) {
 	int saved_errno = errno;
-	fclose(fd->fd);
 	delete fd;
 	errno = saved_errno;
 	return NULL;
@@ -128,8 +124,7 @@ gerb_fopen(char const * filename)
     fd->data.resize(fd->datalen);
     if (fread(&fd->data[0], 1, statinfo.st_size, fd->fd) != statinfo.st_size) {
 	int saved_errno = errno;
-        fclose(fd->fd);
-	delete fd;
+        delete fd;
 	errno = saved_errno;
 	return NULL;
     }
@@ -251,15 +246,17 @@ gerb_ungetc(gerb_file_t *fd)
 
 
 void
+file::~file()
+{
+    if (fd != NULL) {
+        std::fclose(fd);
+    }
+}
+
+void
 gerb_fclose(gerb_file_t *fd)
 {
-    if (fd) {
-	if (fclose(fd->fd) == EOF)
-	    GERB_FATAL_ERROR("fclose: %s", strerror(errno));
-	delete fd;
-    }
-
-    return;
+    delete fd;
 } /* gerb_fclose */
 
 
