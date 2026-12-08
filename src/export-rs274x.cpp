@@ -29,15 +29,11 @@
 
 #include "gerbv.h"
 #include "raii.h"
+#include "rounding.h"
 
 #include <math.h>
 
 #include "common.h"
-
-#undef DPRINTF
-#define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
-
-#define round(x) floor(x+0.5)
 
 void
 export_rs274x_write_macro (FILE *fd, gerbv_aperture_t *currentAperture,
@@ -250,7 +246,7 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 	if ((image->info->imageRotation != 0.0)
 	     ||  (thisTransform->rotation != 0.0))
 		fprintf(fd, "%%IR%d*%%\n",
-		        (int)round(RAD2DEG(image->info->imageRotation))%360);
+		        (int)round_half_up(RAD2DEG(image->info->imageRotation))%360);
 
 	if ((image->info->imageJustifyTypeA != GERBV_JUSTIFY_NOJUSTIFY)
 	||  (image->info->imageJustifyTypeB != GERBV_JUSTIFY_NOJUSTIFY)) {
@@ -318,12 +314,12 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 				/* see if we need to write an "aperture off" line to get
 				   the pen to the right start point */
 				if ((!insidePolygon) && (currentNet->aperture_state == GERBV_APERTURE_STATE_ON)) {
-					xVal = (long) round(currentNet->start_x * decimal_coeff);
-					yVal = (long) round(currentNet->start_y * decimal_coeff);
+					xVal = (long) round_half_up(currentNet->start_x * decimal_coeff);
+					yVal = (long) round_half_up(currentNet->start_y * decimal_coeff);
 					fprintf(fd, "G01X%07ldY%07ldD02*\n",xVal,yVal);
 				}
-				xVal = (long) round(currentNet->stop_x * decimal_coeff);
-				yVal = (long) round(currentNet->stop_y * decimal_coeff);
+				xVal = (long) round_half_up(currentNet->stop_x * decimal_coeff);
+				yVal = (long) round_half_up(currentNet->stop_y * decimal_coeff);
 				fprintf(fd, "G01X%07ldY%07ld",xVal,yVal);
 				/* and finally, write the esposure value */
 				if (currentNet->aperture_state == GERBV_APERTURE_STATE_OFF)
@@ -338,14 +334,14 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 				/* see if we need to write an "aperture off" line to get
 				   the pen to the right start point */
 				if ((!insidePolygon) && (currentNet->aperture_state == GERBV_APERTURE_STATE_ON)) {
-					xVal = (long) round(currentNet->start_x * decimal_coeff);
-					yVal = (long) round(currentNet->start_y * decimal_coeff);
+					xVal = (long) round_half_up(currentNet->start_x * decimal_coeff);
+					yVal = (long) round_half_up(currentNet->start_y * decimal_coeff);
 					fprintf(fd, "G01X%07ldY%07ldD02*\n",xVal,yVal);
 				}
-				centerX= (long) round((currentNet->cirseg->cp_x - currentNet->start_x) * decimal_coeff);
-				centerY= (long) round((currentNet->cirseg->cp_y - currentNet->start_y) * decimal_coeff);
-				endX = (long) round(currentNet->stop_x * decimal_coeff);
-				endY = (long) round(currentNet->stop_y * decimal_coeff);
+				centerX= (long) round_half_up((currentNet->cirseg->cp_x - currentNet->start_x) * decimal_coeff);
+				centerY= (long) round_half_up((currentNet->cirseg->cp_y - currentNet->start_y) * decimal_coeff);
+				endX = (long) round_half_up(currentNet->stop_x * decimal_coeff);
+				endY = (long) round_half_up(currentNet->stop_y * decimal_coeff);
 				
 				/* always use multi-quadrant, since it's much easier to export */
 				/*  and most all software should support it */

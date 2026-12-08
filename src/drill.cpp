@@ -56,10 +56,6 @@
 #include "drill_stats.h"
 #include "gerber.h"
 
-/* DEBUG printing.  #define DEBUG 1 in config.h to use this fcn. */
-#undef DPRINTF
-#define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
-
 #define MAXL 200
 #define DRILL_READ_DOUBLE_SIZE 32
 

@@ -28,15 +28,11 @@
 
 #include "gerbv.h"
 #include "raii.h"
+#include "rounding.h"
 
 #include <math.h>
 
 #include "common.h"
-
-#undef DPRINTF
-#define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
-
-#define round(x) floor(x+0.5)
 
 bool
 gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputImage,
@@ -100,15 +96,15 @@ gerbv_export_drill_file_from_image (const char *filename, gerbv_image_t *inputIm
 			switch (net.aperture_state) {
 			case GERBV_APERTURE_STATE_FLASH:
 				fprintf(fd, "X%06ldY%06ld\n",
-					(long)round(net.stop_x * 10000.0),
-					(long)round(net.stop_y * 10000.0));
+					(long)round_half_up(net.stop_x * 10000.0),
+					(long)round_half_up(net.stop_y * 10000.0));
 				break;
 			case GERBV_APERTURE_STATE_ON:	/* Cut slot */
 				fprintf(fd, "X%06ldY%06ldG85X%06ldY%06ld\n",
-					(long)round(net.start_x * 10000.0),
-					(long)round(net.start_y * 10000.0),
-					(long)round(net.stop_x * 10000.0),
-					(long)round(net.stop_y * 10000.0));
+					(long)round_half_up(net.start_x * 10000.0),
+					(long)round_half_up(net.start_y * 10000.0),
+					(long)round_half_up(net.stop_x * 10000.0),
+					(long)round_half_up(net.stop_y * 10000.0));
 				break;
 			default:
 				break;

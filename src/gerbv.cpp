@@ -64,10 +64,6 @@
 #include "pick-and-place.h"
 #include "gerb_stats.h"
 
-/* DEBUG printing.  #define DEBUG 1 in config.h to use this fcn. */
-#undef DPRINTF
-#define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
-
 /* Directory portion of a path; a bare file name yields "." (matching the
  * old g_path_get_dirname() behaviour). */
 static std::string

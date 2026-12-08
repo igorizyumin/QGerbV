@@ -87,8 +87,8 @@ ctest --test-dir build-macos-clang -C Debug             # run all 3 CTest tests
   `~gerbv_aperture`, `~gerbv_project`); `FilePtr` (`src/raii.h`) for `FILE*`. Manual
   `new`/`delete` remains for layers/states/projects/fileinfos — don't double-free when
   touching those paths.
-- **Debug logging**: `DPRINTF` is `#undef`/`#define`d per-file, guarded by `DEBUG` from the
-  generated `config.h`.
+- **Debug logging**: `DPRINTF` is defined once in `src/gerbv_log.h`, guarded by `DEBUG`
+  from the generated `config.h`.
 - **i18n**: `_()` / `N_()` from `thirdparty/gettext-support/common.h` for all user-visible
   library strings.
 - **Style**: indentation is mixed (tabs in older files like `gerber.cpp`, 4-space in newer

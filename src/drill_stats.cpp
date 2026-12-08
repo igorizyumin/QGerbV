@@ -37,10 +37,6 @@
 #include "drill_stats.h"
 #include "gerb_stats.h"
 
-#undef DPRINTF
-#define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
-
-
 /* ------------------------------------------------------- */
 /** Allocates a new drill_stats structure
    @return drill_stats pointer on success, NULL on ERROR */

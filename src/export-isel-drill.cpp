@@ -35,12 +35,8 @@
 
 #include "gerbv.h"
 #include "raii.h"
+#include "rounding.h"
 #include "common.h"
-
-/* DEBUG printing.  #define DEBUG 1 in config.h to use this fcn. */
-#undef DPRINTF
-#define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
-#define round(x) floor(x+0.5)
 
 bool
 gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *inputImage,
@@ -136,8 +132,8 @@ gerbv_export_isel_drill_file_from_image (const char *filename, gerbv_image_t *in
 			case GERBV_APERTURE_STATE_FLASH: {
 				long xVal,yVal;
 
-				xVal = (long) round(COORD2MMS(currentNet->stop_x)*1e3);
-				yVal = (long) round(COORD2MMS(currentNet->stop_y)*1e3);
+				xVal = (long) round_half_up(COORD2MMS(currentNet->stop_x)*1e3);
+				yVal = (long) round_half_up(COORD2MMS(currentNet->stop_y)*1e3);
 				fprintf(fd, "DRILL X%06ld Y%06ld\r\n",
 						xVal, yVal);
 				break;
