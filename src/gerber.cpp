@@ -151,7 +151,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
     bool foundEOF = false;
     gerbv_render_size_t boundingBoxNew = {HUGE_VAL,-HUGE_VAL,HUGE_VAL,-HUGE_VAL},
 			boundingBox = boundingBoxNew;
-    gerbv_error_list_t *error_list = stats->error_list;
+    std::vector<gerbv_error_list_t> &error_list = stats->error_list;
     long int line_num = 1;
 
     while ((read = gerb_fgetc(fd)) != EOF) {
@@ -1005,7 +1005,7 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
     int  op_int;
     gerbv_format_t *format = image->format.get();
     gerbv_stats_t *stats = image->gerbv_stats.get();
-    gerbv_error_list_t *error_list = stats->error_list;
+    std::vector<gerbv_error_list_t> &error_list = stats->error_list;
     int c;
 
     op_int=gerb_fgetint(fd, NULL);
@@ -1147,7 +1147,7 @@ parse_D_code(gerb_file_t *fd, gerb_state_t *state,
 {
     int a;
     gerbv_stats_t *stats = image->gerbv_stats.get();
-    gerbv_error_list_t *error_list = stats->error_list;
+    std::vector<gerbv_error_list_t> &error_list = stats->error_list;
 
     a = gerb_fgetint(fd, NULL);
     DPRINTF("     Found D%02d code at line %ld\n", a, *line_num_p);
@@ -1235,7 +1235,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     gerbv_aperture_t *a = NULL;
     int ano;
     double scale = 1.0;
-    gerbv_error_list_t *error_list = stats->error_list;
+    std::vector<gerbv_error_list_t> &error_list = stats->error_list;
     
     if (state->state->unit == GERBV_UNIT_MM)
     	scale = 25.4;
@@ -2331,7 +2331,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     int ano, i;
     std::string ad;
     char *token;
-    gerbv_error_list_t *error_list = image->gerbv_stats->error_list;
+    std::vector<gerbv_error_list_t> &error_list = image->gerbv_stats->error_list;
     double tempHolder;
     
     if (gerb_fgetc(fd) != 'D') {

@@ -81,16 +81,17 @@ QWidget *generalTab(const QString &summary, QTableWidget *table)
     return scrollFor(widget);
 }
 
-void fillGeneralErrors(QTableWidget *table, gerbv_error_list_t *errors,
+void fillGeneralErrors(QTableWidget *table,
+                       std::vector<gerbv_error_list_t> const &errors,
                        int layerIndex)
 {
-    for (gerbv_error_list_t *err = errors; err != nullptr; err = err->next) {
-        if (layerIndex != err->layer - 1) {
+    for (const auto &err : errors) {
+        if (layerIndex != err.layer - 1) {
             continue;
         }
-        addRow(table, {QString::number(err->layer),
-                       errorTypeString(err->type),
-                       QString::fromUtf8(err->error_text)});
+        addRow(table, {QString::number(err.layer),
+                       errorTypeString(err.type),
+                       QString::fromUtf8(err.error_text)});
     }
 }
 
@@ -120,7 +121,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         QString summary;
         if (stat->layer_count == 0) {
             summary = tr("No Gerber layers visible!");
-        } else if (stat->error_list->error_text.empty()) {
+        } else if (stat->error_list.empty()) {
             summary = tr("No errors found in %1 visible Gerber layer(s).")
                           .arg(stat->layer_count);
         } else {
@@ -140,7 +141,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                              QString::fromUtf8(file->fullPathname.c_str())});
             addRow(general, {QString::number(i + 1), tr("Bounding size"),
                              boundingSize(file->image.get(), unit)});
-            if (stat->layer_count > 0 && !stat->error_list->error_text.empty()) {
+            if (stat->layer_count > 0 && !stat->error_list.empty()) {
                 fillGeneralErrors(general, stat->error_list, i);
             }
         }
@@ -206,7 +207,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         addRow(miscTable, {tr("Unknown"), QString::number(stat->unknown)});
         tabs->addTab(scrollFor(miscTable), tr("Misc. codes"));
 
-        if (stat->aperture_list->number == -1) {
+        if (stat->aperture_list.empty()) {
             tabs->addTab(
                 generalTab(tr("No aperture definitions found in active "
                               "Gerber file(s)!"),
@@ -218,22 +219,21 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             auto *apTable =
                 makeTable({tr("Layer"), tr("D code"), tr("Aperture"),
                            tr("Param[0]"), tr("Param[1]"), tr("Param[2]")});
-            for (gerbv_aperture_list_t *ap = stat->aperture_list; ap != nullptr;
-                 ap = ap->next) {
+            for (const auto &ap : stat->aperture_list) {
                 addRow(apTable, {
-                    QString::number(ap->layer),
-                    QStringLiteral("D%1").arg(ap->number),
+                    QString::number(ap.layer),
+                    QStringLiteral("D%1").arg(ap.number),
                     QString::fromUtf8(
-                        gerbv_aperture_type_name(ap->type)),
-                    QString::number(ap->parameter[0]),
-                    QString::number(ap->parameter[1]),
-                    QString::number(ap->parameter[2]),
+                        gerbv_aperture_type_name(ap.type)),
+                    QString::number(ap.parameter[0]),
+                    QString::number(ap.parameter[1]),
+                    QString::number(ap.parameter[2]),
                 });
             }
             tabs->addTab(scrollFor(apTable), tr("Aperture definitions"));
         }
 
-        if (stat->D_code_list->number == -1) {
+        if (stat->D_code_list.empty()) {
             tabs->addTab(
                 generalTab(tr("No apertures used in Gerber file(s)!"),
                            makeTable({tr("Code"), tr("Count")})),
@@ -241,11 +241,10 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         } else {
             auto *useTable = makeTable({tr("Code"), tr("Count")});
             unsigned int total = 0;
-            for (gerbv_aperture_list_t *ap = stat->D_code_list;
-                 ap != nullptr; ap = ap->next) {
-                addRow(useTable, {QStringLiteral("D%1").arg(ap->number),
-                                  QString::number(ap->count)});
-                total += ap->count;
+            for (const auto &ap : stat->D_code_list) {
+                addRow(useTable, {QStringLiteral("D%1").arg(ap.number),
+                                  QString::number(ap.count)});
+                total += ap.count;
             }
             addRow(useTable, {tr("Total"), QString::number(total)});
             tabs->addTab(scrollFor(useTable), tr("Aperture usage"));
@@ -266,7 +265,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
     QString summary;
     if (stat->layer_count == 0) {
         summary = tr("No drill layers visible!");
-    } else if (stat->error_list->error_text.empty()) {
+    } else if (stat->error_list.empty()) {
         summary = tr("No errors found in %1 visible drill layer(s).")
                       .arg(stat->layer_count);
     } else {
@@ -285,7 +284,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                          QString::fromUtf8(file->fullPathname.c_str())});
         addRow(general, {QString::number(i + 1), tr("Bounding size"),
                          boundingSize(file->image.get(), unit)});
-        if (stat->layer_count > 0 && !stat->error_list->error_text.empty()) {
+        if (stat->layer_count > 0 && !stat->error_list.empty()) {
             fillGeneralErrors(general, stat->error_list, i);
         }
     }
@@ -350,16 +349,12 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
 
     auto *usageTable =
         makeTable({tr("Drill no."), tr("Dia."), tr("Units"), tr("Count")});
-    for (gerbv_drill_list_t *drill = stat->drill_list; drill != nullptr;
-         drill = drill->next) {
-        if (drill->drill_num == -1) {
-            break;
-        }
+    for (const auto &drill : stat->drill_list) {
         addRow(usageTable, {
-            QString::number(drill->drill_num),
-            QString::number(drill->drill_size),
-            QString::fromUtf8(drill->drill_unit.c_str()),
-            QString::number(drill->drill_count),
+            QString::number(drill.drill_num),
+            QString::number(drill.drill_size),
+            QString::fromUtf8(drill.drill_unit.c_str()),
+            QString::number(drill.drill_count),
         });
     }
     tabs->addTab(scrollFor(usageTable), tr("Drill usage"));

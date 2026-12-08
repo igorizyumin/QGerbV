@@ -47,56 +47,7 @@
 gerbv_drill_stats_t *
 gerbv_drill_stats_new(void) {
 
-    gerbv_drill_stats_t *stats;
-    gerbv_drill_list_t *drill_list;
-    gerbv_error_list_t *error_list;
-
-    /* Allocate space for new stats struct. */
-    stats = new gerbv_drill_stats_t();
-
-    /* Initialize drill list */
-    drill_list = gerbv_drill_stats_new_drill_list();
-    if (drill_list == NULL)
-        GERB_FATAL_ERROR("malloc drill_list failed in %s()", __FUNCTION__);
-    stats->drill_list = (gerbv_drill_list_t *) drill_list;
-
-    /* Initialize error list */
-    error_list = gerbv_drill_stats_new_error_list();
-    if (error_list == NULL)
-        GERB_FATAL_ERROR("malloc error_list failed in %s()", __FUNCTION__);
-    stats->error_list = (gerbv_error_list_t *) error_list;
-
-    return stats;
-}
-
-void
-gerbv_drill_destroy_error_list (gerbv_error_list_t *errorList) {
-	gerbv_error_list_t *nextError=errorList,*tempError;
-	
-	while (nextError) {
-		tempError = nextError->next;
-
-		delete nextError;
-		nextError = tempError;
-	}
-}
-
-void
-gerbv_drill_destroy_drill_list (gerbv_drill_list_t *apertureList) {
-	gerbv_drill_list_t *nextAperture=apertureList,*tempAperture;
-	
-	while (nextAperture) {
-		tempAperture = nextAperture->next;
-
-		delete nextAperture;
-		nextAperture = tempAperture;
-	}
-}
-
-gerbv_drill_stats_t::~gerbv_drill_stats()
-{
-	gerbv_drill_destroy_error_list (error_list);
-	gerbv_drill_destroy_drill_list (drill_list);
+    return new gerbv_drill_stats_t();
 }
 
 void
@@ -111,8 +62,6 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 		      int this_layer) {
     gerbv_drill_stats_t *const accum_stats = this;
 
-    gerbv_drill_list_t *drill;
-    gerbv_error_list_t *error;
     std::string tmps, tmps2;
 
     DPRINTF("--->  Entering gerbv_drill_stats_add_layer ..... \n");
@@ -162,32 +111,29 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
     accum_stats->R += input_stats->R;
 
     /* ==== Now deal with the drill list ==== */
-    for (drill = input_stats->drill_list;
-         drill != NULL;
-	 drill = drill->next) {
+    for (const auto &drill : input_stats->drill_list) {
 	DPRINTF("   In gerbv_drill_stats_add_layer, adding drill_num = %d to list\n",
-		drill->drill_num);
+		drill.drill_num);
 	/* First add this input drill to the accumulated list.
 	 * Drills already in accum list will not be added. */
 	drill_stats_add_to_drill_list(accum_stats->drill_list,
-		 		      drill->drill_num, 
-				      drill->drill_size,
-				      drill->drill_unit.c_str());
+		 		      drill.drill_num, 
+				      drill.drill_size,
+				      drill.drill_unit.c_str());
 
 	/* Now add count of input drill to accum list */
 	DPRINTF("   adding count %d of drills for drill %d\n", 
-		drill->drill_count, drill->drill_num);
+		drill.drill_count, drill.drill_num);
 	drill_stats_add_to_drill_counter(accum_stats->drill_list,
-					 drill->drill_num,
-					 drill->drill_count);
-	accum_stats->total_count += drill->drill_count;
+					 drill.drill_num,
+					 drill.drill_count);
+	accum_stats->total_count += drill.drill_count;
     }
 
     /* ==== Now deal with the error list ==== */
-    for (error = input_stats->error_list; error != NULL; error = error->next) {
-	if (!error->error_text.empty())
-	    gerbv_stats_printf(accum_stats->error_list, error->type,
-		    this_layer, "%s", error->error_text.c_str());
+    for (const auto &error : input_stats->error_list) {
+	gerbv_stats_printf(accum_stats->error_list, error.type,
+		    this_layer, "%s", error.error_text.c_str());
     }
 
     /* ==== Now deal with the misc header stuff ==== */
@@ -212,13 +158,9 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 	accum_stats->detect = tmps;
     }
 
-    for (error = input_stats->error_list;
-         error != NULL;
-	 error = error->next) {
-	if (!error->error_text.empty()) {
-	    gerbv_stats_printf(accum_stats->error_list, error->type,
-			    this_layer, "%s", error->error_text.c_str());
-	}
+    for (const auto &error : input_stats->error_list) {
+	gerbv_stats_printf(accum_stats->error_list, error.type,
+			    this_layer, "%s", error.error_text.c_str());
     }
 
 
@@ -230,11 +172,10 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 
 /* ------------------------------------------------------- */
 bool
-drill_stats_in_drill_list(gerbv_drill_list_t *drill_list_in,
+drill_stats_in_drill_list(std::vector<gerbv_drill_list_t> &drill_list_in,
 			  int drill_num_in) {
-    gerbv_drill_list_t *drill;
-    for(drill = drill_list_in; drill != NULL; drill = drill->next) {
-	if (drill_num_in == drill->drill_num) {
+    for (const auto &drill : drill_list_in) {
+	if (drill_num_in == drill.drill_num) {
 	    return true;
 	}
     }
@@ -243,74 +184,38 @@ drill_stats_in_drill_list(gerbv_drill_list_t *drill_list_in,
 }
 
 /* ------------------------------------------------------- */
-gerbv_drill_list_t *
-gerbv_drill_stats_new_drill_list() {
-    gerbv_drill_list_t *drill_list;
-
-    /* Allocate space for new drill_list struct. */
-    drill_list = new gerbv_drill_list_t;
-
-    drill_list->drill_count = 0;
-    drill_list->drill_num = -1; /* default val */
-    drill_list->drill_size = 0.0;
-    drill_list->next = NULL;
-    return drill_list;
-} 
-
-
-/* ------------------------------------------------------- */
 void
-drill_stats_add_to_drill_list(gerbv_drill_list_t *drill_list_in, 
+drill_stats_add_to_drill_list(std::vector<gerbv_drill_list_t> &drill_list_in, 
 			      int drill_num_in, double drill_size_in,
 			      const char *drill_unit_in) {
 
-    gerbv_drill_list_t *drill_list_new;
-    gerbv_drill_list_t *drill;
-    gerbv_drill_list_t *drill_last = NULL;
-
-    DPRINTF("%s(%p, %d, %g, \"%s\")\n", __FUNCTION__, drill_list_in, drill_num_in,
+    DPRINTF("%s(%d, %g, \"%s\")\n", __FUNCTION__, drill_num_in,
 	     drill_size_in, drill_unit_in);
 
-    DPRINTF("   ---> Entering drill_stats_add_to_drill_list, first drill_num in list = %d ...\n", 
-	    drill_list_in->drill_num);
+    DPRINTF("   ---> Entering drill_stats_add_to_drill_list, %zu drills in list ...\n", 
+	    drill_list_in.size());
 
-    /* First check for empty list.  If empty, then just add this drill */
-    if (drill_list_in->drill_num == -1) {
-	DPRINTF("    .... In drill_stats_add_to_drill_list, adding first drill, no %d\n", 
-		drill_num_in);
-	drill_list_in->drill_num = drill_num_in;
-	drill_list_in->drill_size = drill_size_in;
-	drill_list_in->drill_count = 0;
-	drill_list_in->drill_unit = drill_unit_in;
-	drill_list_in->next = NULL;
-	return;
-    }
-    /* Else check to see if this drill is already in the list */
-    for(drill = drill_list_in; 
-	drill != NULL; 
-	drill = (gerbv_drill_list_t *) drill->next) {
+    /* Check to see if this drill is already in the list */
+    for (const auto &drill : drill_list_in) {
 	DPRINTF("checking this drill_num %d against that in list %d.\n", 
-		drill_num_in, drill->drill_num);
-	if (drill_num_in == drill->drill_num) {
+		drill_num_in, drill.drill_num);
+	if (drill_num_in == drill.drill_num) {
 	    DPRINTF("   .... In drill_stats_add_to_drill_list, drill no %d already in list\n", 
 		    drill_num_in);
 	    return;  /* Found it in list, so return */
 	}
-	drill_last = drill;
     }
 
-    /* Now allocate space for new drill list element */
-    drill_list_new = new gerbv_drill_list_t;
-
-    /* Now set various parameters based upon calling args */
+    /* This drill is not in the list yet.  Allocate space for a new
+     * drill list element and set its parameters based upon args */
     DPRINTF("    .... In drill_stats_add_to_drill_list, adding new drill, no %d\n", 
 	    drill_num_in);
-    drill_list_new->drill_num = drill_num_in;
-    drill_list_new->drill_size = drill_size_in;
-    drill_list_new->drill_count = 0;
-    drill_list_new->drill_unit = drill_unit_in;
-    drill_list_new->next = NULL;
-    drill_last->next = drill_list_new;
+    gerbv_drill_list_t drill_list_new;
+    drill_list_new.drill_num = drill_num_in;
+    drill_list_new.drill_size = drill_size_in;
+    drill_list_new.drill_count = 0;
+    drill_list_new.drill_unit = drill_unit_in;
+    drill_list_in.push_back(drill_list_new);
 
     DPRINTF("   <---- ... leaving drill_stats_add_to_drill_list.\n");
     return;
@@ -318,25 +223,21 @@ drill_stats_add_to_drill_list(gerbv_drill_list_t *drill_list_in,
 
 /* ------------------------------------------------------- */
 void
-drill_stats_modify_drill_list(gerbv_drill_list_t *drill_list_in, 
+drill_stats_modify_drill_list(std::vector<gerbv_drill_list_t> &drill_list_in, 
 			      int drill_num_in, double drill_size_in,
 			      const char *drill_unit_in) {
 
-    gerbv_drill_list_t *drill;
-
-    DPRINTF("   ---> Entering drill_stats_modify_drill_list, first drill_num in list = %d ...\n", 
-	    drill_list_in->drill_num);
+    DPRINTF("   ---> Entering drill_stats_modify_drill_list, %zu drills in list ...\n", 
+	    drill_list_in.size());
 
     /* Look for this drill num in list */
-    for(drill = drill_list_in; 
-	drill != NULL; 
-	drill = (gerbv_drill_list_t *) drill->next) {
+    for (auto &drill : drill_list_in) {
 	DPRINTF("checking this drill_num %d against that in list %d.\n", 
-		drill_num_in, drill->drill_num);
-	if (drill_num_in == drill->drill_num) {
+		drill_num_in, drill.drill_num);
+	if (drill_num_in == drill.drill_num) {
 	    DPRINTF("   .... Found it, now update it ....\n");
-	    drill->drill_size = drill_size_in;
-	    drill->drill_unit = drill_unit_in;
+	    drill.drill_size = drill_size_in;
+	    drill.drill_unit = drill_unit_in;
 	    DPRINTF("   <---- ... Modified drill.  leaving drill_stats_modify_drill_list.\n");
 	    return;
 	}
@@ -347,17 +248,16 @@ drill_stats_modify_drill_list(gerbv_drill_list_t *drill_list_in,
 
 /* ------------------------------------------------------- */
 void
-drill_stats_increment_drill_counter(gerbv_drill_list_t *drill_list_in, 
+drill_stats_increment_drill_counter(std::vector<gerbv_drill_list_t> &drill_list_in, 
 				    int drill_num_in) {
 
     DPRINTF("   ----> Entering drill_stats_increment_drill_counter......\n");
     /* First check to see if this drill is already in the list */
-    gerbv_drill_list_t *drill;
-    for(drill = drill_list_in; drill != NULL; drill = drill->next) {
-	if (drill_num_in == drill->drill_num) {
-	    drill->drill_count++;
+    for (auto &drill : drill_list_in) {
+	if (drill_num_in == drill.drill_num) {
+	    drill.drill_count++;
 	    DPRINTF("         .... incrementing drill count.  drill_num = %d, drill_count = %d.\n",
-		    drill_list_in->drill_num, drill->drill_count);
+		    drill_num_in, drill.drill_count);
 	    DPRINTF("   <---- .... Leaving drill_stats_increment_drill_counter after incrementing counter.\n");
 	    return;
 	}
@@ -368,15 +268,14 @@ drill_stats_increment_drill_counter(gerbv_drill_list_t *drill_list_in,
 
 /* ------------------------------------------------------- */
 void
-drill_stats_add_to_drill_counter(gerbv_drill_list_t *drill_list_in, 
+drill_stats_add_to_drill_counter(std::vector<gerbv_drill_list_t> &drill_list_in, 
 				 int drill_num_in, 
 				 int increment) {
 
-    gerbv_drill_list_t *drill;
-    for(drill = drill_list_in; drill != NULL; drill = drill->next) {
-	if (drill_num_in == drill->drill_num) {
+    for (auto &drill : drill_list_in) {
+	if (drill_num_in == drill.drill_num) {
 	    DPRINTF("    In drill_stats_add_to_drill_counter, adding increment = %d drills to drill list\n", increment);
-	    drill->drill_count += increment;
+	    drill.drill_count += increment;
 	    return;
 	}
     }
@@ -384,23 +283,10 @@ drill_stats_add_to_drill_counter(gerbv_drill_list_t *drill_list_in,
 
 
 /* ------------------------------------------------------- */
-gerbv_error_list_t *
-gerbv_drill_stats_new_error_list() {
-    gerbv_error_list_t *error_list;
-
-    /* Allocate space for new error_list struct. */
-    error_list = new gerbv_error_list_t;
-
-    error_list->layer = -1;
-    error_list->next = NULL;
-    return error_list;
-} 
-
-/* ------------------------------------------------------- */
 /** Add statistic message for drill layer.
  * It is recommend to use gerbv_stats_printf() instead of this function. */
 void
-drill_stats_add_error(gerbv_error_list_t *error_list_in, 
+drill_stats_add_error(std::vector<gerbv_error_list_t> &error_list_in,
 		      int layer, const char *error_text,
 		      gerbv_message_type_t type)
 {

@@ -45,66 +45,7 @@
 gerbv_stats_t *
 gerbv_stats_new(void) {
 
-    gerbv_stats_t *stats;
-    gerbv_error_list_t *error_list;
-    gerbv_aperture_list_t *aperture_list;
-    gerbv_aperture_list_t *D_code_list;
-
-    /* Malloc space for new stats struct.  Return NULL if error. */
-    if (NULL == (stats = new gerbv_stats_t{})) {
-        return NULL;
-    }
-
-    /* Initialize error list */
-    error_list = gerbv_stats_new_error_list();
-    if (error_list == NULL)
-        GERB_FATAL_ERROR("malloc error_list failed in %s()", __FUNCTION__);
-    stats->error_list = (gerbv_error_list_t *) error_list;
-
-    /* Initialize aperture list */
-    aperture_list = gerbv_stats_new_aperture_list();
-    if (aperture_list == NULL)
-        GERB_FATAL_ERROR("malloc aperture_list failed in %s()", __FUNCTION__);
-    stats->aperture_list = (gerbv_aperture_list_t *) aperture_list;
-
-    /* Initialize D codes list */
-    D_code_list = gerbv_stats_new_aperture_list();
-    if (D_code_list == NULL)
-        GERB_FATAL_ERROR("malloc D_code_list failed in %s()", __FUNCTION__);
-    stats->D_code_list = (gerbv_aperture_list_t *) D_code_list;
-
-    return stats;
-}
-
-void
-gerbv_destroy_error_list (gerbv_error_list_t *errorList) {
-	gerbv_error_list_t *nextError=errorList,*tempError;
-	
-	while (nextError) {
-		tempError = nextError->next;
-
-		delete nextError;
-		nextError = tempError;
-	}
-}
-
-void
-gerbv_destroy_aperture_list (gerbv_aperture_list_t *apertureList) {
-	gerbv_aperture_list_t *nextAperture=apertureList,*tempAperture;
-	
-	while (nextAperture) {
-		tempAperture = nextAperture->next;
-		delete nextAperture;
-		nextAperture = tempAperture;
-	}
-}
-
-/* ------------------------------------------------------- */
-gerbv_stats_t::~gerbv_stats()
-{
-	gerbv_destroy_error_list (error_list);
-	gerbv_destroy_aperture_list (aperture_list);
-	gerbv_destroy_aperture_list (D_code_list);
+    return new gerbv_stats_t{};
 }
 
 void
@@ -127,10 +68,6 @@ gerbv_stats_t::add_layer(gerbv_stats_t *input_stats,
     gerbv_stats_t *const accum_stats = this;
     
     DPRINTF("---> Entering gerbv_stats_add_layer ... \n");
-
-    gerbv_error_list_t *error;
-    gerbv_aperture_list_t *aperture;
-    gerbv_aperture_list_t *D_code;
 
     accum_stats->layer_count++;
     accum_stats->G0 += input_stats->G0;
@@ -157,21 +94,17 @@ gerbv_stats_t::add_layer(gerbv_stats_t *input_stats,
     accum_stats->D2 += input_stats->D2;
     accum_stats->D3 += input_stats->D3;
     /* Create list of user-defined D codes from aperture list */
-    for (D_code = input_stats->D_code_list;
-         D_code != NULL;
-         D_code = D_code->next) {
-        if (D_code->number != -1) {
+    for (const auto &D_code : input_stats->D_code_list) {
 	  DPRINTF("     .... In gerbv_stats_add_layer, D code section, adding number = %d to accum_stats D list ...\n",
-		  D_code->number);
+		  D_code.number);
 	  gerbv_stats_add_to_D_list(accum_stats->D_code_list,
-				   D_code->number);
+				   D_code.number);
 	  DPRINTF("     .... In gerbv_stats_add_layer, D code section, calling increment_D_count with count %d ...\n", 
-		  D_code->count);
+		  D_code.count);
 	  gerbv_stats_increment_D_list_count(accum_stats->D_code_list,
-					    D_code->number,
-					    D_code->count,
+					    D_code.number,
+					    D_code.count,
 					    accum_stats->error_list);
-      }
     }
     accum_stats->D_unknown += input_stats->D_unknown;
     accum_stats->D_error += input_stats->D_error;
@@ -190,28 +123,20 @@ gerbv_stats_t::add_layer(gerbv_stats_t *input_stats,
     accum_stats->unknown += input_stats->unknown;
 
     /* ==== Now deal with the error list ==== */
-    for (error = input_stats->error_list;
-         error != NULL;
-         error = error->next) {
-        if (!error->error_text.empty()) {
-            gerbv_stats_add_error(accum_stats->error_list,
-                                  this_layer,
-                                  error->error_text.c_str(),
-                                  error->type);
-        }
+    for (const auto &error : input_stats->error_list) {
+        gerbv_stats_add_error(accum_stats->error_list,
+                              this_layer,
+                              error.error_text.c_str(),
+                              error.type);
     }
 
     /* ==== Now deal with the aperture list ==== */
-    for (aperture = input_stats->aperture_list;
-         aperture != NULL;
-         aperture = aperture->next) {
-        if (aperture->number != -1) {
-            gerbv_stats_add_aperture(accum_stats->aperture_list,
+    for (auto &aperture : input_stats->aperture_list) {
+        gerbv_stats_add_aperture(accum_stats->aperture_list,
 				    this_layer,
-				    aperture->number,
-				    aperture->type,
-				    aperture->parameter);
-        }
+				    aperture.number,
+				    aperture.type,
+				    aperture.parameter);
     }
 
     DPRINTF("<---- .... Leaving gerbv_stats_add_layer. \n");
@@ -220,20 +145,8 @@ gerbv_stats_t::add_layer(gerbv_stats_t *input_stats,
 }
 
 /* ------------------------------------------------------- */
-gerbv_error_list_t *
-gerbv_stats_new_error_list() {
-    gerbv_error_list_t *error_list;
-
-    error_list = new gerbv_error_list_t;
-
-    error_list->layer = -1;
-    error_list->next = NULL;
-    return error_list;
-}
-
-/* ------------------------------------------------------- */
 void
-gerbv_stats_printf(gerbv_error_list_t *list, gerbv_message_type_t type,
+gerbv_stats_printf(std::vector<gerbv_error_list_t> &list, gerbv_message_type_t type,
 			int layer, const char *text, ...)
 {
     std::string str;
@@ -306,13 +219,9 @@ gerbv_escape_char_return_int(char c)
 
 /* ------------------------------------------------------- */
 void
-gerbv_stats_add_error(gerbv_error_list_t *error_list_in,
+gerbv_stats_add_error(std::vector<gerbv_error_list_t> &error_list_in,
                       int layer, const char *error_text,
                       gerbv_message_type_t type) {
-
-    gerbv_error_list_t *error_list_new;
-    gerbv_error_list_t *error_last = NULL;
-    gerbv_error_list_t *error;
 
     /* Replace embedded error messages */
     switch (type) {
@@ -330,121 +239,50 @@ gerbv_stats_add_error(gerbv_error_list_t *error_list_in,
             break;
     }
 
-    /* First handle case where this is the first list element */
-    if (error_list_in->error_text.empty()) {
-        error_list_in->layer = layer;
-        error_list_in->error_text = error_text;
-        error_list_in->type = type;
-        error_list_in->next = NULL;
-        return;
-    }
-
     /* Next check to see if this error is already in the list */
-    for(error = error_list_in; error != NULL; error = error->next) {
-        if ((error->error_text == error_text) &&
-            (error->layer == layer) ) {
+    for (const auto &error : error_list_in) {
+        if ((error.error_text == error_text) &&
+            (error.layer == layer)) {
             return;  /* This error text is already in the error list */
         }
-        error_last = error;  /* point to last element in error list */
     }
+
     /* This error text is unique.  Therefore, add it to the list */
-
-    /* Now allocate space for new error list element */
-    error_list_new = new gerbv_error_list_t;
-
-    /* Set member elements */
-    error_list_new->layer = layer;
-    error_list_new->error_text = error_text;
-    error_list_new->type = type;
-    error_list_new->next = NULL;
-    error_last->next = error_list_new;
+    error_list_in.push_back(gerbv_error_list_t{layer, error_text, type});
 
     return;
 }
 
 /* ------------------------------------------------------- */
-gerbv_aperture_list_t *
-gerbv_stats_new_aperture_list() {
-    gerbv_aperture_list_t *aperture_list;
-    int i;
-
-    DPRINTF("Mallocing new gerb aperture list\n");
-    /* Malloc space for new aperture_list struct.  Return NULL if error. */
-    if (NULL == (aperture_list = new gerbv_aperture_list_t)) {
-        DPRINTF("malloc new gerb aperture list failed in %s()\n", __FUNCTION__);
-        return NULL;
-    }
-
-    DPRINTF("   Placing values in certain structs.\n");
-    aperture_list->number = -1;
-    aperture_list->count = 0;
-    aperture_list->type = GERBV_APTYPE_NONE;
-    for (i = 0; i<5; i++) {
-	aperture_list->parameter[i] = 0.0;
-    }
-    aperture_list->next = NULL;
-    return aperture_list;
-}
-
-
-/* ------------------------------------------------------- */
 void
-gerbv_stats_add_aperture(gerbv_aperture_list_t *aperture_list_in,
+gerbv_stats_add_aperture(std::vector<gerbv_aperture_list_t> &aperture_list_in,
 			int layer, int number, gerbv_aperture_type_t type,
 			double parameter[5]) {
 
-    gerbv_aperture_list_t *aperture_list_new;
-    gerbv_aperture_list_t *aperture_last = NULL;
-    gerbv_aperture_list_t *aperture;
-    int i;
-
     DPRINTF("   --->  Entering gerbv_stats_add_aperture ....\n"); 
 
-    /* First handle case where this is the first list element */
-    if (aperture_list_in->number == -1) {
-	DPRINTF("     .... Adding first aperture to aperture list ... \n"); 
-	DPRINTF("     .... Aperture type = %d ... \n", type); 
-        aperture_list_in->number = number;
-        aperture_list_in->type = type;
-	aperture_list_in->layer = layer;
-	for(i=0; i<5; i++) { 
-	    aperture_list_in->parameter[i] = parameter[i];
-	}
-        aperture_list_in->next = NULL;
-	DPRINTF("   <---  .... Leaving gerbv_stats_add_aperture.\n"); 
-        return;
-    }
-
     /* Next check to see if this aperture is already in the list */
-    for(aperture = aperture_list_in; 
-	aperture != NULL; 
-	aperture = aperture->next) {
-        if ((aperture->number == number) &&
-            (aperture->layer == layer) ) {
+    for (const auto &aperture : aperture_list_in) {
+        if ((aperture.number == number) &&
+            (aperture.layer == layer)) {
 	  DPRINTF("     .... This aperture is already in the list ... \n"); 
 	    DPRINTF("   <---  .... Leaving gerbv_stats_add_aperture.\n"); 
             return;  
         }
-        aperture_last = aperture;  /* point to last element in list */
     }
     /* This aperture number is unique.  Therefore, add it to the list */
     DPRINTF("     .... Adding another aperture to list ... \n"); 
     DPRINTF("     .... Aperture type = %d ... \n", type); 
 	
-    /* Now malloc space for new aperture list element */
-    if (NULL == (aperture_list_new = new gerbv_aperture_list_t)) {
-        GERB_FATAL_ERROR("malloc aperture_list failed in %s()", __FUNCTION__);
-    }
-
     /* Set member elements */
-    aperture_list_new->layer = layer;
-    aperture_list_new->number = number;
-    aperture_list_new->type = type;
-    aperture_list_new->next = NULL;
-    for(i=0; i<5; i++) { 
-	aperture_list_new->parameter[i] = parameter[i];
+    gerbv_aperture_list_t aperture_list_new = {};
+    aperture_list_new.layer = layer;
+    aperture_list_new.number = number;
+    aperture_list_new.type = type;
+    for(int i=0; i<5; i++) { 
+	aperture_list_new.parameter[i] = parameter[i];
     }
-    aperture_last->next = aperture_list_new;
+    aperture_list_in.push_back(aperture_list_new);
 
     DPRINTF("   <---  .... Leaving gerbv_stats_add_aperture.\n"); 
 
@@ -453,51 +291,28 @@ gerbv_stats_add_aperture(gerbv_aperture_list_t *aperture_list_in,
 
 /* ------------------------------------------------------- */
 void
-gerbv_stats_add_to_D_list(gerbv_aperture_list_t *D_list_in,
+gerbv_stats_add_to_D_list(std::vector<gerbv_aperture_list_t> &D_list_in,
 			 int number) {
-  
-  gerbv_aperture_list_t *D_list;
-  gerbv_aperture_list_t *D_list_last=NULL;
-  gerbv_aperture_list_t *D_list_new;
 
     DPRINTF("   ----> Entering add_to_D_list, numbr = %d\n", number);
 
-    /* First handle case where this is the first list element */
-    if (D_list_in->number == -1) {
-	DPRINTF("     .... Adding first D code to D code list ... \n"); 
-	DPRINTF("     .... Aperture number = %d ... \n", number); 
-        D_list_in->number = number;
-	D_list_in->count = 0;
-        D_list_in->next = NULL;
-	DPRINTF("   <---  .... Leaving add_to_D_list.\n"); 
-        return;
-    }
-
     /* Look to see if this is already in list */
-    for(D_list = D_list_in; 
-	D_list != NULL; 
-	D_list = D_list->next) {
-        if (D_list->number == number) {
+    for (const auto &D_list : D_list_in) {
+        if (D_list.number == number) {
   	    DPRINTF("    .... Found in D list .... \n");
 	    DPRINTF("   <---  .... Leaving add_to_D_list.\n"); 
             return;  
         }
-        D_list_last = D_list;  /* point to last element in list */
     }
 
     /* This aperture number is unique.  Therefore, add it to the list */
     DPRINTF("     .... Adding another D code to D code list ... \n"); 
 	
-    /* Malloc space for new aperture list element */
-    if (NULL == (D_list_new = new gerbv_aperture_list_t)) {
-        GERB_FATAL_ERROR("malloc D_list failed in %s()", __FUNCTION__);
-    }
-
     /* Set member elements */
-    D_list_new->number = number;
-    D_list_new->count = 0;
-    D_list_new->next = NULL;
-    D_list_last->next = D_list_new;
+    gerbv_aperture_list_t D_list_new = {};
+    D_list_new.number = number;
+    D_list_new.count = 0;
+    D_list_in.push_back(D_list_new);
 
     DPRINTF("   <---  .... Leaving add_to_D_list.\n"); 
 
@@ -506,23 +321,19 @@ gerbv_stats_add_to_D_list(gerbv_aperture_list_t *D_list_in,
 
 /* ------------------------------------------------------- */
 int 
-gerbv_stats_increment_D_list_count(gerbv_aperture_list_t *D_list_in,
+gerbv_stats_increment_D_list_count(std::vector<gerbv_aperture_list_t> &D_list_in,
 				    int number, 
 				    int count,
-				    gerbv_error_list_t *error) {
-  
-    gerbv_aperture_list_t *D_list;
+				    std::vector<gerbv_error_list_t> &error) {  
 
     DPRINTF("   Entering inc_D_list_count, code = D%d, input count to add = %d\n", number, count);
 
     /* Find D code in list and increment it */
-    for(D_list = D_list_in; 
-	D_list != NULL; 
-	D_list = D_list->next) {
-        if (D_list->number == number) {
-	    DPRINTF("    old count = %d\n", D_list->count);
-	    D_list->count += count;  /* Add to this aperture count, then return */
-	    DPRINTF("    updated count = %d\n", D_list->count);
+    for (auto &D_list : D_list_in) {
+        if (D_list.number == number) {
+	    DPRINTF("    old count = %d\n", D_list.count);
+	    D_list.count += count;  /* Add to this aperture count, then return */
+	    DPRINTF("    updated count = %d\n", D_list.count);
             return 0;  /* Return 0 for success */  
         }
     }

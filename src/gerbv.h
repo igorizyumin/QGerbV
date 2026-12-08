@@ -407,12 +407,11 @@ typedef struct {
 } gerbv_HID_Attribute;
 /* end of HID attributes from PCB */
 
-/*! A linked list of errors found in the files */   
+/*! A list of errors found in the files */
 typedef struct error_list {
     int layer;
     std::string error_text;
     gerbv_message_type_t type;
-    struct error_list *next;
 } gerbv_error_list_t;
 
 typedef struct instruction {
@@ -445,7 +444,7 @@ typedef struct gerbv_aperture {
   ~gerbv_aperture();
 } gerbv_aperture_t;
 
-/* the gerb_aperture_list is used to keep track of 
+/* the gerb_aperture_list is used to keep track of
  * apertures used in stats reporting */
 typedef struct gerbv_aperture_list {
     int number;
@@ -453,14 +452,13 @@ typedef struct gerbv_aperture_list {
     int count;
     gerbv_aperture_type_t type;
     double parameter[5];
-    struct gerbv_aperture_list *next;
 } gerbv_aperture_list_t;
 
 /*! Contains statistics on the various codes used in a RS274X file */
 typedef struct gerbv_stats {
-    gerbv_error_list_t *error_list;
-    gerbv_aperture_list_t *aperture_list;
-    gerbv_aperture_list_t *D_code_list;
+    std::vector<gerbv_error_list_t> error_list;
+    std::vector<gerbv_aperture_list_t> aperture_list;
+    std::vector<gerbv_aperture_list_t> D_code_list;
 
     int layer_count;
     int G0;
@@ -504,25 +502,23 @@ typedef struct gerbv_stats {
     int star;
     int unknown;
 
-  ~gerbv_stats();
   void add_layer(struct gerbv_stats *input_stats, int this_layer);
 } gerbv_stats_t;
 
-/*! Linked list of drills found in active layers.  Used in reporting statistics */
+/*! List of drills found in active layers.  Used in reporting statistics */
 typedef struct drill_list {
     int drill_num;
     double drill_size;
     std::string drill_unit;
     int drill_count;
-    struct drill_list *next;
 } gerbv_drill_list_t;
 
 /*! Struct holding statistics of drill commands used.  Used in reporting statistics */
 typedef struct gerbv_drill_stats {
     int layer_count;
     
-    gerbv_error_list_t *error_list;
-    gerbv_drill_list_t *drill_list;
+    std::vector<gerbv_error_list_t> error_list;
+    std::vector<gerbv_drill_list_t> drill_list;
     int comment;
     int F;
 
@@ -572,7 +568,6 @@ typedef struct gerbv_drill_stats {
 
     std::string detect;
 
-  ~gerbv_drill_stats();
   void add_layer(struct gerbv_drill_stats *input_stats, int this_layer);
 } gerbv_drill_stats_t;
 
