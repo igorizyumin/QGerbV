@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <math.h>  /* ceil(), atan2() */
 #include <cfloat>  /* DBL_MIN */
+#include <span>
 
 #ifdef HAVE_STRING_H
 # include <string.h>
@@ -358,12 +359,11 @@ draw_update_macro_exposure (cairo_t *cairoTarget, cairo_operator_t clearOperator
 
 static int
 gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
-	cairo_operator_t darkOperator, gerbv_simplified_amacro_t *s,
+	cairo_operator_t darkOperator, std::span<gerbv_simplified_amacro_t const> s,
 	int usesClearPrimitive, double pixelWidth, enum draw_mode drawMode,
 	gerbv_selection_info_t *selectionInfo,
 	gerbv_image_t *image, struct gerbv_net *net)
 {
-	gerbv_simplified_amacro_t *ls = s;
 	bool doVectorExportFix;
 	double bg_r, bg_g, bg_b; /* Background color */
 	int ret = 1;
@@ -391,7 +391,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 	if (usesClearPrimitive)
 		cairo_push_group (cairoTarget);
 
-	while (ls != NULL) {
+	for (const gerbv_simplified_amacro_t &ls : s) {
 		/* 
 		 * This handles the exposure thing in the aperture macro
 		 * The exposure is always the first element on stack independent
@@ -401,21 +401,21 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 		cairo_new_path(cairoTarget);
 
 		DPRINTF("\t%s(): drawing %s\n", __FUNCTION__,
-				gerbv_aperture_type_name(ls->type));
+				gerbv_aperture_type_name(ls.type));
 
-		switch (ls->type) {
+		switch (ls.type) {
 
 		case GERBV_APTYPE_MACRO_CIRCLE:
 			draw_update_macro_exposure (cairoTarget,
 					clearOperator, darkOperator,
-					ls->parameter[CIRCLE_EXPOSURE]);
+					ls.parameter[CIRCLE_EXPOSURE]);
 			cairo_rotate (cairoTarget, DEG2RAD(
-					ls->parameter[CIRCLE_ROTATION]));
+					ls.parameter[CIRCLE_ROTATION]));
 			cairo_translate (cairoTarget,
-					ls->parameter[CIRCLE_CENTER_X],
-					ls->parameter[CIRCLE_CENTER_Y]);
+					ls.parameter[CIRCLE_CENTER_X],
+					ls.parameter[CIRCLE_CENTER_Y]);
 			gerbv_draw_circle (cairoTarget,
-					ls->parameter[CIRCLE_DIAMETER]);
+					ls.parameter[CIRCLE_DIAMETER]);
 
 			if (doVectorExportFix
 			&& CAIRO_OPERATOR_CLEAR ==
@@ -441,21 +441,21 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 		case GERBV_APTYPE_MACRO_OUTLINE:
 			draw_update_macro_exposure (cairoTarget,
 					clearOperator, darkOperator,
-					ls->parameter[OUTLINE_EXPOSURE]);
-			cairo_rotate (cairoTarget, DEG2RAD(ls->parameter[
-					OUTLINE_ROTATION_IDX(ls->parameter)]));
+					ls.parameter[OUTLINE_EXPOSURE]);
+			cairo_rotate (cairoTarget, DEG2RAD(ls.parameter[
+					OUTLINE_ROTATION_IDX(ls.parameter)]));
 			cairo_move_to (cairoTarget,
-					ls->parameter[OUTLINE_FIRST_X],
-					ls->parameter[OUTLINE_FIRST_Y]);
+					ls.parameter[OUTLINE_FIRST_X],
+					ls.parameter[OUTLINE_FIRST_Y]);
 
 			for (int point = 1; point < 
-					1 + (int)ls->parameter[
+					1 + (int)ls.parameter[
 						OUTLINE_NUMBER_OF_POINTS];
 								point++) {
 				cairo_line_to (cairoTarget,
-					ls->parameter[OUTLINE_X_IDX_OF_POINT(
+					ls.parameter[OUTLINE_X_IDX_OF_POINT(
 								point)],
-					ls->parameter[OUTLINE_Y_IDX_OF_POINT(
+					ls.parameter[OUTLINE_Y_IDX_OF_POINT(
 								point)]);
 			}
 
@@ -487,14 +487,14 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 		case GERBV_APTYPE_MACRO_POLYGON:
 			draw_update_macro_exposure (cairoTarget,
 					clearOperator, darkOperator,
-					ls->parameter[POLYGON_EXPOSURE]);
+					ls.parameter[POLYGON_EXPOSURE]);
 			cairo_translate (cairoTarget,
-					ls->parameter[POLYGON_CENTER_X],
-					ls->parameter[POLYGON_CENTER_Y]);
+					ls.parameter[POLYGON_CENTER_X],
+					ls.parameter[POLYGON_CENTER_Y]);
 			gerbv_draw_polygon(cairoTarget,
-					ls->parameter[POLYGON_DIAMETER],
-					ls->parameter[POLYGON_NUMBER_OF_POINTS],
-					ls->parameter[POLYGON_ROTATION]);
+					ls.parameter[POLYGON_DIAMETER],
+					ls.parameter[POLYGON_NUMBER_OF_POINTS],
+					ls.parameter[POLYGON_ROTATION]);
 
 			if (doVectorExportFix
 			&& CAIRO_OPERATOR_CLEAR ==
@@ -521,16 +521,16 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 			double diameter, diameterDifference, crosshairRadius;
 
 			cairo_translate (cairoTarget,
-					ls->parameter[MOIRE_CENTER_X],
-					ls->parameter[MOIRE_CENTER_Y]);
+					ls.parameter[MOIRE_CENTER_X],
+					ls.parameter[MOIRE_CENTER_Y]);
 			cairo_rotate (cairoTarget,
-					DEG2RAD(ls->parameter[MOIRE_ROTATION]));
-			diameter = ls->parameter[MOIRE_OUTSIDE_DIAMETER]
-				 - ls->parameter[MOIRE_CIRCLE_THICKNESS];
-			diameterDifference = 2*(ls->parameter[MOIRE_GAP_WIDTH]
-				+ ls->parameter[MOIRE_CIRCLE_THICKNESS]);
+					DEG2RAD(ls.parameter[MOIRE_ROTATION]));
+			diameter = ls.parameter[MOIRE_OUTSIDE_DIAMETER]
+				 - ls.parameter[MOIRE_CIRCLE_THICKNESS];
+			diameterDifference = 2*(ls.parameter[MOIRE_GAP_WIDTH]
+				+ ls.parameter[MOIRE_CIRCLE_THICKNESS]);
 			cairo_set_line_width (cairoTarget,
-					ls->parameter[MOIRE_CIRCLE_THICKNESS]);
+					ls.parameter[MOIRE_CIRCLE_THICKNESS]);
 
 			if (doVectorExportFix
 			&& CAIRO_OPERATOR_CLEAR ==
@@ -542,7 +542,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 						CAIRO_OPERATOR_OVER);
 			}
 
-			for (int circle = 0; circle < (int)ls->parameter[
+			for (int circle = 0; circle < (int)ls.parameter[
 					MOIRE_NUMBER_OF_CIRCLES]; circle++) {
 				double dia =
 					diameter - diameterDifference * circle;
@@ -551,7 +551,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 					GERB_COMPILE_WARNING (_("Ignoring %s "
 						"with non positive diameter"),
 						gerbv_aperture_type_name (
-								ls->type));
+								ls.type));
 					continue;
 				}
 
@@ -562,9 +562,9 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 
 
 			cairo_set_line_width (cairoTarget,
-				ls->parameter[MOIRE_CROSSHAIR_THICKNESS]);
+				ls.parameter[MOIRE_CROSSHAIR_THICKNESS]);
 			crosshairRadius =
-				ls->parameter[MOIRE_CROSSHAIR_LENGTH] / 2.0;
+				ls.parameter[MOIRE_CROSSHAIR_LENGTH] / 2.0;
 			cairo_move_to (cairoTarget, -crosshairRadius, 0);
 			cairo_line_to (cairoTarget, crosshairRadius, 0);
 			cairo_move_to (cairoTarget, 0, -crosshairRadius);
@@ -585,17 +585,17 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 			double startAngle1, startAngle2, endAngle1, endAngle2;
 
 			cairo_translate (cairoTarget,
-					ls->parameter[THERMAL_CENTER_X],
-					ls->parameter[THERMAL_CENTER_Y]);
+					ls.parameter[THERMAL_CENTER_X],
+					ls.parameter[THERMAL_CENTER_Y]);
 			cairo_rotate (cairoTarget,
-				DEG2RAD(ls->parameter[THERMAL_ROTATION]));
+				DEG2RAD(ls.parameter[THERMAL_ROTATION]));
 			startAngle1 = asin (
-				ls->parameter[THERMAL_CROSSHAIR_THICKNESS]/
-				ls->parameter[THERMAL_INSIDE_DIAMETER]);
+				ls.parameter[THERMAL_CROSSHAIR_THICKNESS]/
+				ls.parameter[THERMAL_INSIDE_DIAMETER]);
 			endAngle1 = M_PI_2 - startAngle1;
 			endAngle2 = asin (
-				ls->parameter[THERMAL_CROSSHAIR_THICKNESS]/
-				ls->parameter[THERMAL_OUTSIDE_DIAMETER]);
+				ls.parameter[THERMAL_CROSSHAIR_THICKNESS]/
+				ls.parameter[THERMAL_OUTSIDE_DIAMETER]);
 			startAngle2 = M_PI_2 - endAngle2;
 
 			if (doVectorExportFix
@@ -616,11 +616,11 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 
 			for (int i = 0; i < 4; i++) {
 				cairo_arc (cairoTarget, 0, 0,
-						ls->parameter[
+						ls.parameter[
 						THERMAL_INSIDE_DIAMETER]/2.0,
 						startAngle1, endAngle1);
 				cairo_arc_negative (cairoTarget, 0, 0,
-						ls->parameter[
+						ls.parameter[
 						THERMAL_OUTSIDE_DIAMETER]/2.0,
 						startAngle2, endAngle2);
 				draw_fill (cairoTarget,
@@ -634,19 +634,19 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 		case GERBV_APTYPE_MACRO_LINE20:
 			draw_update_macro_exposure (cairoTarget,
 					clearOperator, darkOperator,
-					ls->parameter[LINE20_EXPOSURE]);
+					ls.parameter[LINE20_EXPOSURE]);
 			cairo_set_line_width (cairoTarget,
-					MAX(ls->parameter[LINE20_LINE_WIDTH],
+					MAX(ls.parameter[LINE20_LINE_WIDTH],
 						pixelWidth));
 			cairo_set_line_cap (cairoTarget, CAIRO_LINE_CAP_BUTT);
 			cairo_rotate (cairoTarget, DEG2RAD(
-					ls->parameter[LINE20_ROTATION]));
+					ls.parameter[LINE20_ROTATION]));
 			cairo_move_to (cairoTarget,
-					ls->parameter[LINE20_START_X],
-					ls->parameter[LINE20_START_Y]);
+					ls.parameter[LINE20_START_X],
+					ls.parameter[LINE20_START_Y]);
 			cairo_line_to (cairoTarget,
-					ls->parameter[LINE20_END_X],
-					ls->parameter[LINE20_END_Y]);
+					ls.parameter[LINE20_END_X],
+					ls.parameter[LINE20_END_Y]);
 
 			if (doVectorExportFix
 			&& CAIRO_OPERATOR_CLEAR ==
@@ -672,20 +672,20 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 		case GERBV_APTYPE_MACRO_LINE21:
 			draw_update_macro_exposure (cairoTarget,
 					clearOperator, darkOperator,
-					ls->parameter[LINE21_EXPOSURE]);
+					ls.parameter[LINE21_EXPOSURE]);
 			cairo_rotate (cairoTarget, DEG2RAD(
-					ls->parameter[LINE21_ROTATION]));
+					ls.parameter[LINE21_ROTATION]));
 			cairo_translate (cairoTarget,
-					ls->parameter[LINE21_CENTER_X],
-					ls->parameter[LINE21_CENTER_Y]);
+					ls.parameter[LINE21_CENTER_X],
+					ls.parameter[LINE21_CENTER_Y]);
 			cairo_rectangle (cairoTarget,
-					-MAX(ls->parameter[LINE21_WIDTH]/2.0,
+					-MAX(ls.parameter[LINE21_WIDTH]/2.0,
 						pixelWidth),
-					-MAX(ls->parameter[LINE21_HEIGHT]/2.0,
+					-MAX(ls.parameter[LINE21_HEIGHT]/2.0,
 						pixelWidth),
-					MAX(ls->parameter[LINE21_WIDTH],
+					MAX(ls.parameter[LINE21_WIDTH],
 						pixelWidth),
-					MAX(ls->parameter[LINE21_HEIGHT],
+					MAX(ls.parameter[LINE21_HEIGHT],
 						pixelWidth));
 			if (doVectorExportFix
 			&& CAIRO_OPERATOR_CLEAR ==
@@ -711,16 +711,16 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 		case GERBV_APTYPE_MACRO_LINE22:
 			draw_update_macro_exposure (cairoTarget,
 					clearOperator, darkOperator,
-					ls->parameter[LINE22_EXPOSURE]);
+					ls.parameter[LINE22_EXPOSURE]);
 			cairo_rotate (cairoTarget, DEG2RAD(
-					ls->parameter[LINE22_ROTATION]));
+					ls.parameter[LINE22_ROTATION]));
 			cairo_translate (cairoTarget,
-					ls->parameter[LINE22_LOWER_LEFT_X],
-					ls->parameter[LINE22_LOWER_LEFT_Y]);
+					ls.parameter[LINE22_LOWER_LEFT_X],
+					ls.parameter[LINE22_LOWER_LEFT_Y]);
 			cairo_rectangle (cairoTarget, 0, 0,
-					MAX(ls->parameter[LINE22_WIDTH],
+					MAX(ls.parameter[LINE22_WIDTH],
 						pixelWidth),
-					MAX(ls->parameter[LINE22_HEIGHT],
+					MAX(ls.parameter[LINE22_HEIGHT],
 						pixelWidth));
 
 			if (doVectorExportFix
@@ -746,12 +746,11 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 
 		default:
 			GERB_COMPILE_WARNING(_("Unknown macro type: %s"),
-					gerbv_aperture_type_name(ls->type));
+					gerbv_aperture_type_name(ls.type));
 			ret = 0;
 		}
 
 		cairo_restore (cairoTarget);
-		ls = ls->next;
 	}
 
 	if (usesClearPrimitive) {

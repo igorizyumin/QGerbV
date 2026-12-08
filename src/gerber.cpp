@@ -556,27 +556,26 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		   and calculate the true bounding box */
 		if ((image->aperture[curr_net->aperture] != nullptr) &&
 		    (image->aperture[curr_net->aperture]->type == GERBV_APTYPE_MACRO)) {
-		    gerbv_simplified_amacro_t *ls = image->aperture[curr_net->aperture]->simplified;
-	      
-		    while (ls != NULL) {
+		    for (const gerbv_simplified_amacro_t &ls :
+			    image->aperture[curr_net->aperture]->simplified) {
 			double offsetx = 0, offsety = 0, widthx = 0, widthy = 0;
 			bool calculatedAlready = false;
 			
-			if (ls->type == GERBV_APTYPE_MACRO_CIRCLE) {
-			    offsetx=ls->parameter[CIRCLE_CENTER_X];
-			    offsety=ls->parameter[CIRCLE_CENTER_Y];
+			if (ls.type == GERBV_APTYPE_MACRO_CIRCLE) {
+			    offsetx=ls.parameter[CIRCLE_CENTER_X];
+			    offsety=ls.parameter[CIRCLE_CENTER_Y];
 			    gerbv_rotate_coord(&offsetx, &offsety,
-				DEG2RAD(ls->parameter[CIRCLE_ROTATION]));
-			    widthx=widthy=ls->parameter[CIRCLE_DIAMETER];
-			} else if (ls->type == GERBV_APTYPE_MACRO_OUTLINE) {
+				DEG2RAD(ls.parameter[CIRCLE_ROTATION]));
+			    widthx=widthy=ls.parameter[CIRCLE_DIAMETER];
+			} else if (ls.type == GERBV_APTYPE_MACRO_OUTLINE) {
 			    int pointCounter,numberOfPoints;
-			    double rotation = DEG2RAD(ls->parameter[
-				OUTLINE_ROTATION_IDX(ls->parameter)]);
-			    numberOfPoints = ls->parameter[OUTLINE_NUMBER_OF_POINTS] + 1;
+			    double rotation = DEG2RAD(ls.parameter[
+				OUTLINE_ROTATION_IDX(ls.parameter)]);
+			    numberOfPoints = ls.parameter[OUTLINE_NUMBER_OF_POINTS] + 1;
 
 			    for (pointCounter = 0; pointCounter < numberOfPoints; pointCounter++) {
-				double px = ls->parameter[OUTLINE_X_IDX_OF_POINT(pointCounter)];
-				double py = ls->parameter[OUTLINE_Y_IDX_OF_POINT(pointCounter)];
+				double px = ls.parameter[OUTLINE_X_IDX_OF_POINT(pointCounter)];
+				double py = ls.parameter[OUTLINE_Y_IDX_OF_POINT(pointCounter)];
 				gerbv_rotate_coord(&px, &py, rotation);
 				gerber_update_min_and_max (&boundingBox,
 							   curr_net->stop_x + px,
@@ -584,33 +583,33 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 							   0,0,0,0);
 			    }
 			    calculatedAlready = true;
-			} else if (ls->type == GERBV_APTYPE_MACRO_POLYGON) {
-			    offsetx = ls->parameter[POLYGON_CENTER_X];
-			    offsety = ls->parameter[POLYGON_CENTER_Y];
+			} else if (ls.type == GERBV_APTYPE_MACRO_POLYGON) {
+			    offsetx = ls.parameter[POLYGON_CENTER_X];
+			    offsety = ls.parameter[POLYGON_CENTER_Y];
 			    gerbv_rotate_coord(&offsetx, &offsety,
-				DEG2RAD(ls->parameter[POLYGON_ROTATION]));
-			    widthx = widthy = ls->parameter[POLYGON_DIAMETER];
-			} else if (ls->type == GERBV_APTYPE_MACRO_MOIRE) {
-			    offsetx = ls->parameter[MOIRE_CENTER_X];
-			    offsety = ls->parameter[MOIRE_CENTER_Y];
+				DEG2RAD(ls.parameter[POLYGON_ROTATION]));
+			    widthx = widthy = ls.parameter[POLYGON_DIAMETER];
+			} else if (ls.type == GERBV_APTYPE_MACRO_MOIRE) {
+			    offsetx = ls.parameter[MOIRE_CENTER_X];
+			    offsety = ls.parameter[MOIRE_CENTER_Y];
 			    gerbv_rotate_coord(&offsetx, &offsety,
-				DEG2RAD(ls->parameter[MOIRE_ROTATION]));
-			    widthx = widthy = ls->parameter[MOIRE_OUTSIDE_DIAMETER];
-			} else if (ls->type == GERBV_APTYPE_MACRO_THERMAL) {
-			    offsetx = ls->parameter[THERMAL_CENTER_X];
-			    offsety = ls->parameter[THERMAL_CENTER_Y];
+				DEG2RAD(ls.parameter[MOIRE_ROTATION]));
+			    widthx = widthy = ls.parameter[MOIRE_OUTSIDE_DIAMETER];
+			} else if (ls.type == GERBV_APTYPE_MACRO_THERMAL) {
+			    offsetx = ls.parameter[THERMAL_CENTER_X];
+			    offsety = ls.parameter[THERMAL_CENTER_Y];
 			    gerbv_rotate_coord(&offsetx, &offsety,
-				DEG2RAD(ls->parameter[THERMAL_ROTATION]));
-			    widthx = widthy = ls->parameter[THERMAL_OUTSIDE_DIAMETER];
-			} else if (ls->type == GERBV_APTYPE_MACRO_LINE20) {
-			    double rotation = DEG2RAD(ls->parameter[LINE20_ROTATION]);
-			    double sx = ls->parameter[LINE20_START_X];
-			    double sy = ls->parameter[LINE20_START_Y];
-			    double ex = ls->parameter[LINE20_END_X];
-			    double ey = ls->parameter[LINE20_END_Y];
+				DEG2RAD(ls.parameter[THERMAL_ROTATION]));
+			    widthx = widthy = ls.parameter[THERMAL_OUTSIDE_DIAMETER];
+			} else if (ls.type == GERBV_APTYPE_MACRO_LINE20) {
+			    double rotation = DEG2RAD(ls.parameter[LINE20_ROTATION]);
+			    double sx = ls.parameter[LINE20_START_X];
+			    double sy = ls.parameter[LINE20_START_Y];
+			    double ex = ls.parameter[LINE20_END_X];
+			    double ey = ls.parameter[LINE20_END_Y];
 			    gerbv_rotate_coord(&sx, &sy, rotation);
 			    gerbv_rotate_coord(&ex, &ey, rotation);
-			    widthx = widthy = ls->parameter[LINE20_LINE_WIDTH];
+			    widthx = widthy = ls.parameter[LINE20_LINE_WIDTH];
 			    gerber_update_min_and_max (&boundingBox,
 						       curr_net->stop_x + sx,
 						       curr_net->stop_y + sy,
@@ -620,24 +619,24 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 						       curr_net->stop_y + ey,
 						       widthx/2,widthx/2,widthy/2,widthy/2);
 			    calculatedAlready = true;
-			} else if (ls->type == GERBV_APTYPE_MACRO_LINE21) {
-			    double largestDimension = hypot(ls->parameter[LINE21_WIDTH],
-							     ls->parameter[LINE21_HEIGHT]);
-			    offsetx = ls->parameter[LINE21_CENTER_X];
-			    offsety = ls->parameter[LINE21_CENTER_Y];
+			} else if (ls.type == GERBV_APTYPE_MACRO_LINE21) {
+			    double largestDimension = hypot(ls.parameter[LINE21_WIDTH],
+							     ls.parameter[LINE21_HEIGHT]);
+			    offsetx = ls.parameter[LINE21_CENTER_X];
+			    offsety = ls.parameter[LINE21_CENTER_Y];
 			    gerbv_rotate_coord(&offsetx, &offsety,
-				DEG2RAD(ls->parameter[LINE21_ROTATION]));
+				DEG2RAD(ls.parameter[LINE21_ROTATION]));
 			    widthx = widthy = largestDimension;
-			} else if (ls->type == GERBV_APTYPE_MACRO_LINE22) {
-			    double largestDimension = hypot(ls->parameter[LINE22_WIDTH],
-							     ls->parameter[LINE22_HEIGHT]);
+			} else if (ls.type == GERBV_APTYPE_MACRO_LINE22) {
+			    double largestDimension = hypot(ls.parameter[LINE22_WIDTH],
+							     ls.parameter[LINE22_HEIGHT]);
 
-			    offsetx = ls->parameter[LINE22_LOWER_LEFT_X] +
-	      			ls->parameter[LINE22_WIDTH]/2;
-			    offsety = ls->parameter[LINE22_LOWER_LEFT_Y] +
-	      			ls->parameter[LINE22_HEIGHT]/2;
+			    offsetx = ls.parameter[LINE22_LOWER_LEFT_X] +
+	      			ls.parameter[LINE22_WIDTH]/2;
+			    offsety = ls.parameter[LINE22_LOWER_LEFT_Y] +
+	      			ls.parameter[LINE22_HEIGHT]/2;
 			    gerbv_rotate_coord(&offsetx, &offsety,
-				DEG2RAD(ls->parameter[LINE22_ROTATION]));
+				DEG2RAD(ls.parameter[LINE22_ROTATION]));
 			    widthx = widthy=largestDimension;
 			}
 	      	
@@ -647,7 +646,6 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 						       curr_net->stop_y + offsety, 
 						       widthx/2,widthx/2,widthy/2,widthy/2);
 			}
-	    		ls = ls->next;
 		    }
 		} else {
 		    if (image->aperture[curr_net->aperture] != nullptr) {
@@ -2054,7 +2052,6 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
     double *lp; /* Local copy of parameters */
     double tmp[2] = {0.0, 0.0};
     gerbv_aperture_type_t type = GERBV_APTYPE_NONE;
-    gerbv_simplified_amacro_t *sam;
 
     if (aperture == NULL)
 	GERB_FATAL_ERROR(_("aperture NULL in simplify aperture macro"));
@@ -2211,10 +2208,10 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 * Create struct for simplified aperture macro and
 		 * start filling in the blanks.
 		 */
-		sam = new gerbv_simplified_amacro_t;
-		sam->type = type;
-		sam->next = NULL;
-		memset(sam->parameter, 0, 
+		aperture->simplified.emplace_back();
+		gerbv_simplified_amacro_t &sam = aperture->simplified.back();
+		sam.type = type;
+		memset(sam.parameter, 0,
 		       sizeof(double) * APERTURE_PARAMETERS_MAX);
 
 		/* CVE-2021-40400
@@ -2228,87 +2225,72 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		/* Don't read beyond what was actually pushed for this
 		 * primitive.  The Gerber spec allows trailing optional
 		 * parameters (e.g. circle rotation) to be omitted;
-		 * sam->parameter is already zeroed so omitted values
+		 * sam.parameter is already zeroed so omitted values
 		 * default to 0. */
 		if (nuf_parameters > s->sp)
 			nuf_parameters = s->sp;
-		memcpy(sam->parameter, s->stack,
+		memcpy(sam.parameter, s->stack,
 		       sizeof(double) *  nuf_parameters);
 		
 		/* convert any mm values to inches */
 		switch (type) {
 		    case GERBV_APTYPE_MACRO_CIRCLE:
-			if (fabs(sam->parameter[0]) < 0.001)
+			if (fabs(sam.parameter[0]) < 0.001)
 			    clearOperatorUsed = true;
-			sam->parameter[1]/=scale;
-			sam->parameter[2]/=scale;
-			sam->parameter[3]/=scale;
+			sam.parameter[1]/=scale;
+			sam.parameter[2]/=scale;
+			sam.parameter[3]/=scale;
 			break;
 		    case GERBV_APTYPE_MACRO_OUTLINE:
-			if (fabs(sam->parameter[0]) < 0.001)
+			if (fabs(sam.parameter[0]) < 0.001)
 			    clearOperatorUsed = true;
 			for (j=2; j<nuf_parameters-1; j++){
-			    sam->parameter[j]/=scale;
+			    sam.parameter[j]/=scale;
 			}
 			break;
 		    case GERBV_APTYPE_MACRO_POLYGON:
-			if (fabs(sam->parameter[0]) < 0.001)
+			if (fabs(sam.parameter[0]) < 0.001)
 			    clearOperatorUsed = true;
-			sam->parameter[2]/=scale;
-			sam->parameter[3]/=scale;
-			sam->parameter[4]/=scale;
+			sam.parameter[2]/=scale;
+			sam.parameter[3]/=scale;
+			sam.parameter[4]/=scale;
 			break;
 		    case GERBV_APTYPE_MACRO_MOIRE:
-			sam->parameter[0]/=scale;
-			sam->parameter[1]/=scale;
-			sam->parameter[2]/=scale;
-			sam->parameter[3]/=scale;
-			sam->parameter[4]/=scale;
-			sam->parameter[6]/=scale;
-			sam->parameter[7]/=scale;
+			sam.parameter[0]/=scale;
+			sam.parameter[1]/=scale;
+			sam.parameter[2]/=scale;
+			sam.parameter[3]/=scale;
+			sam.parameter[4]/=scale;
+			sam.parameter[6]/=scale;
+			sam.parameter[7]/=scale;
 			break;
 		    case GERBV_APTYPE_MACRO_THERMAL:
-			sam->parameter[0]/=scale;
-			sam->parameter[1]/=scale;
-			sam->parameter[2]/=scale;
-			sam->parameter[3]/=scale;
-			sam->parameter[4]/=scale;
+			sam.parameter[0]/=scale;
+			sam.parameter[1]/=scale;
+			sam.parameter[2]/=scale;
+			sam.parameter[3]/=scale;
+			sam.parameter[4]/=scale;
 			break;
 		    case GERBV_APTYPE_MACRO_LINE20:
-			if (fabs(sam->parameter[0]) < 0.001)
+			if (fabs(sam.parameter[0]) < 0.001)
 			    clearOperatorUsed = true;
-			sam->parameter[1]/=scale;
-			sam->parameter[2]/=scale;
-			sam->parameter[3]/=scale;
-			sam->parameter[4]/=scale;
-			sam->parameter[5]/=scale;
+			sam.parameter[1]/=scale;
+			sam.parameter[2]/=scale;
+			sam.parameter[3]/=scale;
+			sam.parameter[4]/=scale;
+			sam.parameter[5]/=scale;
 			break;
 		    case GERBV_APTYPE_MACRO_LINE21:
 		    case GERBV_APTYPE_MACRO_LINE22:
-			if (fabs(sam->parameter[0]) < 0.001)
+			if (fabs(sam.parameter[0]) < 0.001)
 			    clearOperatorUsed = true;
-			sam->parameter[1]/=scale;
-			sam->parameter[2]/=scale;
-			sam->parameter[3]/=scale;
-			sam->parameter[4]/=scale;
+			sam.parameter[1]/=scale;
+			sam.parameter[2]/=scale;
+			sam.parameter[3]/=scale;
+			sam.parameter[4]/=scale;
 			break;
 		    default: 
 			break;			
-		}
-		/* 
-		 * Add this simplified aperture macro to the end of the list
-		 * of simplified aperture macros. If first entry, put it
-		 * in the top.
-		 */
-		if (aperture->simplified == NULL) {
-		    aperture->simplified = sam;
-		} else {
-		    gerbv_simplified_amacro_t *tmp_sam;
-		    tmp_sam = aperture->simplified;
-		    while (tmp_sam->next != NULL) {
-			tmp_sam = tmp_sam->next;
-		    }
-		    tmp_sam->next = sam;
 		}
 
 #ifdef DEBUG

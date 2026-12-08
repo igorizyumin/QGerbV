@@ -42,69 +42,67 @@
 void
 export_rs274x_write_macro (FILE *fd, gerbv_aperture_t *currentAperture,
 			int apertureNumber) {
-	gerbv_simplified_amacro_t *ls = currentAperture->simplified;
 
 	/* write the macro portion first */
 	fprintf(fd, "%%AMMACRO%d*\n",apertureNumber);
-	while (ls != NULL) {
-		if (ls->type == GERBV_APTYPE_MACRO_CIRCLE) {
-			fprintf(fd, "1,%d,%f,%f,%f,%f*\n",(int) ls->parameter[CIRCLE_EXPOSURE],
-				ls->parameter[CIRCLE_DIAMETER],ls->parameter[CIRCLE_CENTER_X],
-				ls->parameter[CIRCLE_CENTER_Y],
-				ls->parameter[CIRCLE_ROTATION]);
+	for (const gerbv_simplified_amacro_t &ls : currentAperture->simplified) {
+		if (ls.type == GERBV_APTYPE_MACRO_CIRCLE) {
+			fprintf(fd, "1,%d,%f,%f,%f,%f*\n",(int) ls.parameter[CIRCLE_EXPOSURE],
+				ls.parameter[CIRCLE_DIAMETER],ls.parameter[CIRCLE_CENTER_X],
+				ls.parameter[CIRCLE_CENTER_Y],
+				ls.parameter[CIRCLE_ROTATION]);
 		}
-		else if (ls->type == GERBV_APTYPE_MACRO_OUTLINE) {
+		else if (ls.type == GERBV_APTYPE_MACRO_OUTLINE) {
 			int pointCounter;
-			int numberOfPoints = (int) ls->parameter[OUTLINE_NUMBER_OF_POINTS];
+			int numberOfPoints = (int) ls.parameter[OUTLINE_NUMBER_OF_POINTS];
 			
 			/* for Flatcam no new line after this 3 digits */
-			fprintf(fd, "4,%d,%d,",(int) ls->parameter[OUTLINE_EXPOSURE],
+			fprintf(fd, "4,%d,%d,",(int) ls.parameter[OUTLINE_EXPOSURE],
 				numberOfPoints);
 			/* add 1 point for the starting point here */
 			for (pointCounter=0; pointCounter <= numberOfPoints; pointCounter++) {
-			    fprintf(fd, "%f,%f,",ls->parameter[pointCounter * 2 + OUTLINE_FIRST_X],
-					   ls->parameter[pointCounter * 2 + OUTLINE_FIRST_Y]);
+			    fprintf(fd, "%f,%f,",ls.parameter[pointCounter * 2 + OUTLINE_FIRST_X],
+					   ls.parameter[pointCounter * 2 + OUTLINE_FIRST_Y]);
 			}
-			fprintf(fd, "%f*\n",ls->parameter[pointCounter * 2 + OUTLINE_FIRST_X]);
+			fprintf(fd, "%f*\n",ls.parameter[pointCounter * 2 + OUTLINE_FIRST_X]);
 		}
-		else if (ls->type == GERBV_APTYPE_MACRO_POLYGON) {
-			fprintf(fd, "5,%d,%d,%f,%f,%f,%f*\n",(int) ls->parameter[POLYGON_EXPOSURE],
-				(int) ls->parameter[POLYGON_NUMBER_OF_POINTS],
-				ls->parameter[POLYGON_CENTER_X],ls->parameter[POLYGON_CENTER_Y],
-				ls->parameter[POLYGON_DIAMETER],ls->parameter[POLYGON_ROTATION]);
+		else if (ls.type == GERBV_APTYPE_MACRO_POLYGON) {
+			fprintf(fd, "5,%d,%d,%f,%f,%f,%f*\n",(int) ls.parameter[POLYGON_EXPOSURE],
+				(int) ls.parameter[POLYGON_NUMBER_OF_POINTS],
+				ls.parameter[POLYGON_CENTER_X],ls.parameter[POLYGON_CENTER_Y],
+				ls.parameter[POLYGON_DIAMETER],ls.parameter[POLYGON_ROTATION]);
 		}
-		else if (ls->type == GERBV_APTYPE_MACRO_MOIRE) {
-			fprintf(fd, "6,%f,%f,%f,%f,%f,%d,%f,%f,%f*\n",ls->parameter[MOIRE_CENTER_X],
-				ls->parameter[MOIRE_CENTER_Y],ls->parameter[MOIRE_OUTSIDE_DIAMETER],
-				ls->parameter[MOIRE_CIRCLE_THICKNESS],ls->parameter[MOIRE_GAP_WIDTH],
-				(int) ls->parameter[MOIRE_NUMBER_OF_CIRCLES],ls->parameter[MOIRE_CROSSHAIR_THICKNESS],
-				ls->parameter[MOIRE_CROSSHAIR_LENGTH],ls->parameter[MOIRE_ROTATION]);
+		else if (ls.type == GERBV_APTYPE_MACRO_MOIRE) {
+			fprintf(fd, "6,%f,%f,%f,%f,%f,%d,%f,%f,%f*\n",ls.parameter[MOIRE_CENTER_X],
+				ls.parameter[MOIRE_CENTER_Y],ls.parameter[MOIRE_OUTSIDE_DIAMETER],
+				ls.parameter[MOIRE_CIRCLE_THICKNESS],ls.parameter[MOIRE_GAP_WIDTH],
+				(int) ls.parameter[MOIRE_NUMBER_OF_CIRCLES],ls.parameter[MOIRE_CROSSHAIR_THICKNESS],
+				ls.parameter[MOIRE_CROSSHAIR_LENGTH],ls.parameter[MOIRE_ROTATION]);
 		}
-		else if (ls->type == GERBV_APTYPE_MACRO_THERMAL) {
-			fprintf(fd, "7,%f,%f,%f,%f,%f,%f*\n",ls->parameter[THERMAL_CENTER_X],
-				ls->parameter[THERMAL_CENTER_Y],ls->parameter[THERMAL_OUTSIDE_DIAMETER],
-				ls->parameter[THERMAL_INSIDE_DIAMETER],ls->parameter[THERMAL_CROSSHAIR_THICKNESS],
-				ls->parameter[THERMAL_ROTATION]);
+		else if (ls.type == GERBV_APTYPE_MACRO_THERMAL) {
+			fprintf(fd, "7,%f,%f,%f,%f,%f,%f*\n",ls.parameter[THERMAL_CENTER_X],
+				ls.parameter[THERMAL_CENTER_Y],ls.parameter[THERMAL_OUTSIDE_DIAMETER],
+				ls.parameter[THERMAL_INSIDE_DIAMETER],ls.parameter[THERMAL_CROSSHAIR_THICKNESS],
+				ls.parameter[THERMAL_ROTATION]);
 		}
-		else if (ls->type == GERBV_APTYPE_MACRO_LINE20) {
-			fprintf(fd, "20,%d,%f,%f,%f,%f,%f,%f*\n",(int) ls->parameter[LINE20_EXPOSURE],
-				ls->parameter[LINE20_LINE_WIDTH],ls->parameter[LINE20_START_X],
-				ls->parameter[LINE20_START_Y],ls->parameter[LINE20_END_X],
-				ls->parameter[LINE20_END_Y],ls->parameter[LINE20_ROTATION]);
+		else if (ls.type == GERBV_APTYPE_MACRO_LINE20) {
+			fprintf(fd, "20,%d,%f,%f,%f,%f,%f,%f*\n",(int) ls.parameter[LINE20_EXPOSURE],
+				ls.parameter[LINE20_LINE_WIDTH],ls.parameter[LINE20_START_X],
+				ls.parameter[LINE20_START_Y],ls.parameter[LINE20_END_X],
+				ls.parameter[LINE20_END_Y],ls.parameter[LINE20_ROTATION]);
 		}
-		else if (ls->type == GERBV_APTYPE_MACRO_LINE21) {
-			fprintf(fd, "21,%d,%f,%f,%f,%f,%f*\n",(int) ls->parameter[LINE21_EXPOSURE],
-				ls->parameter[LINE21_WIDTH],ls->parameter[LINE21_HEIGHT],
-				ls->parameter[LINE21_CENTER_X],ls->parameter[LINE21_CENTER_Y],
-				ls->parameter[LINE21_ROTATION]);
+		else if (ls.type == GERBV_APTYPE_MACRO_LINE21) {
+			fprintf(fd, "21,%d,%f,%f,%f,%f,%f*\n",(int) ls.parameter[LINE21_EXPOSURE],
+				ls.parameter[LINE21_WIDTH],ls.parameter[LINE21_HEIGHT],
+				ls.parameter[LINE21_CENTER_X],ls.parameter[LINE21_CENTER_Y],
+				ls.parameter[LINE21_ROTATION]);
 		}
-		else if (ls->type == GERBV_APTYPE_MACRO_LINE22) {
-			fprintf(fd, "22,%d,%f,%f,%f,%f,%f*\n",(int) ls->parameter[LINE22_EXPOSURE],
-				ls->parameter[LINE22_WIDTH],ls->parameter[LINE22_HEIGHT],
-				ls->parameter[LINE22_LOWER_LEFT_X],ls->parameter[LINE22_LOWER_LEFT_Y],
-				ls->parameter[LINE22_ROTATION]);
+		else if (ls.type == GERBV_APTYPE_MACRO_LINE22) {
+			fprintf(fd, "22,%d,%f,%f,%f,%f,%f*\n",(int) ls.parameter[LINE22_EXPOSURE],
+				ls.parameter[LINE22_WIDTH],ls.parameter[LINE22_HEIGHT],
+				ls.parameter[LINE22_LOWER_LEFT_X],ls.parameter[LINE22_LOWER_LEFT_Y],
+				ls.parameter[LINE22_ROTATION]);
 		}
-		ls = ls->next;
 	}
 	fprintf(fd, "%%\n");
 	/* and finally create an aperture definition to use the macro */

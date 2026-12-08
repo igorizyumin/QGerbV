@@ -433,13 +433,12 @@ typedef struct amacro {
 typedef struct gerbv_simplified_amacro {
     gerbv_aperture_type_t type;
     double parameter[APERTURE_PARAMETERS_MAX];
-    struct gerbv_simplified_amacro *next;
 } gerbv_simplified_amacro_t;
 
 typedef struct gerbv_aperture {
     gerbv_aperture_type_t type;
     gerbv_amacro_t *amacro;
-    gerbv_simplified_amacro_t *simplified;
+    std::vector<gerbv_simplified_amacro_t> simplified;
     double parameter[APERTURE_PARAMETERS_MAX];
     int nuf_parameters;
     gerbv_unit_t unit;

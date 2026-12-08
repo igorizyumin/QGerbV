@@ -35,6 +35,7 @@
 #include <string.h>
 #include <float.h>
 #include <fstream>
+#include <span>
 
 /* ------------------------------------------------------------------ */
 /*  Coordinate formatting                                              */
@@ -220,24 +221,22 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
  */
 static void
 svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
-		gerbv_simplified_amacro_t *s, int usesClearPrimitive)
+		std::span<gerbv_simplified_amacro_t const> s, int usesClearPrimitive)
 {
-	gerbv_simplified_amacro_t *ls = s;
-
-	while (ls != NULL) {
+	for (const gerbv_simplified_amacro_t &ls : s) {
 		bool isClear = false;
 
-		switch (ls->type) {
+		switch (ls.type) {
 		case GERBV_APTYPE_MACRO_CIRCLE: {
-			isClear = (ls->parameter[CIRCLE_EXPOSURE] == 0.0);
+			isClear = (ls.parameter[CIRCLE_EXPOSURE] == 0.0);
 			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			double cx = ls->parameter[CIRCLE_CENTER_X];
-			double cy = ls->parameter[CIRCLE_CENTER_Y];
-			double dia = ls->parameter[CIRCLE_DIAMETER];
-			double rot = ls->parameter[CIRCLE_ROTATION];
+			double cx = ls.parameter[CIRCLE_CENTER_X];
+			double cy = ls.parameter[CIRCLE_CENTER_Y];
+			double dia = ls.parameter[CIRCLE_DIAMETER];
+			double rot = ls.parameter[CIRCLE_ROTATION];
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -266,14 +265,14 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_OUTLINE: {
-			isClear = (ls->parameter[OUTLINE_EXPOSURE] == 0.0);
+			isClear = (ls.parameter[OUTLINE_EXPOSURE] == 0.0);
 			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			double rot = ls->parameter[
-				OUTLINE_ROTATION_IDX(ls->parameter)];
-			int npoints = (int)ls->parameter[
+			double rot = ls.parameter[
+				OUTLINE_ROTATION_IDX(ls.parameter)];
+			int npoints = (int)ls.parameter[
 				OUTLINE_NUMBER_OF_POINTS];
 
 			if (fabs (rot) > 0.001) {
@@ -294,8 +293,8 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 					ctx->body += ' ';
 
 				svg_fmt_xy (ctx->body,
-					ls->parameter[OUTLINE_X_IDX_OF_POINT(pt)],
-					ls->parameter[OUTLINE_Y_IDX_OF_POINT(pt)]);
+					ls.parameter[OUTLINE_X_IDX_OF_POINT(pt)],
+					ls.parameter[OUTLINE_Y_IDX_OF_POINT(pt)]);
 			}
 
 			ctx->body += "\"/>\n";
@@ -308,16 +307,16 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_POLYGON: {
-			isClear = (ls->parameter[POLYGON_EXPOSURE] == 0.0);
+			isClear = (ls.parameter[POLYGON_EXPOSURE] == 0.0);
 			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			double cx = ls->parameter[POLYGON_CENTER_X];
-			double cy = ls->parameter[POLYGON_CENTER_Y];
-			double dia = ls->parameter[POLYGON_DIAMETER];
-			int nsides = (int)ls->parameter[POLYGON_NUMBER_OF_POINTS];
-			double rot = ls->parameter[POLYGON_ROTATION];
+			double cx = ls.parameter[POLYGON_CENTER_X];
+			double cy = ls.parameter[POLYGON_CENTER_Y];
+			double dia = ls.parameter[POLYGON_DIAMETER];
+			int nsides = (int)ls.parameter[POLYGON_NUMBER_OF_POINTS];
+			double rot = ls.parameter[POLYGON_ROTATION];
 
 			svg_indent (ctx->body, ctx->indent);
 			ctx->body += gerbv_format(
@@ -339,15 +338,15 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_MOIRE: {
-			double cx = ls->parameter[MOIRE_CENTER_X];
-			double cy = ls->parameter[MOIRE_CENTER_Y];
-			double rot = ls->parameter[MOIRE_ROTATION];
-			double outsideDia = ls->parameter[MOIRE_OUTSIDE_DIAMETER];
-			double thickness = ls->parameter[MOIRE_CIRCLE_THICKNESS];
-			double gap = ls->parameter[MOIRE_GAP_WIDTH];
-			int numCircles = (int)ls->parameter[MOIRE_NUMBER_OF_CIRCLES];
-			double crossThick = ls->parameter[MOIRE_CROSSHAIR_THICKNESS];
-			double crossLen = ls->parameter[MOIRE_CROSSHAIR_LENGTH];
+			double cx = ls.parameter[MOIRE_CENTER_X];
+			double cy = ls.parameter[MOIRE_CENTER_Y];
+			double rot = ls.parameter[MOIRE_ROTATION];
+			double outsideDia = ls.parameter[MOIRE_OUTSIDE_DIAMETER];
+			double thickness = ls.parameter[MOIRE_CIRCLE_THICKNESS];
+			double gap = ls.parameter[MOIRE_GAP_WIDTH];
+			int numCircles = (int)ls.parameter[MOIRE_NUMBER_OF_CIRCLES];
+			double crossThick = ls.parameter[MOIRE_CROSSHAIR_THICKNESS];
+			double crossLen = ls.parameter[MOIRE_CROSSHAIR_LENGTH];
 
 			/* Register stroke style for concentric circles */
 			const char *circle_cls = svg_style_register_stroke (
@@ -413,12 +412,12 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_THERMAL: {
-			double cx = ls->parameter[THERMAL_CENTER_X];
-			double cy = ls->parameter[THERMAL_CENTER_Y];
-			double outerDia = ls->parameter[THERMAL_OUTSIDE_DIAMETER];
-			double innerDia = ls->parameter[THERMAL_INSIDE_DIAMETER];
-			double crossThick = ls->parameter[THERMAL_CROSSHAIR_THICKNESS];
-			double rot = ls->parameter[THERMAL_ROTATION];
+			double cx = ls.parameter[THERMAL_CENTER_X];
+			double cy = ls.parameter[THERMAL_CENTER_Y];
+			double outerDia = ls.parameter[THERMAL_OUTSIDE_DIAMETER];
+			double innerDia = ls.parameter[THERMAL_INSIDE_DIAMETER];
+			double crossThick = ls.parameter[THERMAL_CROSSHAIR_THICKNESS];
+			double rot = ls.parameter[THERMAL_ROTATION];
 
 			double startAngle1 = asin (crossThick / innerDia);
 			double endAngle1 = M_PI_2 - startAngle1;
@@ -483,14 +482,14 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_LINE20: {
-			isClear = (ls->parameter[LINE20_EXPOSURE] == 0.0);
+			isClear = (ls.parameter[LINE20_EXPOSURE] == 0.0);
 			const char *cls = isClear ?
 				svg_style_register_stroke (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b,
-					ls->parameter[LINE20_LINE_WIDTH], 0) :
+					ls.parameter[LINE20_LINE_WIDTH], 0) :
 				svg_style_register_stroke (ctx, 0, 0, 0,
-					ls->parameter[LINE20_LINE_WIDTH], 0);
-			double rot = ls->parameter[LINE20_ROTATION];
+					ls.parameter[LINE20_LINE_WIDTH], 0);
+			double rot = ls.parameter[LINE20_ROTATION];
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -505,16 +504,16 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			ctx->body += gerbv_format(
 				"<line class=\"%s\" x1=\"", cls);
 			svg_fmt_coord (ctx->body,
-				ls->parameter[LINE20_START_X]);
+				ls.parameter[LINE20_START_X]);
 			ctx->body += "\" y1=\"";
 			svg_fmt_coord (ctx->body,
-				ls->parameter[LINE20_START_Y]);
+				ls.parameter[LINE20_START_Y]);
 			ctx->body += "\" x2=\"";
 			svg_fmt_coord (ctx->body,
-				ls->parameter[LINE20_END_X]);
+				ls.parameter[LINE20_END_X]);
 			ctx->body += "\" y2=\"";
 			svg_fmt_coord (ctx->body,
-				ls->parameter[LINE20_END_Y]);
+				ls.parameter[LINE20_END_Y]);
 			ctx->body += "\"/>\n";
 
 			if (fabs (rot) > 0.001) {
@@ -525,16 +524,16 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_LINE21: {
-			isClear = (ls->parameter[LINE21_EXPOSURE] == 0.0);
+			isClear = (ls.parameter[LINE21_EXPOSURE] == 0.0);
 			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			double w = ls->parameter[LINE21_WIDTH];
-			double h = ls->parameter[LINE21_HEIGHT];
-			double cx = ls->parameter[LINE21_CENTER_X];
-			double cy = ls->parameter[LINE21_CENTER_Y];
-			double rot = ls->parameter[LINE21_ROTATION];
+			double w = ls.parameter[LINE21_WIDTH];
+			double h = ls.parameter[LINE21_HEIGHT];
+			double cx = ls.parameter[LINE21_CENTER_X];
+			double cy = ls.parameter[LINE21_CENTER_Y];
+			double rot = ls.parameter[LINE21_ROTATION];
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -565,16 +564,16 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			break;
 		}
 		case GERBV_APTYPE_MACRO_LINE22: {
-			isClear = (ls->parameter[LINE22_EXPOSURE] == 0.0);
+			isClear = (ls.parameter[LINE22_EXPOSURE] == 0.0);
 			const char *cls = isClear ?
 				svg_style_register_fill (ctx,
 					ctx->bg_r, ctx->bg_g, ctx->bg_b) :
 				fill_class;
-			double w = ls->parameter[LINE22_WIDTH];
-			double h = ls->parameter[LINE22_HEIGHT];
-			double llx = ls->parameter[LINE22_LOWER_LEFT_X];
-			double lly = ls->parameter[LINE22_LOWER_LEFT_Y];
-			double rot = ls->parameter[LINE22_ROTATION];
+			double w = ls.parameter[LINE22_WIDTH];
+			double h = ls.parameter[LINE22_HEIGHT];
+			double llx = ls.parameter[LINE22_LOWER_LEFT_X];
+			double lly = ls.parameter[LINE22_LOWER_LEFT_Y];
+			double rot = ls.parameter[LINE22_ROTATION];
 
 			if (fabs (rot) > 0.001) {
 				svg_indent (ctx->body, ctx->indent);
@@ -607,8 +606,6 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 		default:
 			break;
 		}
-
-		ls = ls->next;
 	}
 }
 

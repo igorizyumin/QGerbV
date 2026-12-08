@@ -52,7 +52,8 @@ void apertureReport(QStringList &out, int apertureNum, double &x, double &y,
 {
     const gerbv_aperture_type_t type = img->aperture[apertureNum]->type;
     double *params = img->aperture[apertureNum]->parameter;
-    gerbv_simplified_amacro_t *sam = img->aperture[apertureNum]->simplified;
+    const std::vector<gerbv_simplified_amacro_t> &simp = img->aperture[apertureNum]->simplified;
+    const gerbv_simplified_amacro_t *sam = simp.empty() ? nullptr : &simp.front();
     LineBuilder msg(out);
 
     msg("    Aperture used: D%d", apertureNum);

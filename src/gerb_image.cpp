@@ -101,11 +101,6 @@ gerbv_create_image(gerbv_image_t *image, const char *type)
 
 gerbv_aperture_t::~gerbv_aperture()
 {
-    for (gerbv_simplified_amacro_t *sam = simplified; sam != NULL; ) {
-        gerbv_simplified_amacro_t *sam2 = sam->next;
-        delete sam;
-        sam = sam2;
-    }
     for (gerbv_net_t *bnet = block_netlist; bnet != NULL; ) {
         gerbv_net_t *bnext = bnet->next;
         delete bnet->cirseg;
@@ -356,26 +351,13 @@ static gerbv_aperture_t *
 gerbv_image_duplicate_aperture (gerbv_aperture_t *oldAperture)
 {
     gerbv_aperture_t *newAperture = new gerbv_aperture_t{};
-    gerbv_simplified_amacro_t *simplifiedMacro, *tempSimplified;
 
     *newAperture = *oldAperture;
 
     /* delete the amacro section, since we really don't need it anymore
     now that we have the simplified section */
     newAperture->amacro = NULL;
-    newAperture->simplified = NULL;
 
-    /* copy any simplified macros over */
-    tempSimplified = NULL;
-    for (simplifiedMacro = oldAperture->simplified; simplifiedMacro != NULL; simplifiedMacro = simplifiedMacro->next) {
-	gerbv_simplified_amacro_t *newSimplified = new gerbv_simplified_amacro_t{};
-	*newSimplified = *simplifiedMacro;
-	if (tempSimplified)
-	  tempSimplified->next = newSimplified;
-	else
-	  newAperture->simplified = newSimplified;
-	tempSimplified = newSimplified;
-    }
     return newAperture;
 }
 
@@ -394,7 +376,6 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 	gerbv_netstate_t *srcState = NULL;
 	gerbv_aperture_type_t aper_type;
 	gerbv_aperture_t *aper;
-	gerbv_simplified_amacro_t *sam;
 	int *trans_apers = NULL; /* Transformed apertures */
 	int aper_last_id = 0;
 	unsigned int	err_scale_circle = 0,
@@ -587,38 +568,36 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		case GERBV_APTYPE_MACRO:
 			aper = gerbv_image_duplicate_aperture (
 					destImage->aperture[newNet->aperture].get());
-			sam = aper->simplified;
-
-			for (; sam != NULL; sam = sam->next) {
-				switch (sam->type) {
+			for (gerbv_simplified_amacro_t &sam : aper->simplified) {
+				switch (sam.type) {
 				case GERBV_APTYPE_MACRO_CIRCLE:
-					sam->parameter[CIRCLE_CENTER_X] *=
+					sam.parameter[CIRCLE_CENTER_X] *=
 								trans->scaleX;
-					sam->parameter[CIRCLE_CENTER_Y] *=
+					sam.parameter[CIRCLE_CENTER_Y] *=
 								trans->scaleY;
-					sam->parameter[CIRCLE_ROTATION] +=
+					sam.parameter[CIRCLE_ROTATION] +=
 						RAD2DEG(trans->rotation);
 
 					if (trans->scaleX != trans->scaleY) {
 						err_scale_circle++;
 						break;
 					}
-					sam->parameter[CIRCLE_DIAMETER] *=
+					sam.parameter[CIRCLE_DIAMETER] *=
 								trans->scaleX;
 					break;
 
 				case GERBV_APTYPE_MACRO_LINE20:
 					/* Vector line rectangle */
 					if (trans->scaleX == trans->scaleY) {
-						sam->parameter[LINE20_LINE_WIDTH] *=
+						sam.parameter[LINE20_LINE_WIDTH] *=
 								trans->scaleX;
-					} else if (sam->parameter[LINE20_START_X] ==
-							sam->parameter[LINE20_END_X]) {
-						sam->parameter[LINE20_LINE_WIDTH] *=
+					} else if (sam.parameter[LINE20_START_X] ==
+							sam.parameter[LINE20_END_X]) {
+						sam.parameter[LINE20_LINE_WIDTH] *=
 							trans->scaleX;	/* Vertical */
-					} else if (sam->parameter[LINE20_START_Y] ==
-							sam->parameter[LINE20_END_Y]) {
-						sam->parameter[LINE20_LINE_WIDTH] *=
+					} else if (sam.parameter[LINE20_START_Y] ==
+							sam.parameter[LINE20_END_Y]) {
+						sam.parameter[LINE20_LINE_WIDTH] *=
 							trans->scaleY;	/* Horizontal */
 					} else {
 						/* TODO: make outline macro */
@@ -626,19 +605,19 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 						break;
 					}
 
-					sam->parameter[LINE20_START_X] *=
+					sam.parameter[LINE20_START_X] *=
 							trans->scaleX;
-					sam->parameter[LINE20_START_Y] *=
+					sam.parameter[LINE20_START_Y] *=
 							trans->scaleY;
-					sam->parameter[LINE20_END_X] *=
+					sam.parameter[LINE20_END_X] *=
 							trans->scaleX;
-					sam->parameter[LINE20_END_Y] *=
+					sam.parameter[LINE20_END_Y] *=
 							trans->scaleY;
 
 					/* LINE20_START_X, LINE20_START_Y,
 					 * LINE20_END_X, LINE20_END_Y are not
 					 * rotated, change only rotation angle */
-					sam->parameter[LINE20_ROTATION] +=
+					sam.parameter[LINE20_ROTATION] +=
 						RAD2DEG(trans->rotation);
 					break;
 
@@ -660,27 +639,27 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 					 * indexes for LINE21 and LINE22, as
 					 * they are equal */
 					if (trans->scaleX == trans->scaleY) {
-						sam->parameter[LINE21_WIDTH] *=
+						sam.parameter[LINE21_WIDTH] *=
 								trans->scaleX;
-						sam->parameter[LINE21_HEIGHT] *=
+						sam.parameter[LINE21_HEIGHT] *=
 								trans->scaleX;
 
-					} else if (fabs(sam->parameter[LINE21_ROTATION]) == 0
-					|| fabs(sam->parameter[LINE21_ROTATION]) == 180) {
-						sam->parameter[LINE21_WIDTH] *=
+					} else if (fabs(sam.parameter[LINE21_ROTATION]) == 0
+					|| fabs(sam.parameter[LINE21_ROTATION]) == 180) {
+						sam.parameter[LINE21_WIDTH] *=
 								trans->scaleX;
-						sam->parameter[LINE21_HEIGHT] *=
+						sam.parameter[LINE21_HEIGHT] *=
 								trans->scaleY;
 
-					} else if (fabs(sam->parameter[LINE21_ROTATION]) == 90
-					|| fabs(sam->parameter[LINE21_ROTATION]) == 270) {
+					} else if (fabs(sam.parameter[LINE21_ROTATION]) == 90
+					|| fabs(sam.parameter[LINE21_ROTATION]) == 270) {
 						double t;
-						t = sam->parameter[LINE21_WIDTH];
-						sam->parameter[LINE21_WIDTH] =
+						t = sam.parameter[LINE21_WIDTH];
+						sam.parameter[LINE21_WIDTH] =
 							trans->scaleY *
-							sam->parameter[
+							sam.parameter[
 								LINE21_HEIGHT];
-						sam->parameter[LINE21_HEIGHT] =
+						sam.parameter[LINE21_HEIGHT] =
 							trans->scaleX * t;
 					} else {
 						/* TODO: make outline macro */
@@ -688,34 +667,34 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 						break;
 					}
 
-					sam->parameter[LINE21_CENTER_X] *=
+					sam.parameter[LINE21_CENTER_X] *=
 								trans->scaleX;
-					sam->parameter[LINE21_CENTER_Y] *=
+					sam.parameter[LINE21_CENTER_Y] *=
 								trans->scaleY;
 
-					sam->parameter[LINE21_ROTATION] +=
+					sam.parameter[LINE21_ROTATION] +=
 						RAD2DEG(trans->rotation);
 					break;
 
 				case GERBV_APTYPE_MACRO_OUTLINE:
-					for (int i = 0; i < 1 + sam->parameter[
+					for (int i = 0; i < 1 + sam.parameter[
 							OUTLINE_NUMBER_OF_POINTS]; i++) {
-						sam->parameter[OUTLINE_X_IDX_OF_POINT(i)] *=
+						sam.parameter[OUTLINE_X_IDX_OF_POINT(i)] *=
 								trans->scaleX;
-						sam->parameter[OUTLINE_Y_IDX_OF_POINT(i)] *=
+						sam.parameter[OUTLINE_Y_IDX_OF_POINT(i)] *=
 								trans->scaleY;
 					}
 
-					sam->parameter[OUTLINE_ROTATION_IDX(sam->parameter)] +=
+					sam.parameter[OUTLINE_ROTATION_IDX(sam.parameter)] +=
 								RAD2DEG(trans->rotation);
 					break;
 				case GERBV_APTYPE_MACRO_POLYGON:
 					if (trans->scaleX == trans->scaleY) {
-						sam->parameter[POLYGON_CENTER_X]
+						sam.parameter[POLYGON_CENTER_X]
 							*= trans->scaleX;
-						sam->parameter[POLYGON_CENTER_Y]
+						sam.parameter[POLYGON_CENTER_Y]
 							*= trans->scaleX;
-						sam->parameter[POLYGON_DIAMETER]
+						sam.parameter[POLYGON_DIAMETER]
 							*= trans->scaleX;
 					} else {
 						/* TODO: make outline macro */
@@ -723,53 +702,53 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 						break;
 					}
 
-					sam->parameter[POLYGON_ROTATION] +=
+					sam.parameter[POLYGON_ROTATION] +=
 						RAD2DEG(trans->rotation);
 					break;
 
 				case GERBV_APTYPE_MACRO_MOIRE:
 					if (trans->scaleX == trans->scaleY) {
-						sam->parameter[MOIRE_CENTER_X]
+						sam.parameter[MOIRE_CENTER_X]
 							*= trans->scaleX;
-						sam->parameter[MOIRE_CENTER_Y]
+						sam.parameter[MOIRE_CENTER_Y]
 							*= trans->scaleX;
-						sam->parameter[MOIRE_OUTSIDE_DIAMETER]
+						sam.parameter[MOIRE_OUTSIDE_DIAMETER]
 							*= trans->scaleX;
-						sam->parameter[MOIRE_CIRCLE_THICKNESS]
+						sam.parameter[MOIRE_CIRCLE_THICKNESS]
 							*= trans->scaleX;
-						sam->parameter[MOIRE_GAP_WIDTH]
+						sam.parameter[MOIRE_GAP_WIDTH]
 							*= trans->scaleX;
-						sam->parameter[MOIRE_CROSSHAIR_THICKNESS]
+						sam.parameter[MOIRE_CROSSHAIR_THICKNESS]
 							*= trans->scaleX;
-						sam->parameter[MOIRE_CROSSHAIR_LENGTH]
+						sam.parameter[MOIRE_CROSSHAIR_LENGTH]
 							*= trans->scaleX;
 					} else {
 						err_scale_moire_macro++;
 						break;
 					}
 
-					sam->parameter[MOIRE_ROTATION] +=
+					sam.parameter[MOIRE_ROTATION] +=
 						RAD2DEG(trans->rotation);
 					break;
 
 				case GERBV_APTYPE_MACRO_THERMAL:
 					if (trans->scaleX == trans->scaleY) {
-						sam->parameter[THERMAL_CENTER_X]
+						sam.parameter[THERMAL_CENTER_X]
 							*= trans->scaleX;
-						sam->parameter[THERMAL_CENTER_Y]
+						sam.parameter[THERMAL_CENTER_Y]
 							*= trans->scaleX;
-						sam->parameter[THERMAL_INSIDE_DIAMETER]
+						sam.parameter[THERMAL_INSIDE_DIAMETER]
 							*= trans->scaleX;
-						sam->parameter[THERMAL_OUTSIDE_DIAMETER]
+						sam.parameter[THERMAL_OUTSIDE_DIAMETER]
 							*= trans->scaleX;
-						sam->parameter[THERMAL_CROSSHAIR_THICKNESS]
+						sam.parameter[THERMAL_CROSSHAIR_THICKNESS]
 							*= trans->scaleX;
 					} else {
 						err_scale_thermo_macro++;
 						break;
 					}
 
-					sam->parameter[THERMAL_ROTATION] +=
+					sam.parameter[THERMAL_ROTATION] +=
 						RAD2DEG(trans->rotation);
 					break;
 
@@ -859,7 +838,7 @@ gerbv_image_find_existing_aperture_match (gerbv_aperture_t *checkAperture, gerbv
     for (i = 0; i < APERTURE_MAX; i++) {
 	if (imageToSearch->aperture[i] != nullptr) {
 	  if ((imageToSearch->aperture[i]->type == checkAperture->type) &&
-	      (imageToSearch->aperture[i]->simplified == NULL) &&
+	      (imageToSearch->aperture[i]->simplified.empty()) &&
 	      (imageToSearch->aperture[i]->unit == checkAperture->unit)) {
 	    /* check all parameters match too */
 	    isMatch=true;
