@@ -71,7 +71,7 @@ char *
 gerb_file_t::fgets(char *buf, int size)
 {
     if (size <= 0 || ptr >= data_.size())
-	return NULL;
+	return nullptr;
 
     std::size_t remaining = data_.size() - ptr;
     std::size_t max = (remaining < (std::size_t) (size - 1)) ?
@@ -185,14 +185,14 @@ gerb_fopen(char const * filename)
     if (!in) {
         int saved_errno = errno ? errno : ENOENT;
         errno = saved_errno;
-        return NULL;
+        return nullptr;
     }
     std::ostringstream content;
     content << in.rdbuf();
     std::string data = content.str();
     if (data.empty()) {
         errno = EIO;
-        return NULL;
+        return nullptr;
     }
     gerb_file_t *fd = new gerb_file_t(std::move(data), filename);
     DPRINTF("<--- Leaving gerb_fopen\n");
@@ -216,7 +216,7 @@ int
 gerb_fgetint(gerb_file_t *fd, int *len)
 {
     std::size_t slen = 0;
-    int result = fd->read_int(len ? &slen : NULL);
+    int result = fd->read_int(len ? &slen : nullptr);
     if (len)
 	*len = (int)slen;
     return result;
@@ -255,13 +255,13 @@ gerb_find_file(char const * filename, char **paths)
 
 #ifdef DEBUG
     if( DEBUG > 0 ) {
-        for (i = 0; paths[i] != NULL; i++) {
+        for (i = 0; paths[i] != nullptr; i++) {
             printf("%s():  paths[%d] = \"%s\"\n", __FUNCTION__, i, paths[i]);
         }
     }
 #endif
 
-    for (i = 0; paths[i] != NULL; i++) {
+    for (i = 0; paths[i] != nullptr; i++) {
         DPRINTF("%s():  Try paths[%d] = \"%s\"\n", __FUNCTION__, i, paths[i]);
 
 	std::string curr_path;
@@ -276,7 +276,7 @@ gerb_find_file(char const * filename, char **paths)
 
 	    /* Extract environment name. Remember we start with a $ */
 
-	    if (tmp == NULL) 
+	    if (tmp == nullptr) 
 		len = strlen(paths[i]) - 1;
 	    else
 		len = tmp - paths[i] - 1;
@@ -285,9 +285,9 @@ gerb_find_file(char const * filename, char **paths)
 	    const char *env_value = getenv(env_name.c_str());
             DPRINTF("%s():  Trying \"%s\" = \"%s\" from the environment\n",
                 __FUNCTION__, env_name.c_str(),
-                env_value == NULL ? "(null)" : env_value);
+                env_value == nullptr ? "(null)" : env_value);
 
-	    if (env_value != NULL) {
+	    if (env_value != nullptr) {
 	        curr_path = env_value;
 	        curr_path += paths[i] + len + 1;
 	        have_curr_path = true;

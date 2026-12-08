@@ -246,7 +246,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
      */
     setlocale(LC_NUMERIC, "C" );
 
-    while ( gerb_fgets(buf, MAXL, fd) != NULL ) {
+    while ( gerb_fgets(buf, MAXL, fd) != nullptr ) {
 	int len = strlen(buf)-1;
 	int i_length = 0, i_width = 0;
 	
@@ -306,7 +306,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	    snprintf (pnpPartData.designator, sizeof(pnpPartData.designator)-1, "%s", row[0]);
 	    snprintf (pnpPartData.footprint, sizeof(pnpPartData.footprint)-1, "%s", row[1]);
 	    snprintf (pnpPartData.layer, sizeof(pnpPartData.layer)-1, "%s", row[8]);
-	    if (row[10] != NULL) {
+	    if (row[10] != nullptr) {
 		if ( ! gerbv_is_utf8(row[10])) {
 		    std::string str = gerbv_latin1_to_utf8(row[10]);
 		    // I have not decided yet whether it is better to use always
@@ -434,7 +434,7 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
     bool found_C = false;
     bool found_boardside = false;
 
-    while (gerb_fgets(buf, MAXL, fd) != NULL) {
+    while (gerb_fgets(buf, MAXL, fd) != nullptr) {
 	len = strlen(buf);
      
 	/* First look through the file for indications of its type */
@@ -471,17 +471,17 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
 	}
 	
 	/* Look for refdes -- This is dumb, but what else can we do? */
-	if ((letter = strstr(buf, "R")) != NULL) {
+	if ((letter = strstr(buf, "R")) != nullptr) {
 	    if (isdigit((int) letter[1])) { /* grab char after R */
 		found_R = true;
 	    }
 	}
-	if ((letter = strstr(buf, "C")) != NULL) {
+	if ((letter = strstr(buf, "C")) != nullptr) {
 	    if (isdigit((int) letter[1])) { /* grab char after C */
 		found_C = true;
 	    }
 	}
-	if ((letter = strstr(buf, "U")) != NULL) {
+	if ((letter = strstr(buf, "U")) != nullptr) {
 	    if (isdigit((int) letter[1])) { /* grab char after U */
 		found_U = true;
 	    }
@@ -541,8 +541,8 @@ gerbv_image_t *
 pick_and_place_convert_pnp_data_to_image(
 		const std::vector<PnpPartData> &parsedPickAndPlaceData, int boardSide)
 {
-    gerbv_image_t *image = NULL;
-    gerbv_net_t *curr_net = NULL;
+    gerbv_image_t *image = nullptr;
+    gerbv_net_t *curr_net = nullptr;
     gerbv_transf_t *tr_rot = gerb_transf_new();
     gerbv_drill_stats_t *stats;  /* Eventually replace with pick_place_stats */
     bool foundElement = false;
@@ -561,15 +561,15 @@ pick_and_place_convert_pnp_data_to_image(
 	foundElement = true;
     }
     if (!foundElement)
-    	return NULL;
+    	return nullptr;
 
     image = gerbv_create_image(image, "Pick and Place (X-Y) File");
-    if (image == NULL) {
+    if (image == nullptr) {
 	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
     }
 
     image->format = std::make_unique<gerbv_format_t>();
-    if (image->format == NULL) {
+    if (image->format == nullptr) {
 	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
     }
 
@@ -580,7 +580,7 @@ pick_and_place_convert_pnp_data_to_image(
 	    image->layertype = GERBV_LAYERTYPE_PICKANDPLACE_BOT;
 
     stats = gerbv_drill_stats_new();
-    if (stats == NULL)
+    if (stats == nullptr)
         GERB_FATAL_ERROR("malloc pick_place_stats failed in %s()",
 			__FUNCTION__);
     image->drill_stats.reset(stats);
@@ -594,7 +594,7 @@ pick_and_place_convert_pnp_data_to_image(
     image->aperture[0] = std::make_unique<gerbv_aperture_t>();
     assert(image->aperture[0] != nullptr);
     image->aperture[0]->type = GERBV_APTYPE_CIRCLE;
-    image->aperture[0]->amacro = NULL;
+    image->aperture[0]->amacro = nullptr;
     image->aperture[0]->parameter[0] = draw_width;
     image->aperture[0]->nuf_parameters = 1;
 
@@ -790,12 +790,12 @@ pick_and_place_parse_file_to_images(gerb_file_t *fd, gerbv_image_t **topImage,
 		pick_and_place_parse_file(fd);
 
 	if (!parsedPickAndPlaceData.empty()) {
-		if (*bottomImage == NULL) {
+		if (*bottomImage == nullptr) {
 			*bottomImage =
 				pick_and_place_convert_pnp_data_to_image(
 					parsedPickAndPlaceData, 0);
 		}
-		if (*topImage == NULL) {
+		if (*topImage == nullptr) {
 			*topImage =
 				pick_and_place_convert_pnp_data_to_image(
 					parsedPickAndPlaceData, 1);

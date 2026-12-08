@@ -637,9 +637,9 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
 gerbv_image_t *
 parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int reload)
 {
-    drill_state_t *state = NULL;
-    gerbv_image_t *image = NULL;
-    gerbv_net_t *curr_net = NULL;
+    drill_state_t *state = nullptr;
+    gerbv_image_t *image = nullptr;
+    gerbv_net_t *curr_net = nullptr;
     gerbv_HID_Attribute *hid_attrs;
     int read;
     bool parsing_done = false;
@@ -658,11 +658,11 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
     DPRINTF("In parse_drillfile, about to create image for this layer\n");
 
     image = gerbv_create_image(image, "Excellon Drill File");
-    if (image == NULL) {
+    if (image == nullptr) {
 	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
     }
 
-    if (reload && attr_list != NULL) {
+    if (reload && attr_list != nullptr) {
       /* FIXME there should probably just be a function to copy an
 	 attribute list including using strdup as needed */
 
@@ -684,19 +684,19 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
     
     image->layertype = GERBV_LAYERTYPE_DRILL;
     stats = gerbv_drill_stats_new();
-    if (stats == NULL) {
+    if (stats == nullptr) {
 	GERB_FATAL_ERROR("malloc stats failed in %s()", __FUNCTION__);
     }
     image->drill_stats.reset(stats);
 
     /* Create local state variable to track photoplotter state */
     state = new_state();
-    if (state == NULL) {
+    if (state == nullptr) {
 	GERB_FATAL_ERROR("malloc state failed in %s()", __FUNCTION__);
     }
 
     image->format = std::make_unique<gerbv_format_t>();
-    if (image->format == NULL) {
+    if (image->format == nullptr) {
 	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
     }
 
@@ -813,7 +813,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 		gerbv_destroy_image(image);
 
-		return NULL;
+		return nullptr;
 	    }
 	    
 	    gerbv_stats_printf(stats->error_list,
@@ -864,7 +864,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 		drill_parse_coordinate(fd, read, image, state, file_line);
 
-		if (curr_net == NULL)
+		if (curr_net == nullptr)
 		    break;	/* slot before any net exists: nothing to modify */
 
 		/* Modify last curr_net as drilled slot */
@@ -1563,12 +1563,12 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
     bool end_comments=false;
  
     fd->rewind();
-    while (gerb_fgets(tbuf, MAXL, fd) != NULL) {
+    while (gerb_fgets(tbuf, MAXL, fd) != nullptr) {
 	len = strlen(tbuf);
 	buf = tbuf;
 	/* check for comments at top of file.  */
 	if(!end_comments){
-		if(strstr(buf, ";")!=NULL){/* comments at top of file  */
+		if(strstr(buf, ";")!=nullptr){/* comments at top of file  */
 			for (i = 0; i < len-1; ++i) {
 				if (buf[i] == '\n'
 				&&  buf[i+1] != ';'
@@ -1612,14 +1612,14 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 	}
 
 	/* Check for % on its own line at end of header */
-	if ((letter = strstr(buf, "%")) != NULL) {
+	if ((letter = strstr(buf, "%")) != nullptr) {
 	    if ((letter[1] ==  '\r') || (letter[1] ==  '\n')) {
 		found_percent = true;
 	    }
 	}
 
 	/* Check for T<number> */
-	if ((letter = strstr(buf, "T")) != NULL) {
+	if ((letter = strstr(buf, "T")) != nullptr) {
 	    if (!found_T && (found_X || found_Y)) {
 		found_T = false;  /* Found first T after X or Y */
 	    } else {
@@ -1630,13 +1630,13 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
 	}
 
 	/* look for X<number> or Y<number> */
-	if ((letter = strstr(buf, "X")) != NULL) {
+	if ((letter = strstr(buf, "X")) != nullptr) {
 	    ascii = (int) letter[1]; /* grab char after X */
 	    if ((ascii >= zero) && (ascii <= nine)) {
 		found_X = true;
 	    }
 	}
-	if ((letter = strstr(buf, "Y")) != NULL) {
+	if ((letter = strstr(buf, "Y")) != nullptr) {
 	    ascii = (int) letter[1]; /* grab char after Y */
 	    if ((ascii >= zero) && (ascii <= nine)) {
 		found_Y = true;
@@ -1720,7 +1720,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     }
     gerb_ungetc(fd);
 
-    tool_num = (int) gerb_fgetint(fd, NULL);
+    tool_num = (int) gerb_fgetint(fd, nullptr);
     DPRINTF("  Handling tool T%d at line %u\n", tool_num, file_line);
 
     if (tool_num == 0) {
@@ -1734,7 +1734,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 		read_double(fd, state->header_number_format,
 			    GERBV_OMIT_ZEROS_TRAILING, state->decimals);
 	    } else if (temp == 'F' || temp == 'S') {
-		gerb_fgetint(fd, NULL);
+		gerb_fgetint(fd, nullptr);
 	    } else {
 		gerb_ungetc(fd);
 		break;
@@ -1793,7 +1793,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 			    "at line %u in file \"%s\""),
 			    size, tool_num, file_line, fd->filename.c_str());
 	    } else {
-		if (apert != NULL) {
+		if (apert != nullptr) {
 		    /* allow a redefine of a tool only if the new definition is exactly the same.
 		     * This avoid lots of spurious complaints with the output of some cad
 		     * tools while keeping complaints if there is a true problem
@@ -1811,7 +1811,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 		    }
 		} else {
 		    image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>(); apert = image->aperture[tool_num].get();
-		    if (apert == NULL) {
+		    if (apert == nullptr) {
 			GERB_FATAL_ERROR("malloc tool failed in %s()",
 					__FUNCTION__);
 		    }
@@ -1839,7 +1839,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	case 'F':
 	case 'S' :
 	    /* Silently ignored. They're not important. */
-	    gerb_fgetint(fd, NULL);
+	    gerb_fgetint(fd, nullptr);
 	    break;
 
 	default:
@@ -1865,11 +1865,11 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
     /* Catch the tools that aren't defined.
        This isn't strictly a good thing, but at least something is shown */
-    if (apert == NULL) {
+    if (apert == nullptr) {
         double dia;
 
 	image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>(); apert = image->aperture[tool_num].get();
-	if (apert == NULL) {
+	if (apert == nullptr) {
 	    GERB_FATAL_ERROR("malloc tool failed in %s()", __FUNCTION__);
 	}
 
@@ -2592,7 +2592,7 @@ static drill_state_t *
 new_state(void)
 {
     drill_state_t *state = new drill_state_t();
-    if (state != NULL) {
+    if (state != nullptr) {
 	/* Init structure */
 	state->curr_section = DRILL_NONE;
 	state->coordinate_mode = DRILL_MODE_ABSOLUTE;
@@ -2651,7 +2651,7 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
     gerb_ungetc(fd);
 
     if (decimal_point) {
-	result = strtod(temp, NULL);
+	result = strtod(temp, nullptr);
     } else {
 	unsigned int wantdigits;
 	double scale;
@@ -2761,7 +2761,7 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	  }
 	}
 
-	result = strtod(temp, NULL) * scale;
+	result = strtod(temp, nullptr) * scale;
     }
 
     if (!isfinite(result)) {

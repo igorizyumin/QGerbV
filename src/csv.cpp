@@ -371,7 +371,7 @@ int
 csv_row_parse_str(const char *src, size_t sn, char *buf, size_t bn, char *row[], int rn, int sep, int trim)
 {
 	struct sinput input;
-	input.in = NULL;
+	input.in = nullptr;
 	input.src = src;
 	input.sn = sn;
 	input.count = 0;

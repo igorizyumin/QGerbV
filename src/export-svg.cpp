@@ -1551,7 +1551,7 @@ export_svg_render_project (gerbv_project_t *project,
 	for (int i = project->last_loaded; i >= 0; i--) {
 		gerbv_fileinfo_t *fileInfo = project->file[i];
 
-		if (fileInfo == NULL || !fileInfo->isVisible)
+		if (fileInfo == nullptr || !fileInfo->isVisible)
 			continue;
 
 		double lr = (double)fileInfo->color.red / UINT16_MAX;

@@ -10,7 +10,7 @@
 
 inline void gerbv_file_close(FILE *f)
 {
-	if (f != NULL) {
+	if (f != nullptr) {
 		std::fclose(f);
 	}
 }

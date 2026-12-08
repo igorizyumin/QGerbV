@@ -131,10 +131,10 @@ parse_aperture_macro(gerb_file_t *fd)
 		amacro->program.emplace_back();
 		amacro->program.back().opcode = GERBV_OPCODE_PPUSH;
 		amacro->nuf_push++;
-		amacro->program.back().data.ival = gerb_fgetint(fd, NULL);
+		amacro->program.back().data.ival = gerb_fgetint(fd, nullptr);
 		comma = 0;
 	    } else {
-		equate = gerb_fgetint(fd, NULL);
+		equate = gerb_fgetint(fd, nullptr);
 	    }
 	    break;
 	case '*':
@@ -270,7 +270,7 @@ parse_aperture_macro(gerb_file_t *fd)
 	}
     }
     delete amacro;
-    return NULL;
+    return nullptr;
 }
 
 

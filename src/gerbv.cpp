@@ -250,7 +250,7 @@ gerbv_project::open_layer_from_filename(const char* filename)
   int idx_loaded;
   DPRINTF("Opening filename = %s\n", filename);
   
-  if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, NULL, 0, true) == -1) {
+  if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, nullptr, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
 		    filename, gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
@@ -270,7 +270,7 @@ gerbv_project::open_layer_from_filename_with_color(const char* filename,
   int idx_loaded;
   DPRINTF("Opening filename = %s\n", filename);
   
-  if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, NULL, 0, true) == -1) {
+  if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, nullptr, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
 		    filename, gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
@@ -343,7 +343,7 @@ gerbv_project::revert_file(int idx){
 	gerbv_project_t *const gerbvProject = this;
   int rv;
   
-  rv = gerbvProject->open_image(gerbvProject->file[idx]->fullPathname.c_str(), idx, true, NULL, 0, true);
+  rv = gerbvProject->open_image(gerbvProject->file[idx]->fullPathname.c_str(), idx, true, nullptr, 0, true);
   gerbvProject->file[idx]->layer_dirty = false;
   return rv;
 }
@@ -377,7 +377,7 @@ gerbv_project::unload_layer(int index)
 	gerbvProject->file[i]=gerbvProject->file[i+1];
     }
     /* make sure the final spot is clear */
-    gerbvProject->file[gerbvProject->last_loaded] = NULL;
+    gerbvProject->file[gerbvProject->last_loaded] = nullptr;
     gerbvProject->last_loaded--;
 } /* gerbv_unload_layer */
 
@@ -498,10 +498,10 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 {
 	gerbv_project_t *const gerbvProject = this;
     gerb_file_t *fd;
-    gerbv_image_t *parsed_image = NULL, *parsed_image2 = NULL;
+    gerbv_image_t *parsed_image = nullptr, *parsed_image2 = nullptr;
     int retv = -1;
     bool isPnpFile = false, foundBinary;
-    gerbv_HID_Attribute *attr_list = NULL;
+    gerbv_HID_Attribute *attr_list = nullptr;
     int n_attr = 0;
     /* If we're reloading, we'll pass in our file format attribute list
      * since this is our hook for letting the user override the fileformat.
@@ -530,7 +530,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
     DPRINTF("In open_image, about to try opening filename = %s\n", filename);
     
     fd = gerb_fopen(filename);
-    if (fd == NULL) {
+    if (fd == nullptr) {
 	GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
 			filename, strerror(errno));
 	return -1;
@@ -569,7 +569,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 				/// @todo Rip out this whole really really really bad code
 				parsed_image2 = reinterpret_cast<gerbv_image_t *>(1);
 				pick_and_place_parse_file_to_images(fd, &parsed_image, &parsed_image2);
-				parsed_image2 = NULL;
+				parsed_image2 = nullptr;
 				break;
 			case GERBV_LAYERTYPE_PICKANDPLACE_BOT:
 				/* Non NULL pointer is used as "not to reload" mark */
@@ -577,7 +577,7 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 				/// @todo Rip out this whole really really really bad code
 				parsed_image2 = reinterpret_cast<gerbv_image_t *>(1);
 				pick_and_place_parse_file_to_images(fd, &parsed_image2, &parsed_image);
-				parsed_image2 = NULL;
+				parsed_image2 = nullptr;
 				break;
 			default:
 				GERB_COMPILE_ERROR(_("%s: unknown pick-and-place board side to reload"), filename);
@@ -602,11 +602,11 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 	/* This is not a known file */
 	DPRINTF("Unknown filetype");
 	GERB_COMPILE_ERROR(_("%s: Unknown file type."), filename);
-	parsed_image = NULL;
+	parsed_image = nullptr;
     }
     
     gerb_fclose(fd);
-    if (parsed_image == NULL) {
+    if (parsed_image == nullptr) {
 	return -1;
     }
     
@@ -614,13 +614,13 @@ gerbv_project::open_image(const char* filename, int idx, int reload,
 	/* Warn if the file parsed successfully but contains no geometry */
 	if (parsed_image->netlist.empty()) {
 	    if ((parsed_image->layertype == GERBV_LAYERTYPE_DRILL)
-	    &&  (parsed_image->drill_stats != NULL)) {
+	    &&  (parsed_image->drill_stats != nullptr)) {
 		gerbv_stats_printf(
 		    parsed_image->drill_stats->error_list,
 		    GERBV_MESSAGE_WARNING, -1,
 		    _("File \"%s\" contains no drill hits or routes"),
 		    filename);
-	    } else if (parsed_image->gerbv_stats != NULL) {
+	    } else if (parsed_image->gerbv_stats != nullptr) {
 		gerbv_stats_printf(
 		    parsed_image->gerbv_stats->error_list,
 		    GERBV_MESSAGE_WARNING, -1,
@@ -657,7 +657,7 @@ gerbv_is_loadable_file(const char *filename)
     bool foundBinary;
 
     fd = gerb_fopen(filename);
-    if (fd == NULL)
+    if (fd == nullptr)
 	return false;
 
     bool loadable = gerber_is_rs274x_p(fd, &foundBinary)
@@ -676,12 +676,12 @@ gerbv_create_excellon_image_from_filename (const char *filename)
     gerb_file_t *fd;
 
     fd = gerb_fopen(filename);
-    if (fd == NULL) {
+    if (fd == nullptr) {
         GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
                 filename, strerror(errno));
-        return NULL;
+        return nullptr;
     }
-    returnImage = parse_drillfile(fd, NULL, 0, 0);
+    returnImage = parse_drillfile(fd, nullptr, 0, 0);
     gerb_fclose(fd);
     return returnImage;
 } /* gerbv_create_excellon_image_from_filename */
@@ -692,10 +692,10 @@ gerbv_create_rs274x_image_from_filename (const char* filename){
 	gerb_file_t *fd;
 	
 	fd = gerb_fopen(filename);
-	if (fd == NULL) {
+	if (fd == nullptr) {
 		GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
 				filename, strerror(errno));
-		return NULL;
+		return nullptr;
 	}
 	std::string currentLoadDirectory = path_dirname(filename);
 	returnImage = parse_gerb(fd, currentLoadDirectory.c_str());
@@ -859,9 +859,9 @@ gerbv_project::render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 
 		/* Set cairo user data with background color information, to be
 		 * used for clear color. */
-		cairo_set_user_data (cr, (cairo_user_data_key_t *)0, &r, NULL);
-		cairo_set_user_data (cr, (cairo_user_data_key_t *)1, &g, NULL);
-		cairo_set_user_data (cr, (cairo_user_data_key_t *)2, &b, NULL);
+		cairo_set_user_data (cr, (cairo_user_data_key_t *)0, &r, nullptr);
+		cairo_set_user_data (cr, (cairo_user_data_key_t *)1, &g, nullptr);
+		cairo_set_user_data (cr, (cairo_user_data_key_t *)2, &b, nullptr);
 	}
 
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
@@ -945,7 +945,7 @@ gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_filei
 	cairo_save (cr);
 	
 	draw_image_to_cairo_target (cr, fileInfo->image.get(),
-		1.0/MAX(renderInfo->scaleFactorX, renderInfo->scaleFactorY), DRAW_IMAGE, NULL,
+		1.0/MAX(renderInfo->scaleFactorX, renderInfo->scaleFactorY), DRAW_IMAGE, nullptr,
 		renderInfo, true, fileInfo->transform, pixelOutput);
 	cairo_restore (cr);
 }
@@ -989,7 +989,7 @@ gerbv_get_fileinfo_for_image(const gerbv_image_t *image,
 			return project->file[i];
 	}
 
-	return NULL;	
+	return nullptr;	
 }
 
 void
@@ -1028,7 +1028,7 @@ gerbv_transform_coord_for_image(double *x, double *y,
 	gerbv_fileinfo_t *fileinfo =
 		gerbv_get_fileinfo_for_image(image, project);
 
-	if (fileinfo == NULL) {
+	if (fileinfo == nullptr) {
 		DPRINTF("%s(): NULL fileinfo\n", __func__);
 		return -1;
 	}

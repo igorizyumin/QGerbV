@@ -892,12 +892,12 @@ draw_calc_pnp_mark_coords(const std::vector<gerbv_net_t> &netlist,
 {
 	double x, y;
 	const struct gerbv_net *net = &netlist[startIndex];
-	const char *label = NULL;
+	const char *label = nullptr;
 	
 	if (net && !net->label.empty())
 		label = net->label.c_str();
 
-	if (label == NULL)
+	if (label == nullptr)
 		return 0;
 
 	x = HUGE_VAL; y = -HUGE_VAL;
@@ -1122,7 +1122,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 		gerbv_user_transformation_t transform, bool pixelOutput)
 {
 	const int hole_cross_inc_px = 8;
-	struct gerbv_net *net, *polygonStartNet=NULL;
+	struct gerbv_net *net, *polygonStartNet=nullptr;
 	double x1, y1, x2, y2, cp_x=0, cp_y=0;
 	double *p, p0, p1, dx, dy, lineWidth, r;
 	gerbv_netstate_t *oldState;
@@ -1238,7 +1238,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 	oldLayer = image->layers;
 	oldState = image->states;
 
-	const char *pnp_net_label_str_prev = NULL;
+	const char *pnp_net_label_str_prev = nullptr;
 
 	std::vector<gerbv_net_t> &netlist = image->netlist;
 
@@ -1734,7 +1734,7 @@ draw_do_vector_export_fix(cairo_t *cairoTarget,
 		p2 = static_cast<double *>(cairo_get_user_data (cairoTarget,
 				(cairo_user_data_key_t *)2));
 
-		if (p0 != NULL && p1 != NULL && p2 != NULL) {
+		if (p0 != nullptr && p1 != nullptr && p2 != nullptr) {
 			*bg_red =   *p0;
 			*bg_green = *p1;
 			*bg_blue =  *p2;

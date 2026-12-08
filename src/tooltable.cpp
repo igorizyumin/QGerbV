@@ -46,7 +46,7 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
     int toolNumber;
     double toolDia;
     
-    if (cp == NULL)
+    if (cp == nullptr)
         return;
     
     /* Skip leading spaces if there are some */
@@ -128,17 +128,17 @@ gerbv_process_tools_file(const char *tf)
     have_tools_file = 0;
     memset(tools, 0, sizeof(tools));
     
-    if (tf == NULL)
+    if (tf == nullptr)
         return 0;
     
     f = fopen(tf, "r");
-    if (f == NULL) {
+    if (f == nullptr) {
         GERB_COMPILE_ERROR(_("Failed to open \"%s\" for reading"), tf);
         return 0;
     }
     while (!feof(f)) {
         memset(buf, 0, sizeof(buf));
-        if (NULL == fgets(buf, sizeof(buf)-1, f))
+        if (nullptr == fgets(buf, sizeof(buf)-1, f))
             break;
 
 	file_line++;

@@ -201,14 +201,14 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 	// force gerbv to output decimals as dots (not commas for other locales)
 	setlocale(LC_NUMERIC, "C");
 
-	if (transform != NULL) {
+	if (transform != nullptr) {
 		thisTransform = transform;
 	} else {
 		static gerbv_user_transformation_t identityTransform =
 						{0,0,1,1,0,false,false,false};
 		thisTransform = &identityTransform;
 	}
-	if (fd == NULL) {
+	if (fd == nullptr) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
 				filename);
 		return false;

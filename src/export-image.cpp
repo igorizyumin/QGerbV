@@ -50,25 +50,25 @@ exportimage_extract_svg_inner_content (const char *svgText, std::string &out) {
 	const char *svgOpenEnd;
 	const char *svgClose;
 
-	if (svgText == NULL) {
+	if (svgText == nullptr) {
 		return false;
 	}
 
 	svgOpen = strstr (svgText, "<svg");
-	if (svgOpen == NULL) {
+	if (svgOpen == nullptr) {
 		return false;
 	}
 
 	svgOpenEnd = strchr (svgOpen, '>');
-	if (svgOpenEnd == NULL) {
+	if (svgOpenEnd == nullptr) {
 		return false;
 	}
 
 	std::string rest (svgOpenEnd);
 	size_t closePos = rest.rfind ("</svg>");
-	svgClose = closePos == std::string::npos ? NULL
+	svgClose = closePos == std::string::npos ? nullptr
 			: svgOpenEnd + static_cast<long> (closePos);
-	if (svgClose == NULL || svgClose <= svgOpenEnd) {
+	if (svgClose == nullptr || svgClose <= svgOpenEnd) {
 		return false;
 	}
 
@@ -133,7 +133,7 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 		std::string layerLabelEscaped;
 		int tmpFd;
 
-		if (fileInfo == NULL || !fileInfo->isVisible) {
+		if (fileInfo == nullptr || !fileInfo->isVisible) {
 			continue;
 		}
 

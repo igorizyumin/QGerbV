@@ -115,7 +115,7 @@ gerbv_export_geda_pcb_file_from_image(const char *file_name,
 	FilePtr fp = gerbv_open_file(file_name, "w");
 	FILE *fd = fp.get();
 
-	if (fd == NULL) {
+	if (fd == nullptr) {
 		GERB_MESSAGE(_("Can't open file for writing: %s"), file_name);
 		return false;
 	}

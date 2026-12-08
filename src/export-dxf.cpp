@@ -86,7 +86,7 @@ gerbv_export_dxf_file_from_image(const char *file_name,
 
 	dw = dxf->out(file_name, exportVersion);
 
-	if (dw == NULL) {
+	if (dw == nullptr) {
 		GERB_MESSAGE(_("Can't open file for writing: %s"), file_name);
 		return false;
 	}
