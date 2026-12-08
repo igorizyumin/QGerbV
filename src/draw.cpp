@@ -1041,7 +1041,7 @@ draw_render_block_nets (cairo_t *cairoTarget, gerbv_image_t *image,
 			}
 		} else if (block_net->aperture_state == GERBV_APERTURE_STATE_FLASH) {
 			if (block_net->aperture >= 0 &&
-					image->aperture[block_net->aperture] != NULL) {
+					image->aperture[block_net->aperture] != nullptr) {
 				double *bp =
 					image->aperture[block_net->aperture]->parameter;
 				/* Mirrors skip_shared_fill in draw_image_to_cairo_target():
@@ -1429,7 +1429,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 				 * This happens when gerber files starts, but hasn't decided on 
 				 * which aperture to use.
 				 */
-				if (image->aperture[net->aperture] == NULL)
+				if (image->aperture[net->aperture] == nullptr)
 					continue;
 
 				switch (net->aperture_state) {

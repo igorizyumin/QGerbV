@@ -115,8 +115,8 @@ gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,
 	
 	/* search for an available aperture spot */
 	for (i = 0; i <= APERTURE_MAX; i++) {
-		if (image->aperture[i] == NULL) {
-			image->aperture[i] = new gerbv_aperture_t{};
+		if (image->aperture[i] == nullptr) {
+			image->aperture[i] = std::make_unique<gerbv_aperture_t>();
 			image->aperture[i]->type = apertureType;
 			image->aperture[i]->parameter[0] = parameter1;
 			image->aperture[i]->parameter[1] = parameter2;
@@ -554,7 +554,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		}
 		/* if it's a macro, step through all the primitive components
 		   and calculate the true bounding box */
-		if ((image->aperture[curr_net->aperture] != NULL) &&
+		if ((image->aperture[curr_net->aperture] != nullptr) &&
 		    (image->aperture[curr_net->aperture]->type == GERBV_APTYPE_MACRO)) {
 		    gerbv_simplified_amacro_t *ls = image->aperture[curr_net->aperture]->simplified;
 	      
@@ -650,7 +650,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    		ls = ls->next;
 		    }
 		} else {
-		    if (image->aperture[curr_net->aperture] != NULL) {
+		    if (image->aperture[curr_net->aperture] != nullptr) {
 			aperture_sizeX = image->aperture[curr_net->aperture]->parameter[0];
 			if ((image->aperture[curr_net->aperture]->type == GERBV_APTYPE_RECTANGLE) || (image->aperture[curr_net->aperture]->type == GERBV_APTYPE_OVAL)) {
 				aperture_sizeY = image->aperture[curr_net->aperture]->parameter[1];
@@ -1288,7 +1288,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		state->in_block = true;
 		state->block_aperture_num = ap_num;
 		/* Allocate the aperture and set its type */
-		image->aperture[ap_num] = new gerbv_aperture_t{};
+		image->aperture[ap_num] = std::make_unique<gerbv_aperture_t>();
 		image->aperture[ap_num]->type = GERBV_APTYPE_BLOCK;
 		/* Register in stats so D-code usage tracking works */
 		gerbv_stats_add_aperture(stats->aperture_list,
@@ -1736,7 +1736,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	else if ((ano >= 0) && (ano <= APERTURE_MAX)) {
 	    a->unit = state->state->unit;
-	    image->aperture[ano] = a;
+	    image->aperture[ano].reset(a);
 	    DPRINTF("     In %s(), adding new aperture to aperture list ...\n",
 			    __func__);
 	    gerbv_stats_add_aperture(stats->aperture_list,

@@ -1048,7 +1048,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 					continue;
 
 				/* Check aperture exists */
-				if (image->aperture[net->aperture] == NULL)
+				if (image->aperture[net->aperture] == nullptr)
 					continue;
 
 				switch (net->aperture_state) {

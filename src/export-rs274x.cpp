@@ -304,7 +304,7 @@ gerbv_export_rs274x_file_from_image (const char *filename, gerbv_image_t *inputI
 		/* also, make sure the aperture number is a valid one, since sometimes
 		   the loaded file may refer to invalid apertures */
 		if ((currentNet->aperture != currentAperture)&&
-			(image->aperture[currentNet->aperture] != NULL)) {
+			(image->aperture[currentNet->aperture] != nullptr)) {
 			fprintf(fd, "G54D%02d*\n",currentNet->aperture);
 			currentAperture = currentNet->aperture;
 		}

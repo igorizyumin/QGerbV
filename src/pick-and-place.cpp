@@ -595,8 +595,8 @@ pick_and_place_convert_pnp_data_to_image(
     image->info->max_x = -HUGE_VAL;
     image->info->max_y = -HUGE_VAL;
 
-    image->aperture[0] = new gerbv_aperture_t{};
-    assert(image->aperture[0] != NULL);
+    image->aperture[0] = std::make_unique<gerbv_aperture_t>();
+    assert(image->aperture[0] != nullptr);
     image->aperture[0]->type = GERBV_APTYPE_CIRCLE;
     image->aperture[0]->amacro = NULL;
     image->aperture[0]->parameter[0] = draw_width;

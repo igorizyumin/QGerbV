@@ -317,7 +317,7 @@ drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state,
 
     /* Check if aperture is set. Ignore the below instead of
        causing SEGV... */
-    if(image->aperture[state->current_tool] == NULL) {
+    if(image->aperture[state->current_tool] == nullptr) {
 	return curr_net;
     }
 
@@ -378,7 +378,7 @@ drill_add_route_segment(gerbv_image_t *image, drill_state_t *state,
 
     /* Check if aperture is set. Ignore the below instead of
        causing SEGV... */
-    if (image->aperture[state->current_tool] == NULL) {
+    if (image->aperture[state->current_tool] == nullptr) {
 	return curr_net;
     }
 
@@ -505,7 +505,7 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
     calc_cirseg_mq(curr_net, cw, delta_cp_x, delta_cp_y);
 
     /* Check if aperture is set. Skip bbox computation if not. */
-    if (image->aperture[state->current_tool] == NULL)
+    if (image->aperture[state->current_tool] == nullptr)
 	return curr_net;
 
     /* Compute bounding box from arc geometry */
@@ -629,7 +629,7 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
     }
 
     /* Bounding box: full circle centered at (cx, cy) with tool radius */
-    if (image->aperture[state->current_tool] == NULL)
+    if (image->aperture[state->current_tool] == nullptr)
 	return curr_net;
 
     bbox = &curr_net->boundingBox;
@@ -1881,7 +1881,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     if (apert == NULL) {
         double dia;
 
-	apert = image->aperture[tool_num] = new gerbv_aperture_t{};
+	apert = image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>();
 	if (apert == NULL) {
 	    GERB_FATAL_ERROR("malloc tool failed in %s()", __FUNCTION__);
 	}
@@ -1924,7 +1924,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 					  state->unit == GERBV_UNIT_MM ? dia*25.4 : dia,
 					  string.c_str());
 	}
-    } /* if(image->aperture[tool_num] == NULL) */	
+    } /* if(image->aperture[tool_num] == nullptr) */	
     
     DPRINTF("<----  ...leaving %s()\n", __FUNCTION__);
 

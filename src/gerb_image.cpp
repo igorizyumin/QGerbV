@@ -99,6 +99,21 @@ gerbv_create_image(gerbv_image_t *image, const char *type)
 }
 
 
+gerbv_aperture_t::~gerbv_aperture()
+{
+    for (gerbv_simplified_amacro_t *sam = simplified; sam != NULL; ) {
+        gerbv_simplified_amacro_t *sam2 = sam->next;
+        delete sam;
+        sam = sam2;
+    }
+    for (gerbv_net_t *bnet = block_netlist; bnet != NULL; ) {
+        gerbv_net_t *bnext = bnet->next;
+        delete bnet->cirseg;
+        delete bnet;
+        bnet = bnext;
+    }
+}
+
 gerbv_image_t::~gerbv_image()
 {
     gerbv_image_t *const image = this;
@@ -106,37 +121,10 @@ gerbv_image_t::~gerbv_image()
     gerbv_net_t *net, *tmp;
     gerbv_layer_t *layer;
     gerbv_netstate_t *state;
-    gerbv_simplified_amacro_t *sam,*sam2;
 
     if(image==NULL)
         return;
         
-    /*
-     * Free apertures
-     */
-    for (i = 0; i < APERTURE_MAX; i++)
-	if (image->aperture[i] != NULL) {
-	    for (sam = image->aperture[i]->simplified; sam != NULL; ){
-	      sam2 = sam->next;
-	    	delete sam;
-	    	sam = sam2;
-	    }
-	    /* Free block aperture net list */
-	    if (image->aperture[i]->type == GERBV_APTYPE_BLOCK) {
-		gerbv_net_t *bnet = image->aperture[i]->block_netlist;
-		while (bnet != NULL) {
-		    gerbv_net_t *bnext = bnet->next;
-		    if (bnet->cirseg)
-			delete bnet->cirseg;
-		    delete bnet;
-		    bnet = bnext;
-		}
-	    }
-
-	    delete image->aperture[i];
-	    image->aperture[i] = NULL;
-	}
-
     /*
      * Free aperture macro
      */
@@ -231,7 +219,7 @@ gerbv_image_verify(gerbv_image_t const* image)
 
     /* If we have nets that need apertures but none are defined, complain */
     if (needs_aperture) {
-      for (i = 0; i < APERTURE_MAX && image->aperture[i] == NULL; i++);
+      for (i = 0; i < APERTURE_MAX && image->aperture[i] == nullptr; i++);
       if (i == APERTURE_MAX) error |= GERB_IMAGE_MISSING_APERTURES;
     }
 
@@ -438,7 +426,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		 * needed */
 		for (aper_last_id = APERTURE_MAX - 1; aper_last_id > 0;
 						aper_last_id--) {
-			if (destImage->aperture[aper_last_id] != NULL)
+			if (destImage->aperture[aper_last_id] != nullptr)
 				break;
 		}
 
@@ -522,7 +510,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 				&newNet->cirseg->cp_y, trans);
 		}
 
-		if (destImage->aperture[newNet->aperture] == NULL)
+		if (destImage->aperture[newNet->aperture] == nullptr)
 			continue;
 
 		if (trans->scaleX == 1.0 && trans->scaleY == 1.0
@@ -555,7 +543,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 				aper->parameter[0] *= trans->scaleX;
 
 				trans_apers[newNet->aperture] = ++aper_last_id;
-				destImage->aperture[aper_last_id] = aper;
+				destImage->aperture[aper_last_id].reset(aper);
 				newNet->aperture = aper_last_id;
 			} else {
 				err_scale_circle++;
@@ -591,7 +579,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 			}
 
 			trans_apers[newNet->aperture] = ++aper_last_id;
-			destImage->aperture[aper_last_id] = aper;
+			destImage->aperture[aper_last_id].reset(aper);
 			newNet->aperture = aper_last_id;
 
 			break;
@@ -792,7 +780,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 			}
 
 			trans_apers[newNet->aperture] = ++aper_last_id;
-			destImage->aperture[aper_last_id] = aper;
+			destImage->aperture[aper_last_id].reset(aper);
 			newNet->aperture = aper_last_id;
 
 			break;
@@ -869,7 +857,7 @@ gerbv_image_find_existing_aperture_match (gerbv_aperture_t *checkAperture, gerbv
     bool isMatch;
     
     for (i = 0; i < APERTURE_MAX; i++) {
-	if (imageToSearch->aperture[i] != NULL) {
+	if (imageToSearch->aperture[i] != nullptr) {
 	  if ((imageToSearch->aperture[i]->type == checkAperture->type) &&
 	      (imageToSearch->aperture[i]->simplified == NULL) &&
 	      (imageToSearch->aperture[i]->unit == checkAperture->unit)) {
@@ -892,7 +880,7 @@ gerbv_image_find_unused_aperture_number (int startIndex, gerbv_image_t *image){
     int i;
     
     for (i = startIndex; i < APERTURE_MAX; i++) {
-	if (image->aperture[i] == NULL) {
+	if (image->aperture[i] == nullptr) {
 	  return i;
 	}
     }
@@ -921,7 +909,7 @@ gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
     /* copy apertures over, compressing all the numbers down for a cleaner output, and
        moving and apertures less than 10 up to the correct range */
     for (i = 0; i < APERTURE_MAX; i++) {
-	if (sourceImage->aperture[i] != NULL) {
+	if (sourceImage->aperture[i] != nullptr) {
 	  gerbv_aperture_t *newAperture = gerbv_image_duplicate_aperture (sourceImage->aperture[i]);
 
 	  lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, newImage);
@@ -929,7 +917,7 @@ gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
 	  gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
 	  apertureNumberTable.push_back(translationEntry);
 
-	  newImage->aperture[lastUsedApertureNumber] = newAperture;
+	  newImage->aperture[lastUsedApertureNumber].reset(newAperture);
 	}
     }
     
@@ -948,7 +936,7 @@ gerbv_image::copy_image (gerbv_user_transformation_t *transform, gerbv_image_t *
     
     /* copy apertures over */
     for (i = 0; i < APERTURE_MAX; i++) {
-	if (sourceImage->aperture[i] != NULL) {
+	if (sourceImage->aperture[i] != nullptr) {
 	  int existingAperture = gerbv_image_find_existing_aperture_match (sourceImage->aperture[i], destinationImage);
 	  
 	  /* if we already have an existing aperture in the destination image that matches what
@@ -966,7 +954,7 @@ gerbv_image::copy_image (gerbv_user_transformation_t *transform, gerbv_image_t *
 	  	gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
 	  	apertureNumberTable.push_back(translationEntry);
 
-	  	destinationImage->aperture[lastUsedApertureNumber] = newAperture;
+	  	destinationImage->aperture[lastUsedApertureNumber].reset(newAperture);
 	  }
 	}
     }
@@ -1093,7 +1081,7 @@ gerb_image_return_aperture_index (gerbv_image_t *image, double lineWidth, int *a
 	
 	/* try to find an existing aperture that matches the requested width and type */
 	for (i = 0; i < APERTURE_MAX; i++) {
-		if (image->aperture[i] != NULL) {
+		if (image->aperture[i] != nullptr) {
 			if ((image->aperture[i]->type == GERBV_APTYPE_CIRCLE) && 
 				(fabs (image->aperture[i]->parameter[0] - lineWidth) < 0.001)){
 				aperture = image->aperture[i];
@@ -1219,8 +1207,8 @@ gerbv_image::create_dummy_apertures() {
 		
 	/* run through and find last net pointer */
 	for (currentNet = parsed_image->netlist; currentNet->next; currentNet = currentNet->next){
-		if (parsed_image->aperture[currentNet->aperture] == NULL) {
-			parsed_image->aperture[currentNet->aperture] = new gerbv_aperture_t{};
+		if (parsed_image->aperture[currentNet->aperture] == nullptr) {
+			parsed_image->aperture[currentNet->aperture] = std::make_unique<gerbv_aperture_t>();
 			parsed_image->aperture[currentNet->aperture]->type = GERBV_APTYPE_CIRCLE;
 			parsed_image->aperture[currentNet->aperture]->parameter[0] = 0;
 			parsed_image->aperture[currentNet->aperture]->parameter[1] = 0;

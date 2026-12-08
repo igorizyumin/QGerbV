@@ -73,6 +73,7 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include "gerbv_log.h"
 #include <vector>
 #include <memory>
+#include <array>
 
 #ifndef M_PI
 # define M_PI		3.14159265358979323846	/* pi */
@@ -442,6 +443,7 @@ typedef struct gerbv_aperture {
     int nuf_parameters;
     gerbv_unit_t unit;
     struct gerbv_net *block_netlist; /*!< net list for block apertures (AB command) */
+  ~gerbv_aperture();
 } gerbv_aperture_t;
 
 /* the gerb_aperture_list is used to keep track of 
@@ -731,7 +733,7 @@ typedef struct gerbv_image_info {
 /*!  The structure used to hold a layer (RS274X, drill, or pick-and-place data) */
 typedef struct gerbv_image {
   gerbv_layertype_t layertype; /*!< the type of layer (RS274X, drill, or pick-and-place) */
-  gerbv_aperture_t *aperture[APERTURE_MAX]; /*!< an array with all apertures used */
+  std::array<std::unique_ptr<gerbv_aperture_t>, APERTURE_MAX> aperture; /*!< an array with all apertures used */
   gerbv_layer_t *layers; /*!< an array of all RS274X layers used (only used in RS274X types) */
   gerbv_netstate_t *states; /*!< an array of all RS274X states used (only used in RS274X types) */
   gerbv_amacro_t *amacro; /*!< an array of all macros used (only used in RS274X types) */
