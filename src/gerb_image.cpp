@@ -121,14 +121,6 @@ gerbv_image_t::~gerbv_image()
         return;
         
     /*
-     * Free aperture macro
-     */
-     
-    if (image->amacro) {
-	free_amacro(image->amacro);
-    }
-
-    /*
      * Free format
      */
     if (image->info) {

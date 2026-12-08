@@ -36,11 +36,6 @@
 gerbv_amacro_t *parse_aperture_macro(gerb_file_t *fd);
 
 /*
- * Frees amacro struct completly
- */
-void free_amacro(gerbv_amacro_t *amacro);
-
-/*
  * Print out parsed aperture macro. For debugging purpose.
  */
 void print_program(gerbv_amacro_t *amacro);

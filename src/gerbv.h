@@ -427,7 +427,6 @@ typedef struct amacro {
     std::string name;
     std::vector<gerbv_instruction_t> program;
     unsigned int nuf_push;  /* Nuf pushes in program to estimate stack size */
-    struct amacro *next;
 } gerbv_amacro_t;
 
 typedef struct gerbv_simplified_amacro {
@@ -736,7 +735,7 @@ typedef struct gerbv_image {
   std::array<std::unique_ptr<gerbv_aperture_t>, APERTURE_MAX> aperture; /*!< an array with all apertures used */
   gerbv_layer_t *layers; /*!< an array of all RS274X layers used (only used in RS274X types) */
   gerbv_netstate_t *states; /*!< an array of all RS274X states used (only used in RS274X types) */
-  gerbv_amacro_t *amacro; /*!< an array of all macros used (only used in RS274X types) */
+  std::vector<std::unique_ptr<gerbv_amacro_t>> amacro; /*!< an array of all macros used (only used in RS274X types) */
   std::unique_ptr<gerbv_format_t> format; /*!< formatting info */
   std::unique_ptr<gerbv_image_info_t> info; /*!< miscellaneous info regarding the layer such as overall size, etc */
   gerbv_net_t *netlist; /*!< an array of all geometric entities in the layer */

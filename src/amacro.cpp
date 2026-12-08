@@ -269,27 +269,9 @@ parse_aperture_macro(gerb_file_t *fd)
 	    continueLoop = 0;
 	}
     }
-    free_amacro(amacro);
+    delete amacro;
     return NULL;
 }
-
-
-void 
-free_amacro(gerbv_amacro_t *amacro)
-{
-    gerbv_amacro_t *am1, *am2;
-    
-    am1 = amacro;
-    while (am1 != NULL) {
-
-	am2 = am1;
-	am1 = am1->next;
-	delete am2;
-	am2 = NULL;
-    }
-	
-    return;
-} /* free_amacro */
 
 
 void 

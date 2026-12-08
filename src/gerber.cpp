@@ -1233,7 +1233,6 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     char str[3];
     int tmp;
     gerbv_aperture_t *a = NULL;
-    gerbv_amacro_t *tmp_amacro;
     int ano;
     double scale = 1.0;
     gerbv_error_list_t *error_list = stats->error_list;
@@ -1759,14 +1758,13 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	/* Add aperture info to stats->aperture_list here */
 	
 	break;
-    case A2I('A','M'): /* Aperture Macro */
-	tmp_amacro = image->amacro;
-	image->amacro = parse_aperture_macro(fd);
-	if (image->amacro) {
-	    image->amacro->next = tmp_amacro;
+    case A2I('A','M'): { /* Aperture Macro */
+	std::unique_ptr<gerbv_amacro_t> am(parse_aperture_macro(fd));
+	if (am) {
 #ifdef AMACRO_DEBUG
-	    print_program(image->amacro);
+	    print_program(am.get());
 #endif
+	    image->amacro.push_back(std::move(am));
 	} else {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Failed to parse aperture macro "
@@ -1775,6 +1773,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	// return, since we want to skip the later back-up loop
 	return;
+    }
 	/* Layer */
     case A2I('L','N'): /* Layer Name */
 	state->layer = gerbv_image_return_new_layer (state->layer);
@@ -2332,8 +2331,6 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     int ano, i;
     std::string ad;
     char *token;
-    gerbv_amacro_t *curr_amacro;
-    gerbv_amacro_t *amacro = image->amacro;
     gerbv_error_list_t *error_list = image->gerbv_stats->error_list;
     double tempHolder;
     
@@ -2396,14 +2393,12 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	 * In aperture definition, point to the aperture macro 
 	 * used in the defintion
 	 */
-	curr_amacro = amacro;
-	while (curr_amacro) {
-	    if ((curr_amacro->name.length() == strlen(token)) &&
-		(curr_amacro->name == token)) {
-		aperture->amacro = curr_amacro;
+	for (auto &am : image->amacro) {
+	    if ((am->name.length() == strlen(token)) &&
+		(am->name == token)) {
+		aperture->amacro = am.get();
 		break;
 	    }
-	    curr_amacro = curr_amacro->next;
 	}
     }
     
