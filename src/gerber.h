@@ -32,8 +32,6 @@
 #include "gerb_file.h"
 
 
-#include <stdio.h>
-
 struct gerb_state {
     int curr_x;
     int curr_y;

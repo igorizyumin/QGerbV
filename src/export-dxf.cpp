@@ -28,7 +28,6 @@
 
 #include <iostream>
 #include <stdlib.h>
-#include <stdio.h>
 #include <math.h>
 
 #include <dl_dxf.h>

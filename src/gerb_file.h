@@ -29,8 +29,6 @@
 #ifndef GERB_FILE_H
 #define GERB_FILE_H
 
-#include <stdio.h>
-
 #include <cstddef>
 #include <string>
 #include <utility>

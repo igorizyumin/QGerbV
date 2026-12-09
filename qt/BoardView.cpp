@@ -25,6 +25,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
+#include <print>
 
 namespace {
 /// Zoom step per wheel notch / Zoom In-Out action, matching the old
@@ -471,17 +473,17 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
 
     const unsigned int count = selection_length(&m_selection);
     if (qEnvironmentVariableIsSet("GERBV_SELECTION_TRACE")) {
-        fprintf(stderr, "  find: action=%d post=%d active=%d", int(action),
-                int(count), m_activeLayer);
+        std::print(std::cerr, "  find: action={} post={} active={}",
+                   int(action), int(count), m_activeLayer);
         for (int i = 0; i <= m_project->last_loaded; ++i) {
             int n = 0;
             for (unsigned int k = 0; k < count; ++k) {
                 n += selection_get_item_by_index(&m_selection, k).image
                      == m_project->file[i]->image.get();
             }
-            fprintf(stderr, " L%d:%d", i, n);
+            std::print(std::cerr, " L{}:{}", i, n);
         }
-        fprintf(stderr, "\n");
+        std::println(std::cerr);
     }
     emit statusMessage(count == 0
                            ? tr("No object selected. Objects can only be "
@@ -674,13 +676,13 @@ void BoardView::mouseReleaseEvent(QMouseEvent *event)
                 action = SELECTION_TOGGLE;
             }
             if (qEnvironmentVariableIsSet("GERBV_SELECTION_TRACE")) {
-                fprintf(stderr,
-                        "input: pos=%s mods=%d active=%d pre=%d\n",
-                        qUtf8Printable(QString::number(event->position().x())
-                                       + ","
-                                       + QString::number(event->position().y())),
-                        int(event->modifiers()), m_activeLayer,
-                        int(selection_length(&m_selection)));
+                std::println(std::cerr,
+                             "input: pos={} mods={} active={} pre={}",
+                             qUtf8Printable(QString::number(event->position().x())
+                                            + ","
+                                            + QString::number(event->position().y())),
+                             int(event->modifiers()), m_activeLayer,
+                             int(selection_length(&m_selection)));
             }
             if (dx < 5 && dy < 5) {
                 findSelection(action, false, event->position(),

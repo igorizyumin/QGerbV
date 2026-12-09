@@ -31,7 +31,6 @@
 #include "gerb_file.h"
 
 
-#include <stdio.h>
 #include "gerb_image.h"
 
 constexpr int TOOL_MIN = 1;  /* T00 code is reserved for unload tool command */

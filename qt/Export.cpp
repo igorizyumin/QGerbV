@@ -12,7 +12,8 @@
 
 #include <QByteArray>
 
-#include <cstdio>
+#include <iostream>
+#include <print>
 
 namespace gerbvExport {
 namespace {
@@ -117,7 +118,7 @@ int exportProject(gerbv_project_t *project, Type type,
         // one image first, like the old main.c.
         if (project->last_loaded < 0 || !project->file[0]
             || !project->file[0]->image) {
-            std::fprintf(stderr, "A valid file was not loaded.\n");
+            std::println(std::cerr, "A valid file was not loaded.");
             return 1;
         }
 

@@ -29,8 +29,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <print>
 
 #include <filesystem>
 
@@ -106,12 +108,12 @@ bool parsePair(const QString &arg, double *first, double *second)
 
 
 /// Extra log sink for --log, mirroring the old -l handling.
-FILE *g_logFile = nullptr;
+std::ofstream g_logFile;
 bool g_quiet = false;
 
 void fileLogHandler(void * /*userData*/, int level, const char *message)
 {
-    if (!g_logFile) {
+    if (!g_logFile.is_open()) {
         return;
     }
     if (g_quiet && !(level & (GERBV_LOG_ERROR | GERBV_LOG_CRITICAL
@@ -130,8 +132,8 @@ void fileLogHandler(void * /*userData*/, int level, const char *message)
     } else if (level & GERBV_LOG_INFO) {
         prefix = "info: ";
     }
-    std::fprintf(g_logFile, "%s%s\n", prefix, message ? message : "");
-    std::fflush(g_logFile);
+    std::println(g_logFile, "{}{}", prefix, message ? message : "");
+    g_logFile.flush();
 }
 
 } // namespace
@@ -266,7 +268,7 @@ int main(int argc, char *argv[])
         int r, g, b, a;
         const bool withAlpha = color.trimmed().size() == 9;
         if (!parseHexColor(color, &r, &g, &b, &a, withAlpha, &error)) {
-            std::fprintf(stderr, "%s\n", qUtf8Printable(error));
+            std::println(std::cerr, "{}", qUtf8Printable(error));
             return 1;
         }
         palette[layerColorIndex] = LayerColor {
@@ -279,10 +281,10 @@ int main(int argc, char *argv[])
     }
 
     if (parser.isSet(logOption)) {
-        g_logFile = std::fopen(parser.value(logOption).toUtf8().constData(),
-                               "w");
-        if (!g_logFile) {
-            std::fprintf(stderr, "Cannot open log file \"%s\"\n",
+        g_logFile.open(parser.value(logOption).toUtf8().constData(),
+                       std::ios::out | std::ios::trunc);
+        if (!g_logFile.is_open()) {
+            std::println(std::cerr, "Cannot open log file \"{}\"",
                          qUtf8Printable(parser.value(logOption)));
             return 1;
         }
@@ -310,7 +312,7 @@ int main(int argc, char *argv[])
         int r, g, b, a;
         if (!parseHexColor(parser.value(backgroundOption), &r, &g, &b, &a,
                            false, &error)) {
-            std::fprintf(stderr, "%s\n", qUtf8Printable(error));
+            std::println(std::cerr, "{}", qUtf8Printable(error));
             gerbv_destroy_project(project);
             return 1;
         }
@@ -327,7 +329,7 @@ int main(int argc, char *argv[])
         if (gerbv_process_tools_file(
                 parser.value(toolsOption).toUtf8().constData())
             != 0) {
-            std::fprintf(stderr, "Cannot load tool file \"%s\"\n",
+            std::println(std::cerr, "Cannot load tool file \"{}\"",
                          qUtf8Printable(parser.value(toolsOption)));
             gerbv_destroy_project(project);
             return 1;
@@ -350,7 +352,7 @@ int main(int argc, char *argv[])
         QString projectError;
         if (!projectfile::open(project, parser.value(projectOption),
                                &projectError)) {
-            std::fprintf(stderr, "%s\n", qUtf8Printable(projectError));
+            std::println(std::cerr, "{}", qUtf8Printable(projectError));
             return 1;
         }
     }
@@ -388,7 +390,7 @@ int main(int argc, char *argv[])
             }
         }
         if (exportType < 0) {
-            std::fprintf(stderr, "Unrecognized \"%s\" export type.\n",
+            std::println(std::cerr, "Unrecognized \"{}\" export type.",
                          qUtf8Printable(typeName));
             gerbv_destroy_project(project);
             return 1;
@@ -416,7 +418,7 @@ int main(int argc, char *argv[])
             double parsedW = 0;
             double parsedH = 0;
             if (!parsePair(parser.value(windowOption), &parsedW, &parsedH)) {
-                std::fprintf(stderr, "Bad window \"%s\"\n",
+                std::println(std::cerr, "Bad window \"{}\"",
                              qUtf8Printable(parser.value(windowOption)));
                 gerbv_destroy_project(project);
                 return 1;
@@ -429,7 +431,7 @@ int main(int argc, char *argv[])
             double parsedW = 0;
             double parsedH = 0;
             if (!parsePair(parser.value(windowInchOption), &parsedW, &parsedH)) {
-                std::fprintf(stderr, "Bad window \"%s\"\n",
+                std::println(std::cerr, "Bad window \"{}\"",
                              qUtf8Printable(parser.value(windowInchOption)));
                 gerbv_destroy_project(project);
                 return 1;
@@ -520,8 +522,8 @@ int main(int argc, char *argv[])
             project, static_cast<gerbvExport::Type>(exportType), filename,
             options);
         gerbv_destroy_project(project);
-        if (g_logFile) {
-            std::fclose(g_logFile);
+        if (g_logFile.is_open()) {
+            g_logFile.close();
         }
         return status;
     }
@@ -549,8 +551,8 @@ int main(int argc, char *argv[])
 
     const int status = app.exec();
     gerbv_destroy_project(project);
-    if (g_logFile) {
-        std::fclose(g_logFile);
+    if (g_logFile.is_open()) {
+        g_logFile.close();
     }
     return status;
 }

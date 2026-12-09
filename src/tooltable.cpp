@@ -25,9 +25,11 @@
 */
 
 #include <ctype.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <fstream>
+#include <string>
 
 
 #include "common.h"
@@ -121,30 +123,32 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
 int 
 gerbv_process_tools_file(const char *tf)
 {
-    FILE *f;
-    char buf[80];
     long int file_line = 0;
-    
+
     have_tools_file = 0;
     memset(tools, 0, sizeof(tools));
-    
+
     if (tf == nullptr)
         return 0;
-    
-    f = fopen(tf, "r");
-    if (f == nullptr) {
+
+    std::ifstream f(tf);
+    if (!f) {
         GERB_COMPILE_ERROR(_("Failed to open \"%s\" for reading"), tf);
         return 0;
     }
-    while (!feof(f)) {
-        memset(buf, 0, sizeof(buf));
-        if (nullptr == fgets(buf, sizeof(buf)-1, f))
-            break;
-
-	file_line++;
-        ProcessToolLine(buf, tf, file_line);
+    std::string line;
+    while (std::getline(f, line)) {
+        file_line++;
+        /* Reproduce fgets(buf, 79, f) exactly: at most 78 chars, trailing
+           newline kept when it fit. getline sets eofbit only when no
+           delimiter was found, so !f.eof() means the line ended with '\n';
+           content of <=77 chars leaves room for it within the cap. (Lines
+           over 78 chars are not chunked into follow-up reads as fgets did.) */
+        std::string t = line.substr(0, 78);
+        if (!f.eof() && line.size() <= 77)
+            t += '\n';
+        ProcessToolLine(t.c_str(), tf, file_line);
     }
-    fclose(f);
     have_tools_file = 1;
     return 1;
 } /* gerbv_process_tools_file */

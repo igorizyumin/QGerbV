@@ -26,7 +26,6 @@
     \ingroup libgerbv
 */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <math.h>  /* ceil(), atan2() */
 #include <cfloat>  /* DBL_MIN */
