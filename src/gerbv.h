@@ -764,9 +764,10 @@ struct gerbv_image {
   void create_rectangle_object(double coordinateX, double coordinateY,
 		double width, double height);
   void create_dummy_apertures();
-  struct gerbv_image *duplicate_image(gerbv_user_transformation_t *transform);
-  void copy_image(gerbv_user_transformation_t *transform,
-		struct gerbv_image *destinationImage);
+  std::unique_ptr<gerbv_image_t> duplicate_image(
+		const gerbv_user_transformation_t &transform) const;
+  void copy_image(const gerbv_user_transformation_t &transform,
+		gerbv_image_t &destination) const;
 };
 
 /*! Append a new net to the end of a netlist.  When layer/state are NULL the
@@ -852,27 +853,27 @@ struct gerbv_project {
   int open_image(std::string_view filename, int idx, int reload,
 		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile);
   void get_boundingbox(gerbv_render_size_t *boundingbox);
-  void zoom_to_fit_display(gerbv_render_info_t *renderInfo);
-  void translate_to_fit_display(gerbv_render_info_t *renderInfo);
+  void zoom_to_fit_display(gerbv_render_info_t &renderInfo);
+  void translate_to_fit_display(gerbv_render_info_t &renderInfo);
   void render_all_layers_to_cairo_target(cairo_t *cr,
-		gerbv_render_info_t *renderInfo);
+		const gerbv_render_info_t &renderInfo) const;
   void render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
-		gerbv_render_info_t *renderInfo);
+		const gerbv_render_info_t &renderInfo) const;
   gerbv_stats_t analyze_stats();
   gerbv_drill_stats_t analyze_drill_stats();
   gerbv_render_info_t autoscale();
   void export_png_autoscaled(int widthInPixels, int heightInPixels,
 		std::string_view filename);
-  void export_png(gerbv_render_info_t *renderInfo, std::string_view filename);
+  void export_png(const gerbv_render_info_t &renderInfo, std::string_view filename);
   void export_pdf_autoscaled(std::string_view filename);
-  void export_pdf(gerbv_render_info_t *renderInfo, std::string_view filename);
+  void export_pdf(const gerbv_render_info_t &renderInfo, std::string_view filename);
   void export_postscript_autoscaled(std::string_view filename);
-  void export_postscript(gerbv_render_info_t *renderInfo, std::string_view filename);
+  void export_postscript(const gerbv_render_info_t &renderInfo, std::string_view filename);
   void export_svg_autoscaled(std::string_view filename);
   void export_svg_autoscaled_with_options(std::string_view filename,
 		bool exportLayersAsSvgLayers);
-  void export_svg(gerbv_render_info_t *renderInfo, std::string_view filename);
-  void export_svg_with_options(gerbv_render_info_t *renderInfo,
+  void export_svg(const gerbv_render_info_t &renderInfo, std::string_view filename);
+  void export_svg_with_options(const gerbv_render_info_t &renderInfo,
 		std::string_view filename, bool exportLayersAsSvgLayers);
 };
 using gerbv_project_t = gerbv_project;
@@ -916,15 +917,15 @@ gerbv_create_project (void);
 //! Render a layer to a cairo context
 void
 gerbv_render_layer_to_cairo_target (cairo_t *cr, /*!< the cairo context */
-		gerbv_fileinfo_t *fileInfo, /*!< the layer fileinfo pointer */
-		gerbv_render_info_t *renderInfo /*!< the scene render info */
+		const gerbv_fileinfo_t &fileInfo, /*!< the layer fileinfo */
+		const gerbv_render_info_t &renderInfo /*!< the scene render info */
 );
 						
 void
-gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *renderInfo);
+gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, const gerbv_render_info_t &renderInfo);
 
 void
-gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, bool pixelOutput );
+gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv_fileinfo_t &fileInfo, const gerbv_render_info_t &renderInfo, bool pixelOutput );
 
 double
 gerbv_get_tool_diameter(int toolNumber
@@ -939,8 +940,8 @@ gerbv_process_tools_file(const char *toolFileName
 //! \return true if successful, or false if not
 bool
 gerbv_export_dxf_file_from_image (std::string_view filename, /*!< the filename for the new file */
-		gerbv_image_t *image, /*!< the image to export */
-		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
+		const gerbv_image_t &image, /*!< the image to export */
+		const gerbv_user_transformation_t &transform /*!< the transformation to apply before exporting */
 );
 
 //! Parse an Excellon drill file and return the parsed image
@@ -959,32 +960,32 @@ gerbv_create_rs274x_image_from_filename (std::string_view filename /*!< the file
 //! \return true if successful, or false if not
 bool
 gerbv_export_rs274x_file_from_image (std::string_view filename, /*!< the filename for the new file */
-		gerbv_image_t *image, /*!< the image to export */
-		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
+		const gerbv_image_t &image, /*!< the image to export */
+		const gerbv_user_transformation_t &transform /*!< the transformation to apply before exporting */
 );
 
 //! Export an image to a new file in Excellon drill format
 //! \return true if successful, or false if not
 bool
 gerbv_export_drill_file_from_image (std::string_view filename, /*!< the filename for the new file */
-		gerbv_image_t *image, /*!< the image to export */
-		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
+		const gerbv_image_t &image, /*!< the image to export */
+		const gerbv_user_transformation_t &transform /*!< the transformation to apply before exporting */
 );
 
 //! Export an image to a new file in ISEL NCP drill format
 //! \return true if successful, or false if not
 bool
 gerbv_export_isel_drill_file_from_image (std::string_view filename, /*!< the filename for the new file */
-		gerbv_image_t *image, /*!< the image to export */
-		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
+		const gerbv_image_t &image, /*!< the image to export */
+		const gerbv_user_transformation_t &transform /*!< the transformation to apply before exporting */
 );
 
 //! Export an image to a new file in gEDA PCB format
 //! \return true if successful, or false if not
 bool
 gerbv_export_geda_pcb_file_from_image (std::string_view filename, /*!< the filename for the new file */
-		gerbv_image_t *image, /*!< the image to export */
-		gerbv_user_transformation_t *transform /*!< the transformation to apply before exporting */
+		const gerbv_image_t &image, /*!< the image to export */
+		const gerbv_user_transformation_t &transform /*!< the transformation to apply before exporting */
 );
 
 

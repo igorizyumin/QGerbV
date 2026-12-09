@@ -55,7 +55,8 @@ main() {
 	workingImage->create_rectangle_object(3, 1.3, 0.2, 0.4);
 
 	/* export the drawn image to a new rs274x file */
-	gerbv_export_rs274x_file_from_image("example5-output.gbx", workingImage.get(), nullptr);
+	const gerbv_user_transformation_t identityTransform = {0, 0, 1, 1, 0, false, false, false};
+	gerbv_export_rs274x_file_from_image("example5-output.gbx", *workingImage, identityTransform);
 
 	return 0;
 }

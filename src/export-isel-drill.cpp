@@ -41,8 +41,8 @@
 #include <fstream>
 
 bool
-gerbv_export_isel_drill_file_from_image (std::string_view filename, gerbv_image_t *inputImage,
-		gerbv_user_transformation_t *transform) {
+gerbv_export_isel_drill_file_from_image (std::string_view filename, const gerbv_image_t &inputImage,
+		const gerbv_user_transformation_t &transform) {
 	const std::string filenameStr(filename);
 	std::ofstream fd(filenameStr);
 	std::vector<int> apertureTable;
@@ -58,7 +58,7 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, gerbv_image_
 	}
 
 	/* duplicate the image, cleaning it in the process */
-	std::unique_ptr<gerbv_image_t> image(inputImage->duplicate_image(transform));
+	auto image = inputImage.duplicate_image(transform);
 
 	/* write header info */
 	fd << "IMF_PBL_V1.0\r\n"

@@ -56,7 +56,7 @@ struct svg_writer_ctx {
 	std::string            body;
 	std::string            defs;       /* <defs> content: styles + aperture symbols */
 	svg_style_registry_t  styles;
-	gerbv_render_info_t  *renderInfo;
+	const gerbv_render_info_t  *renderInfo;
 	int                  id_counter;
 	double               bg_r, bg_g, bg_b;
 	int                  indent;
@@ -64,8 +64,8 @@ struct svg_writer_ctx {
 using svg_writer_ctx_t = svg_writer_ctx;
 
 /** Render the entire project to an optimized SVG file */
-void export_svg_render_project (gerbv_project_t *project,
-		gerbv_render_info_t *renderInfo,
+void export_svg_render_project (const gerbv_project_t &project,
+		const gerbv_render_info_t &renderInfo,
 		const char *filename,
 		bool exportLayersAsSvgLayers);
 

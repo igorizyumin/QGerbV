@@ -114,7 +114,7 @@ void BoardView::renderToImage()
     // Like the old GTK app: keep the scene fitted to the window until the
     // user zooms or pans themselves.
     if (m_autoFit && m_project.last_loaded >= 0) {
-        m_project.zoom_to_fit_display(&m_renderInfo);
+        m_project.zoom_to_fit_display(m_renderInfo);
     }
 
     if (m_image.size() != QSize(pixelWidth, pixelHeight)
@@ -127,7 +127,7 @@ void BoardView::renderToImage()
         m_image.bits(), CAIRO_FORMAT_ARGB32, pixelWidth, pixelHeight,
         m_image.bytesPerLine());
     cairo_t *cr = cairo_create(surface);
-    m_project.render_all_layers_to_cairo_target(cr, &m_renderInfo);
+    m_project.render_all_layers_to_cairo_target(cr, m_renderInfo);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);
 
@@ -179,11 +179,11 @@ void BoardView::rebuildSelectionOverlay()
             // highlight except the first processed one.
             cairo_t *layerCr = cairo_create(surface);
             gerbv_render_cairo_set_scale_and_translation(layerCr,
-                                                         &m_renderInfo);
+                                                         m_renderInfo);
             cairo_set_source_rgba(layerCr, 1.0, 1.0, 1.0, 0.85);
             draw_image_to_cairo_target(layerCr, file->image.get(), pixelWidth,
                                        DRAW_SELECTIONS, &m_selection,
-                                       &m_renderInfo, true, file->transform,
+                                       m_renderInfo, true, file->transform,
                                        true);
             cairo_destroy(layerCr);
             break;
@@ -308,7 +308,7 @@ void BoardView::zoomToFit()
     const double dpr = devicePixelRatioF();
     m_renderInfo.displayWidth = qRound(width() * dpr);
     m_renderInfo.displayHeight = qRound(height() * dpr);
-    m_project.zoom_to_fit_display(&m_renderInfo);
+    m_project.zoom_to_fit_display(m_renderInfo);
     renderToImage();
 }
 
@@ -436,13 +436,13 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
     cairo_surface_t *surface =
         cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
     cairo_t *cr = cairo_create(surface);
-    gerbv_render_cairo_set_scale_and_translation(cr, &m_renderInfo);
+    gerbv_render_cairo_set_scale_and_translation(cr, m_renderInfo);
     draw_image_to_cairo_target(
         cr, file->image.get(), 1.0
                                  / std::max(m_renderInfo.scaleFactorX,
                                             m_renderInfo.scaleFactorY),
         action == SELECTION_TOGGLE ? FIND_SELECTIONS_TOGGLE : FIND_SELECTIONS,
-        &m_selection, &m_renderInfo, true, file->transform, true);
+        &m_selection, m_renderInfo, true, file->transform, true);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);
 

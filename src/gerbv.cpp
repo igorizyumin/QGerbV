@@ -271,42 +271,38 @@ gerbv_project::save_layer_from_index(int index, std::string_view filename)
 {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_fileinfo_t *file = gerbvProject->file[index].get();
-	gerbv_user_transformation_t *trans = &file->transform;
+	const gerbv_user_transformation_t &trans = file->transform;
 
 	switch (file->image->layertype) {
 	case GERBV_LAYERTYPE_RS274X:
-		if (trans) {
-			/* NOTE: mirrored file is not yet supported */
-			if (trans->mirrorAroundX || trans->mirrorAroundY) {
-				GERB_COMPILE_ERROR(_("Exporting mirrored file "
-							"is not supported!"));
-				return false;
-			}
+		/* NOTE: mirrored file is not yet supported */
+		if (trans.mirrorAroundX || trans.mirrorAroundY) {
+			GERB_COMPILE_ERROR(_("Exporting mirrored file "
+						"is not supported!"));
+			return false;
+		}
 
-			/* NOTE: inverted file is not yet supported */
-			if (trans->inverted) {
-				GERB_COMPILE_ERROR(_("Exporting inverted file "
-							"is not supported!"));
-				return false;
-			}
+		/* NOTE: inverted file is not yet supported */
+		if (trans.inverted) {
+			GERB_COMPILE_ERROR(_("Exporting inverted file "
+						"is not supported!"));
+			return false;
 		}
 
 		gerbv_export_rs274x_file_from_image (filename,
-				file->image.get(), trans);
+				*file->image, trans);
 		break;
 
 	case GERBV_LAYERTYPE_DRILL:
-		if (trans) {
-			/* NOTE: inverted file is not yet supported */
-			if (trans->inverted) {
-				GERB_COMPILE_ERROR(_("Exporting inverted file "
-							"is not supported!"));
-				return false;
-			}
+		/* NOTE: inverted file is not yet supported */
+		if (trans.inverted) {
+			GERB_COMPILE_ERROR(_("Exporting inverted file "
+						"is not supported!"));
+			return false;
 		}
 
 		gerbv_export_drill_file_from_image (filename,
-				file->image.get(), trans);
+				*file->image, trans);
 		break;
 	default:
 		return false;
@@ -726,7 +722,7 @@ gerbv_project::get_boundingbox(gerbv_render_size_t *boundingbox)
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_project::zoom_to_fit_display(gerbv_render_info_t *renderInfo)
+gerbv_project::zoom_to_fit_display(gerbv_render_info_t &renderInfo)
 {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_size_t bb;
@@ -744,53 +740,53 @@ gerbv_project::zoom_to_fit_display(gerbv_render_info_t *renderInfo)
 	/* if the values aren't sane (probably we have no models loaded), then
 	   put in some defaults */
 	if (!isnormal(width)||!isnormal(height)||((width < 0.01) && (height < 0.01))) {
-		renderInfo->lowerLeftX = 0.0;
-		renderInfo->lowerLeftY = 0.0;
-		renderInfo->scaleFactorX = 200;
-		renderInfo->scaleFactorY = renderInfo->scaleFactorX;
+		renderInfo.lowerLeftX = 0.0;
+		renderInfo.lowerLeftY = 0.0;
+		renderInfo.scaleFactorX = 200;
+		renderInfo.scaleFactorY = renderInfo.scaleFactorX;
 		return;
 	}
 	/*
 	* Calculate scale for both x axis and y axis
 	*/
-	x_scale = renderInfo->displayWidth / width;
-	y_scale = renderInfo->displayHeight / height;
+	x_scale = renderInfo.displayWidth / width;
+	y_scale = renderInfo.displayHeight / height;
 	/*
 	* Take the scale that fits both directions with some extra checks
 	*/
-	renderInfo->scaleFactorX = MIN(x_scale, y_scale);
-	renderInfo->scaleFactorX = MIN(static_cast<double>(GERBV_SCALE_MAX),
-			renderInfo->scaleFactorX);
-	renderInfo->scaleFactorX = MAX(static_cast<double>(GERBV_SCALE_MIN),
-			renderInfo->scaleFactorX);
-	renderInfo->scaleFactorY = renderInfo->scaleFactorX;
-	renderInfo->lowerLeftX = ((bb.left + bb.right) / 2.0) -
-		(static_cast<double>(renderInfo->displayWidth) / 2.0 / renderInfo->scaleFactorX);
-	renderInfo->lowerLeftY = ((bb.top + bb.bottom) / 2.0) -
-		(static_cast<double>(renderInfo->displayHeight) / 2.0 / renderInfo->scaleFactorY);
+	renderInfo.scaleFactorX = MIN(x_scale, y_scale);
+	renderInfo.scaleFactorX = MIN(static_cast<double>(GERBV_SCALE_MAX),
+			renderInfo.scaleFactorX);
+	renderInfo.scaleFactorX = MAX(static_cast<double>(GERBV_SCALE_MIN),
+			renderInfo.scaleFactorX);
+	renderInfo.scaleFactorY = renderInfo.scaleFactorX;
+	renderInfo.lowerLeftX = ((bb.left + bb.right) / 2.0) -
+		(static_cast<double>(renderInfo.displayWidth) / 2.0 / renderInfo.scaleFactorX);
+	renderInfo.lowerLeftY = ((bb.top + bb.bottom) / 2.0) -
+		(static_cast<double>(renderInfo.displayHeight) / 2.0 / renderInfo.scaleFactorY);
 }
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_project::translate_to_fit_display(gerbv_render_info_t *renderInfo) {
+gerbv_project::translate_to_fit_display(gerbv_render_info_t &renderInfo) {
 	gerbv_project_t *const gerbvProject = this;
 	gerbv_render_size_t bb;
 
 	/* Grab maximal width and height of all layers */
 	gerbvProject->get_boundingbox(&bb);
-	renderInfo->lowerLeftX = ((bb.left + bb.right) / 2.0) -
-		(static_cast<double>(renderInfo->displayWidth) / 2.0 / renderInfo->scaleFactorX);
-	renderInfo->lowerLeftY = ((bb.top + bb.bottom) / 2.0) -
-		(static_cast<double>(renderInfo->displayHeight) / 2.0 / renderInfo->scaleFactorY);
+	renderInfo.lowerLeftX = ((bb.left + bb.right) / 2.0) -
+		(static_cast<double>(renderInfo.displayWidth) / 2.0 / renderInfo.scaleFactorX);
+	renderInfo.lowerLeftY = ((bb.top + bb.bottom) / 2.0) -
+		(static_cast<double>(renderInfo.displayHeight) / 2.0 / renderInfo.scaleFactorY);
 }
 
 /* ------------------------------------------------------------------ */
 void
 gerbv_project::render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
-		gerbv_render_info_t *renderInfo)
+		const gerbv_render_info_t &renderInfo) const
 {
-	gerbv_project_t *const gerbvProject = this;
-	gerbv_color_t *bg = &gerbvProject->background;
+	const gerbv_project_t *const gerbvProject = this;
+	const gerbv_color_t *bg = &gerbvProject->background;
 	int i;
 	double r, g, b;
 
@@ -816,7 +812,7 @@ gerbv_project::render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible) {
 			gerbv_render_layer_to_cairo_target_without_transforming(
-					cr, gerbvProject->file[i].get(),
+					cr, *gerbvProject->file[i],
 					renderInfo, false);
 		}
 	}
@@ -825,9 +821,9 @@ gerbv_project::render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 /* ------------------------------------------------------------------ */
 void
 gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
-		gerbv_render_info_t *renderInfo)
+		const gerbv_render_info_t &renderInfo) const
 {
-	gerbv_project_t *const gerbvProject = this;
+	const gerbv_project_t *const gerbvProject = this;
 	int i;
 
 	/* Fill the background with the appropriate color. */
@@ -841,7 +837,7 @@ gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible) {
 			cairo_push_group (cr);
 			gerbv_render_layer_to_cairo_target (cr,
-					gerbvProject->file[i].get(), renderInfo);
+					*gerbvProject->file[i], renderInfo);
 			cairo_pop_group_to_source (cr);
 			cairo_paint_with_alpha (cr, static_cast<double>(
 					gerbvProject->file[i]->alpha)/UINT16_MAX);
@@ -851,25 +847,25 @@ gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_layer_to_cairo_target (cairo_t *cr, gerbv_fileinfo_t *fileInfo,
-						gerbv_render_info_t *renderInfo) {
+gerbv_render_layer_to_cairo_target (cairo_t *cr, const gerbv_fileinfo_t &fileInfo,
+						const gerbv_render_info_t &renderInfo) {
 	gerbv_render_cairo_set_scale_and_translation(cr, renderInfo);
 	gerbv_render_layer_to_cairo_target_without_transforming(cr, fileInfo, renderInfo, true);
 }
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *renderInfo){
+gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, const gerbv_render_info_t &renderInfo){
 	double translateX, translateY;
 	
-	translateX = (renderInfo->lowerLeftX * renderInfo->scaleFactorX);
-	translateY = (renderInfo->lowerLeftY * renderInfo->scaleFactorY);
+	translateX = (renderInfo.lowerLeftX * renderInfo.scaleFactorX);
+	translateY = (renderInfo.lowerLeftY * renderInfo.scaleFactorY);
 	
-	if (renderInfo->renderType == GERBV_RENDER_TYPE_CAIRO_NORMAL) {
+	if (renderInfo.renderType == GERBV_RENDER_TYPE_CAIRO_NORMAL) {
 		cairo_set_tolerance (cr, 1.0);
 		cairo_set_antialias (cr, CAIRO_ANTIALIAS_NONE);
 	}
-	else if (renderInfo->renderType == GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY) {
+	else if (renderInfo.renderType == GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY) {
 		cairo_set_tolerance (cr, 0.1);
 		cairo_set_antialias (cr, CAIRO_ANTIALIAS_DEFAULT);
 	}
@@ -877,25 +873,25 @@ gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, gerbv_render_info_t *r
 	/* translate the draw area before drawing.  We must translate the whole
 	   drawing down an additional displayHeight to account for the negative
 	   y flip done later */
-	cairo_translate (cr, -translateX, translateY + renderInfo->displayHeight);
+	cairo_translate (cr, -translateX, translateY + renderInfo.displayHeight);
 	/* scale the drawing by the specified scale factor (inverting y since
 		cairo y axis points down) */
-	cairo_scale (cr, renderInfo->scaleFactorX, -renderInfo->scaleFactorY);
+	cairo_scale (cr, renderInfo.scaleFactorX, -renderInfo.scaleFactorY);
 }
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_fileinfo_t *fileInfo, gerbv_render_info_t *renderInfo, bool pixelOutput) {
-	cairo_set_source_rgba (cr, static_cast<double>(fileInfo->color.red)/UINT16_MAX,
-		static_cast<double>(fileInfo->color.green)/UINT16_MAX,
-		static_cast<double>(fileInfo->color.blue)/UINT16_MAX, 1);
+gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv_fileinfo_t &fileInfo, const gerbv_render_info_t &renderInfo, bool pixelOutput) {
+	cairo_set_source_rgba (cr, static_cast<double>(fileInfo.color.red)/UINT16_MAX,
+		static_cast<double>(fileInfo.color.green)/UINT16_MAX,
+		static_cast<double>(fileInfo.color.blue)/UINT16_MAX, 1);
 	
 	/* translate, rotate, and modify the image based on the layer-specific transformation struct */
 	cairo_save (cr);
 	
-	draw_image_to_cairo_target (cr, fileInfo->image.get(),
-		1.0/MAX(renderInfo->scaleFactorX, renderInfo->scaleFactorY), DRAW_IMAGE, nullptr,
-		renderInfo, true, fileInfo->transform, pixelOutput);
+	draw_image_to_cairo_target (cr, fileInfo.image.get(),
+		1.0/MAX(renderInfo.scaleFactorX, renderInfo.scaleFactorY), DRAW_IMAGE, nullptr,
+		renderInfo, true, fileInfo.transform, pixelOutput);
 	cairo_restore (cr);
 }
 

@@ -63,7 +63,8 @@ main() {
 	}
 
 	/* export the modified image to a new rs274x file */
-	gerbv_export_rs274x_file_from_image("example4-output.gbx", workingImage.get(), nullptr);
+	const gerbv_user_transformation_t identityTransform = {0, 0, 1, 1, 0, false, false, false};
+	gerbv_export_rs274x_file_from_image("example4-output.gbx", *workingImage, identityTransform);
 
 	return 0;
 }

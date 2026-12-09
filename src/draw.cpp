@@ -1117,7 +1117,7 @@ int
 draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 		double pixelWidth, enum draw_mode drawMode,
 		gerbv_selection_info_t *selectionInfo,
-		gerbv_render_info_t *renderInfo, bool allowOptimization,
+		const gerbv_render_info_t &renderInfo, bool allowOptimization,
 		gerbv_user_transformation_t transform, bool pixelOutput)
 {
 	const int hole_cross_inc_px = 8;
@@ -1190,12 +1190,12 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 		useOptimizations = false;
 
 	if (useOptimizations && pixelOutput) {
-		minX = renderInfo->lowerLeftX;
-		minY = renderInfo->lowerLeftY;
-		maxX = renderInfo->lowerLeftX + (renderInfo->displayWidth /
-					renderInfo->scaleFactorX);
-		maxY = renderInfo->lowerLeftY + (renderInfo->displayHeight /
-					renderInfo->scaleFactorY);
+		minX = renderInfo.lowerLeftX;
+		minY = renderInfo.lowerLeftY;
+		maxX = renderInfo.lowerLeftX + (renderInfo.displayWidth /
+					renderInfo.scaleFactorX);
+		maxY = renderInfo.lowerLeftY + (renderInfo.displayHeight /
+					renderInfo.scaleFactorY);
 	}
 
 	/* do initial justify */
@@ -1473,7 +1473,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 						 * render on the visible screen */
 						switch (image->aperture[net->aperture]->type) {
 						case GERBV_APTYPE_CIRCLE :
-							if (renderInfo->show_cross_on_drill_holes
+							if (renderInfo.show_cross_on_drill_holes
 							&&  image->layertype == GERBV_LAYERTYPE_DRILL) {
 								/* Draw center crosses on slot hole */
 								cairo_set_line_width (cairoTarget, pixelWidth);
@@ -1606,7 +1606,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 
 					switch (image->aperture[net->aperture]->type) {
 					case GERBV_APTYPE_CIRCLE :
-						if (renderInfo->show_cross_on_drill_holes
+						if (renderInfo.show_cross_on_drill_holes
 						&& image->layertype == GERBV_LAYERTYPE_DRILL) {
 							/* Draw center cross on drill hole */
 							cairo_set_line_width (cairoTarget, pixelWidth);

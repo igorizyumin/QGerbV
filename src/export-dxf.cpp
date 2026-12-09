@@ -73,8 +73,8 @@ enum insunits {
 
 bool
 gerbv_export_dxf_file_from_image(std::string_view file_name,
-		gerbv_image_t *input_img,
-		gerbv_user_transformation_t *trans)
+		const gerbv_image_t &input_img,
+		const gerbv_user_transformation_t &trans)
 {
 	DL_Codes::version exportVersion = DL_Codes::AC1015;
 	DL_Dxf* dxf = new DL_Dxf();
@@ -95,7 +95,7 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 	setlocale(LC_NUMERIC, "C");
 
 	/* Duplicate the image, cleaning it in the process */
-	img.reset(input_img->duplicate_image(trans));
+	img = input_img.duplicate_image(trans);
 
 	dxf->writeHeader(*dw);
 

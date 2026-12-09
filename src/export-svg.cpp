@@ -782,11 +782,11 @@ svg_netstate_transform (gerbv_netstate_t *state)
  * outputs SVG elements instead of Cairo drawing commands.
  */
 static void
-svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
+svg_render_layer (svg_writer_ctx_t *ctx, const gerbv_image_t *image,
 		gerbv_user_transformation_t transform,
 		double color_r, double color_g, double color_b)
 {
-	gerbv_net_t *net;
+	const gerbv_net_t *net;
 	gerbv_netstate_t *oldState;
 	gerbv_layer_t *oldLayer;
 	bool invertPolarity = false;
@@ -907,7 +907,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	oldLayer = image->layers.front().get();
 	oldState = image->states.front().get();
 
-	std::vector<gerbv_net_t> &netlist = image->netlist;
+	const std::vector<gerbv_net_t> &netlist = image->netlist;
 
 	for (size_t i = 0; i < netlist.size();
 			i = gerbv_next_renderable_object(netlist, i)) {
@@ -1527,16 +1527,16 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 /* ------------------------------------------------------------------ */
 
 void
-export_svg_render_project (gerbv_project_t *project,
-		gerbv_render_info_t *renderInfo,
+export_svg_render_project (const gerbv_project_t &project,
+		const gerbv_render_info_t &renderInfo,
 		const char *filename,
 		bool exportLayersAsSvgLayers)
 {
 	svg_writer_ctx_t ctx = {};
-	gerbv_color_t *bg = &project->background;
+	const gerbv_color_t *bg = &project.background;
 	std::string svgOut;
 
-	ctx.renderInfo = renderInfo;
+	ctx.renderInfo = &renderInfo;
 	ctx.indent = 1;
 
 	/* Background color (normalized to 0..1) */
@@ -1545,12 +1545,12 @@ export_svg_render_project (gerbv_project_t *project,
 	ctx.bg_b = static_cast<double>(bg->blue) / UINT16_MAX;
 
 	/* Global transform: replicate gerbv_render_cairo_set_scale_and_translation */
-	double translateX = renderInfo->lowerLeftX * renderInfo->scaleFactorX;
-	double translateY = renderInfo->lowerLeftY * renderInfo->scaleFactorY;
+	double translateX = renderInfo.lowerLeftX * renderInfo.scaleFactorX;
+	double translateY = renderInfo.lowerLeftY * renderInfo.scaleFactorY;
 
 	/* Render each visible layer (back to front, matching Cairo path) */
-	for (int i = project->last_loaded; i >= 0; i--) {
-		gerbv_fileinfo_t *fileInfo = project->file[i].get();
+	for (int i = project.last_loaded; i >= 0; i--) {
+		gerbv_fileinfo_t *fileInfo = project.file[i].get();
 
 		if (fileInfo == nullptr || !fileInfo->isVisible)
 			continue;
@@ -1602,9 +1602,9 @@ export_svg_render_project (gerbv_project_t *project,
 
 	svgOut += " version=\"1.1\"";
 	svgOut += gerbv_format(" width=\"%d\" height=\"%d\"",
-		renderInfo->displayWidth, renderInfo->displayHeight);
+		renderInfo.displayWidth, renderInfo.displayHeight);
 	svgOut += gerbv_format(" viewBox=\"0 0 %d %d\">\n",
-		renderInfo->displayWidth, renderInfo->displayHeight);
+		renderInfo.displayWidth, renderInfo.displayHeight);
 
 	/* Defs block */
 	if (ctx.defs.size() > 0) {
@@ -1627,11 +1627,11 @@ export_svg_render_project (gerbv_project_t *project,
 	svgOut += "<g transform=\"translate(";
 	svg_fmt_coord (svgOut, -translateX);
 	svgOut += ',';
-	svg_fmt_coord (svgOut, translateY + renderInfo->displayHeight);
+	svg_fmt_coord (svgOut, translateY + renderInfo.displayHeight);
 	svgOut += ") scale(";
-	svg_fmt_coord (svgOut, renderInfo->scaleFactorX);
+	svg_fmt_coord (svgOut, renderInfo.scaleFactorX);
 	svgOut += ',';
-	svg_fmt_coord (svgOut, -renderInfo->scaleFactorY);
+	svg_fmt_coord (svgOut, -renderInfo.scaleFactorY);
 	svgOut += ")\">\n";
 
 	/* Body content */

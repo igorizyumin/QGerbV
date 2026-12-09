@@ -39,12 +39,13 @@
 /*
  * Render a gerber image onto a cairo target (all primitives, with the
  * given view transform, polarity and user transformation applied).
+ * Borrow contract: cairoTarget, image and selectionInfo are caller-owned and must outlive the call.
  */
 int
 draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 		double pixelWidth, enum draw_mode drawMode,
 		gerbv_selection_info_t *selectionInfo,
-		gerbv_render_info_t *renderInfo, bool allowOptimization,
+		const gerbv_render_info_t &renderInfo, bool allowOptimization,
 		gerbv_user_transformation_t transform, bool pixelOutput);
 
 

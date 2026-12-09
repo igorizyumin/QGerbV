@@ -29,9 +29,9 @@ constexpr int kNumTypes =
 
 } // namespace
 
-/// The core API takes a non-const transformation pointer.
-gerbv_user_transformation_t kIdentityTransform = {0, 0, 1, 1, 0, false,
-                                                 false, false};
+/// The identity transform, for exports that don't need one.
+constexpr gerbv_user_transformation_t kIdentityTransform = {0, 0, 1, 1, 0, false,
+                                                            false, false};
 
 const char *typeName(Type type)
 {
@@ -95,19 +95,19 @@ int exportProject(gerbv_project_t *project, Type type,
 
         switch (type) {
         case Type::Png:
-            project->export_png(&renderInfo,
+            project->export_png(renderInfo,
                                                 fileNameUtf8.constData());
             break;
         case Type::Pdf:
-            project->export_pdf(&renderInfo,
+            project->export_pdf(renderInfo,
                                                 fileNameUtf8.constData());
             break;
         case Type::Svg:
-            project->export_svg_with_options(&renderInfo, fileNameUtf8.constData(),
+            project->export_svg_with_options(renderInfo, fileNameUtf8.constData(),
                 options.svgLayers);
             break;
         case Type::Ps:
-            project->export_postscript(&renderInfo,
+            project->export_postscript(renderInfo,
                                                       fileNameUtf8.constData());
             break;
         default:
@@ -122,33 +122,33 @@ int exportProject(gerbv_project_t *project, Type type,
             return 1;
         }
 
-        std::unique_ptr<gerbv_image_t> exportImage(project->file[0]->image->duplicate_image(&kIdentityTransform));
+        auto exportImage = project->file[0]->image->duplicate_image(kIdentityTransform);
         for (int i = project->last_loaded; i > 0; i--) {
             if (project->file[i]) {
-                project->file[i]->image->copy_image(&kIdentityTransform, exportImage.get());
+                project->file[i]->image->copy_image(kIdentityTransform, *exportImage);
             }
         }
 
         switch (type) {
         case Type::Rs274x:
             gerbv_export_rs274x_file_from_image(
-                fileNameUtf8.constData(), exportImage.get(),
-                &project->file[0]->transform);
+                fileNameUtf8.constData(), *exportImage,
+                project->file[0]->transform);
             break;
         case Type::Drill:
             gerbv_export_drill_file_from_image(
-                fileNameUtf8.constData(), exportImage.get(),
-                &project->file[0]->transform);
+                fileNameUtf8.constData(), *exportImage,
+                project->file[0]->transform);
             break;
         case Type::IdRill:
             gerbv_export_isel_drill_file_from_image(
-                fileNameUtf8.constData(), exportImage.get(),
-                &project->file[0]->transform);
+                fileNameUtf8.constData(), *exportImage,
+                project->file[0]->transform);
             break;
         case Type::Dxf:
             gerbv_export_dxf_file_from_image(
-                fileNameUtf8.constData(), exportImage.get(),
-                &project->file[0]->transform);
+                fileNameUtf8.constData(), *exportImage,
+                project->file[0]->transform);
             break;
         default:
             break;

@@ -262,9 +262,9 @@ gerbv_image_duplicate_aperture (gerbv_aperture_t *oldAperture)
 }
 
 static void
-gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
+gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 		gerbv_image_t *destImage,
-		gerbv_user_transformation_t *trans,
+		const gerbv_user_transformation_t *trans,
 		const std::vector<gerb_translation_entry_t> &translationTable)
 {
 	/* NOTE: destImage already contains apertures and data; the
@@ -292,7 +292,7 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		err_rotate_oval = 0,
 		err_rotate_rect = 0;
 
-	if (trans && (trans->mirrorAroundX || trans->mirrorAroundY)) {
+	if (trans->mirrorAroundX || trans->mirrorAroundY) {
 		if (sourceImage->layertype != GERBV_LAYERTYPE_DRILL) {
 			GERB_COMPILE_ERROR(_("Exporting mirrored file "
 						"is not supported!"));
@@ -300,26 +300,24 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		}
 	}
 
-	if (trans && trans->inverted) {
+	if (trans->inverted) {
 		GERB_COMPILE_ERROR(_("Exporting inverted file "
 					"is not supported!"));
 		return;
 	}
 
-	if (trans) {
-		/* Find last used aperture to add transformed apertures if
-		 * needed */
-		for (aper_last_id = APERTURE_MAX - 1; aper_last_id > 0;
-						aper_last_id--) {
-			if (destImage->aperture[aper_last_id] != nullptr)
-				break;
-		}
-
-		trans_apers = new int[aper_last_id + 1];
-		/* Initialize trans_apers array */
-		for (int i = 0; i < aper_last_id + 1; i++)
-			trans_apers[i] = -1;
+	/* Find last used aperture to add transformed apertures if
+	 * needed */
+	for (aper_last_id = APERTURE_MAX - 1; aper_last_id > 0;
+					aper_last_id--) {
+		if (destImage->aperture[aper_last_id] != nullptr)
+			break;
 	}
+
+	trans_apers = new int[aper_last_id + 1];
+	/* Initialize trans_apers array */
+	for (int i = 0; i < aper_last_id + 1; i++)
+		trans_apers[i] = -1;
 
 	for (const gerbv_net_t &currentNet : sourceImage->netlist) {
 
@@ -364,9 +362,6 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 				break;
 			}
 		}
-
-		if (trans == nullptr)
-			continue;
 
 		/* Transforming coords */
 		gerbv_transform_coord (&newNet->start_x,
@@ -756,9 +751,9 @@ gerbv_image_find_unused_aperture_number (int startIndex, gerbv_image_t *image){
     return -1;
 }
 
-gerbv_image_t *
-gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
-    gerbv_image_t *const sourceImage = this;
+std::unique_ptr<gerbv_image_t>
+gerbv_image::duplicate_image (const gerbv_user_transformation_t &transform) const {
+    const gerbv_image_t *const sourceImage = this;
     std::unique_ptr<gerbv_image_t> newImage =
 	    gerbv_create_image(sourceImage->info.type.c_str());
     int i;
@@ -787,13 +782,13 @@ gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
     
     /* step through all nets and create new layers and states on the fly, since
        we really don't have any other way to figure out where states and layers are used */
-    gerbv_image_copy_all_nets (sourceImage, newImage.get(), transform, apertureNumberTable);
-    return newImage.release();
+    gerbv_image_copy_all_nets (sourceImage, newImage.get(), &transform, apertureNumberTable);
+    return newImage;
 }
 
 void
-gerbv_image::copy_image (gerbv_user_transformation_t *transform, gerbv_image_t *destinationImage) {
-    gerbv_image_t *const sourceImage = this;
+gerbv_image::copy_image (const gerbv_user_transformation_t &transform, gerbv_image_t &destination) const {
+    const gerbv_image_t *const sourceImage = this;
     int lastUsedApertureNumber = APERTURE_MIN - 1;
     int i;
     std::vector<gerb_translation_entry_t> apertureNumberTable;
@@ -801,7 +796,7 @@ gerbv_image::copy_image (gerbv_user_transformation_t *transform, gerbv_image_t *
     /* copy apertures over */
     for (i = 0; i < APERTURE_MAX; i++) {
 	if (sourceImage->aperture[i] != nullptr) {
-	  int existingAperture = gerbv_image_find_existing_aperture_match (sourceImage->aperture[i].get(), destinationImage);
+	  int existingAperture = gerbv_image_find_existing_aperture_match (sourceImage->aperture[i].get(), &destination);
 	  
 	  /* if we already have an existing aperture in the destination image that matches what
 	     we want, just use it instead */
@@ -813,17 +808,17 @@ gerbv_image::copy_image (gerbv_user_transformation_t *transform, gerbv_image_t *
 	  else {
 	  	gerbv_aperture_t *newAperture = gerbv_image_duplicate_aperture (sourceImage->aperture[i].get());
 	  
-	  	lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, destinationImage);
+	  	lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, &destination);
 	  	/* store the aperture numbers (new and old) in the translation table */
 	  	gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
 	  	apertureNumberTable.push_back(translationEntry);
 
-	  	destinationImage->aperture[lastUsedApertureNumber].reset(newAperture);
+	  	destination.aperture[lastUsedApertureNumber].reset(newAperture);
 	  }
 	}
     }
     /* and then copy them all to the destination image, using the aperture translation table we just built */
-    gerbv_image_copy_all_nets (sourceImage, destinationImage, transform, apertureNumberTable);
+    gerbv_image_copy_all_nets (sourceImage, &destination, &transform, apertureNumberTable);
 }
 
 void

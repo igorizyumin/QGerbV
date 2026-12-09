@@ -49,7 +49,8 @@ main() {
 	}
 	
 	/* duplicate the image and place it into a new gerbv_image_t */
-	std::unique_ptr<gerbv_image_t> duplicatedImage(originalImage->duplicate_image(nullptr));
+	const gerbv_user_transformation_t identityTransform = {0, 0, 1, 1, 0, false, false, false};
+	std::unique_ptr<gerbv_image_t> duplicatedImage = originalImage->duplicate_image(identityTransform);
 	
 	/* create a transormation for the second image, and offset it the width
 	   of the first image in the x direction */
@@ -59,10 +60,10 @@ main() {
 
 	/* merge the duplicated image onto the original image, but use the new
 	   offset to move the new copy to the right */
-	duplicatedImage->copy_image(&newTransformation, originalImage.get());
+	duplicatedImage->copy_image(newTransformation, *originalImage);
 	
 	/* export the merged image to a new rs274x file */
-	gerbv_export_rs274x_file_from_image("example2-output.gbx", originalImage.get(), nullptr);
+	gerbv_export_rs274x_file_from_image("example2-output.gbx", *originalImage, identityTransform);
 
 	return 0;
 }

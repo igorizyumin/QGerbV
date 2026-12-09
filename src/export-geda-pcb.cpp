@@ -107,8 +107,8 @@ write_polygon(std::ostream &fd, const std::vector<gerbv_net_t> &nets,
 
 bool
 gerbv_export_geda_pcb_file_from_image(std::string_view file_name,
-		gerbv_image_t *input_img,
-		gerbv_user_transformation_t *trans)
+		const gerbv_image_t &input_img,
+		const gerbv_user_transformation_t &trans)
 {
 	gerbv_aperture_t *apert;
 	std::unique_ptr<gerbv_image_t> img;
@@ -126,7 +126,7 @@ gerbv_export_geda_pcb_file_from_image(std::string_view file_name,
 	setlocale(LC_NUMERIC, "C");
 
 	/* Duplicate the image, cleaning it in the process */
-	img.reset(input_img->duplicate_image(trans));
+	img = input_img.duplicate_image(trans);
 
 	/* Header */
 	fd << "# Generated with gerbv\n\n";

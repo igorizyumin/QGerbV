@@ -1103,24 +1103,23 @@ void MainWindow::exportGeometryForLayer(gerbvExport::Type type, int index,
         return;
     }
     const QByteArray name = filename.toUtf8();
-    std::unique_ptr<gerbv_image_t> image(
-        file->image->duplicate_image(&file->transform));
+    auto image = file->image->duplicate_image(file->transform);
     switch (type) {
     case gerbvExport::Type::Rs274x:
-        gerbv_export_rs274x_file_from_image(name.constData(), image.get(),
-                                            &file->transform);
+        gerbv_export_rs274x_file_from_image(name.constData(), *image,
+                                            file->transform);
         break;
     case gerbvExport::Type::Drill:
-        gerbv_export_drill_file_from_image(name.constData(), image.get(),
-                                           &file->transform);
+        gerbv_export_drill_file_from_image(name.constData(), *image,
+                                           file->transform);
         break;
     case gerbvExport::Type::IdRill:
-        gerbv_export_isel_drill_file_from_image(name.constData(), image.get(),
-                                                &file->transform);
+        gerbv_export_isel_drill_file_from_image(name.constData(), *image,
+                                                file->transform);
         break;
     case gerbvExport::Type::Dxf:
-        gerbv_export_dxf_file_from_image(name.constData(), image.get(),
-                                         &file->transform);
+        gerbv_export_dxf_file_from_image(name.constData(), *image,
+                                         file->transform);
         break;
     default:
         break;
@@ -1145,8 +1144,8 @@ void MainWindow::exportGedaPcb()
         return;
     }
     const QByteArray name = filename.toUtf8();
-    gerbv_export_geda_pcb_file_from_image(name.constData(), file->image.get(),
-                                          &file->transform);
+    gerbv_export_geda_pcb_file_from_image(name.constData(), *file->image,
+                                          file->transform);
 }
 
 void MainWindow::exportMergedGeometry(gerbvExport::Type type,
@@ -1163,9 +1162,9 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
             continue;
         }
         if (!merged) {
-            merged.reset(file->image->duplicate_image(&file->transform));
+            merged = file->image->duplicate_image(file->transform);
         } else {
-            file->image->copy_image(&file->transform, merged.get());
+            file->image->copy_image(file->transform, *merged);
         }
     }
     if (!merged) {
@@ -1173,17 +1172,17 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
                              tr("No visible layers of this type."));
         return;
     }
-    gerbv_user_transformation_t identity = {0, 0, 1, 1, 0, false, false,
-                                            false};
+    const gerbv_user_transformation_t identity = {0, 0, 1, 1, 0, false, false,
+                                                  false};
     const QByteArray name = filename.toUtf8();
     switch (type) {
     case gerbvExport::Type::Rs274x:
-        gerbv_export_rs274x_file_from_image(name.constData(), merged.get(),
-                                            &identity);
+        gerbv_export_rs274x_file_from_image(name.constData(), *merged,
+                                            identity);
         break;
     case gerbvExport::Type::Drill:
-        gerbv_export_drill_file_from_image(name.constData(), merged.get(),
-                                           &identity);
+        gerbv_export_drill_file_from_image(name.constData(), *merged,
+                                           identity);
         break;
     default:
         break;
@@ -1447,7 +1446,7 @@ void MainWindow::syncScrollbars()
     if (fit.displayWidth <= 0 || fit.displayHeight <= 0) {
         return;
     }
-    m_project.zoom_to_fit_display(&fit);
+    m_project.zoom_to_fit_display(fit);
 
     const gerbv_render_info_t &view = m_view->renderInfo();
     const double fitWidth = fit.displayWidth / fit.scaleFactorX;
@@ -1535,7 +1534,7 @@ void benchmarkMode(gerbv_project_t &project, gerbv_render_info_t &renderInfo,
             CAIRO_FORMAT_ARGB32, renderInfo.displayWidth,
             renderInfo.displayHeight);
         cairo_t *cr = cairo_create(surface);
-        project.render_all_layers_to_cairo_target(cr, &renderInfo);
+        project.render_all_layers_to_cairo_target(cr, renderInfo);
         cairo_destroy(cr);
         cairo_surface_destroy(surface);
         ++iterations;
@@ -1692,7 +1691,7 @@ void MainWindow::runBenchmark()
     renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_NORMAL;
     renderInfo.displayWidth = 640;
     renderInfo.displayHeight = 480;
-    m_project.zoom_to_fit_display(&renderInfo);
+    m_project.zoom_to_fit_display(renderInfo);
 
     log(tr("Running full zoom benchmark..."));
     benchmarkMode(m_project, renderInfo, tr("NORMAL (=Cairo)"), log);
@@ -1735,7 +1734,7 @@ void MainWindow::printPage()
     renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
     renderInfo.displayWidth = static_cast<int>(page.width());
     renderInfo.displayHeight = static_cast<int>(page.height());
-    m_project.translate_to_fit_display(&renderInfo);
+    m_project.translate_to_fit_display(renderInfo);
 
     QImage image(static_cast<int>(page.width()),
                  static_cast<int>(page.height()),
@@ -1745,7 +1744,7 @@ void MainWindow::printPage()
         image.bytesPerLine());
     cairo_t *cr = cairo_create(surface);
     m_project.render_all_layers_to_cairo_target_for_vector_output(cr,
-                                                              &renderInfo);
+                                                                  renderInfo);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);
 

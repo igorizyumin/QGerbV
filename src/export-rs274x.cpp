@@ -189,8 +189,8 @@ export_rs274x_write_state_change (gerbv_netstate_t *oldState, gerbv_netstate_t *
 }
 
 bool
-gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *inputImage,
-		gerbv_user_transformation_t *transform)
+gerbv_export_rs274x_file_from_image (std::string_view filename, const gerbv_image_t &inputImage,
+		const gerbv_user_transformation_t &transform)
 {
 	const double decimal_coeff = 1e6;
 	const std::string filenameStr(filename);
@@ -198,18 +198,11 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	gerbv_netstate_t *oldState;
 	gerbv_layer_t *oldLayer;
 	bool insidePolygon=false;
-	gerbv_user_transformation_t *thisTransform;
+	const gerbv_user_transformation_t *const thisTransform = &transform;
 
 	// force gerbv to output decimals as dots (not commas for other locales)
 	setlocale(LC_NUMERIC, "C");
 
-	if (transform != nullptr) {
-		thisTransform = transform;
-	} else {
-		static gerbv_user_transformation_t identityTransform =
-						{0,0,1,1,0,false,false,false};
-		thisTransform = &identityTransform;
-	}
 	if (!fd) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
 				filenameStr.c_str());
@@ -217,7 +210,7 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	}
 	
 	/* duplicate the image, cleaning it in the process */
-	std::unique_ptr<gerbv_image_t> image(inputImage->duplicate_image(thisTransform));
+	auto image = inputImage.duplicate_image(*thisTransform);
 	
 	/* write header info */
 	fd << "G04 This is an RS-274x file exported by *\n";

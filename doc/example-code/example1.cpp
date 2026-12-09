@@ -48,8 +48,9 @@ main() {
 		
 	/* export the first (and only) image in the project, which will be the
 	   one we just loaded */
+	const gerbv_user_transformation_t identityTransform = {0, 0, 1, 1, 0, false, false, false};
 	gerbv_export_rs274x_file_from_image("example1-output.gbx",
-			mainProject->file[0]->image.get(), nullptr);
+			*mainProject->file[0]->image, identityTransform);
 
 	return 0;
 }
