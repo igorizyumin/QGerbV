@@ -33,6 +33,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <format>
+#include <print>
 
 #include "common.h"
 #include "gerb_image.h"
@@ -185,16 +187,16 @@ gerbv_image_aperture_state(gerbv_aperture_state_t state)
 {
     switch (state) {
     case GERBV_APERTURE_STATE_OFF:
-	printf(_("..state off"));
+	std::print("{}", _("..state off"));
 	break;
     case GERBV_APERTURE_STATE_ON:
-	printf(_("..state on"));
+	std::print("{}", _("..state on"));
 	break;
     case GERBV_APERTURE_STATE_FLASH:
-	printf(_("..state flash"));
+	std::print("{}", _("..state flash"));
 	break;
     default:
-	printf(_("..state unknown"));
+	std::print("{}", _("..state unknown"));
     }
 }
 
@@ -206,47 +208,49 @@ gerbv_image_dump(gerbv_image_t const* image)
     std::array<gerbv_aperture_t *, APERTURE_MAX> aperturePtrs{};
 
     /* Apertures */
-    printf(_("Apertures:\n"));
+    std::println("{}", _("Apertures:"));
     for (int k = 0; k < APERTURE_MAX; k++) {
         aperturePtrs[k] = image->aperture[k].get();
     }
     gerbv_aperture_t * const* aperture = aperturePtrs.data();
     for (i = 0; i < APERTURE_MAX; i++) {
 	if (aperture[i]) {
-	    printf(_(" Aperture no:%d is an "), i);
+	    std::print("{}", std::vformat(_(" Aperture no:{} is an "), std::make_format_args(i)));
 	    switch(aperture[i]->type) {
 	    case GERBV_APTYPE_CIRCLE:
-		printf(_("circle"));
+		std::print("{}", _("circle"));
 		break;
 	    case GERBV_APTYPE_RECTANGLE:
-		printf(_("rectangle"));
+		std::print("{}", _("rectangle"));
 		break;
 	    case GERBV_APTYPE_OVAL:
-		printf(_("oval"));
+		std::print("{}", _("oval"));
 		break;
 	    case GERBV_APTYPE_POLYGON:
-		printf(_("polygon"));
+		std::print("{}", _("polygon"));
 		break;
 	    case GERBV_APTYPE_MACRO:
-		printf(_("macro"));
+		std::print("{}", _("macro"));
 		break;
 	    default:
-		printf(_("unknown"));
+		std::print("{}", _("unknown"));
 	    }
 	    for (j = 0; j < aperture[i]->nuf_parameters; j++) {
-		printf(" %f", aperture[i]->parameter[j]);
+		std::print(" {:.6f}", aperture[i]->parameter[j]);
 	    }
-	    printf("\n");
+	    std::println();
 	}
     }
 
     /* Netlist */
     for (const gerbv_net_t &net : image->netlist) {
-	printf(_("(%f,%f)->(%f,%f) with %d ("), net.start_x, net.start_y,
-	       net.stop_x, net.stop_y, net.aperture);
-	printf("%s", _(gerbv_interpolation_name(net.interpolation)));
+	std::print("{}", std::vformat(
+		_("({:.6f},{:.6f})->({:.6f},{:.6f}) with {} ("),
+		std::make_format_args(net.start_x, net.start_y, net.stop_x, net.stop_y,
+				       net.aperture)));
+	std::print("{}", _(gerbv_interpolation_name(net.interpolation)));
 	gerbv_image_aperture_state(net.aperture_state);
-	printf(")\n");
+	std::println(")");
     }
 } /* gerbv_image_dump */
 

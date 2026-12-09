@@ -3,6 +3,8 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <iostream>
+#include <print>
 
 namespace {
 
@@ -25,8 +27,7 @@ const char *level_prefix(int level)
 
 void default_handler(void *, int level, const char *message)
 {
-    std::fprintf(stderr, "%s%s\n", level_prefix(level),
-		 message ? message : "");
+    std::println(std::cerr, "{}{}", level_prefix(level), message ? message : "");
 }
 
 } // namespace

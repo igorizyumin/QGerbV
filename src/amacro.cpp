@@ -33,6 +33,9 @@
 #include <array>
 #include <cstddef>
 
+#include <iostream>
+#include <print>
+
 #include "gerbv.h"
 #include "gerb_file.h"
 #include "amacro.h"
@@ -277,40 +280,40 @@ parse_aperture_macro(gerb_file_t *fd)
 void 
 print_program(gerbv_amacro_t *amacro)
 {
-    printf("Macroname [%s] :\n", amacro->name.c_str());
+    std::println("Macroname [{}] :", amacro->name.c_str());
     for (gerbv_instruction_t &ip : amacro->program) {
 	switch(ip.opcode) {
 	case GERBV_OPCODE_NOP:
-	    printf(" NOP\n");
+	    std::println(" NOP");
 	    break;
 	case GERBV_OPCODE_PUSH: 
-	    printf(" PUSH %f\n", std::get<float>(ip.data));
+	    std::println(" PUSH {:.6f}", std::get<float>(ip.data));
 	    break;
 	case GERBV_OPCODE_PPOP:
-	    printf(" PPOP %d\n", std::get<int>(ip.data));
+	    std::println(" PPOP {}", std::get<int>(ip.data));
 	    break;
 	case GERBV_OPCODE_PPUSH:
-	    printf(" PPUSH %d\n", std::get<int>(ip.data));
+	    std::println(" PPUSH {}", std::get<int>(ip.data));
 	    break;
 	case GERBV_OPCODE_ADD:
-	    printf(" ADD\n");
+	    std::println(" ADD");
 	    break;
 	case GERBV_OPCODE_SUB:
-	    printf(" SUB\n");
+	    std::println(" SUB");
 	    break;
 	case GERBV_OPCODE_MUL:
-	    printf(" MUL\n");
+	    std::println(" MUL");
 	    break;
 	case GERBV_OPCODE_DIV:
-	    printf(" DIV\n");
+	    std::println(" DIV");
 	    break;
 	case GERBV_OPCODE_PRIM:
-	    printf(" PRIM %d\n", std::get<int>(ip.data));
+	    std::println(" PRIM {}", std::get<int>(ip.data));
 	    break;
 	default :
-	    printf("  ERROR!\n");
+	    std::println("  ERROR!");
 	    break;
 	}
-	fflush(stdout);
+	std::cout.flush();
     }
 } /* print_program */

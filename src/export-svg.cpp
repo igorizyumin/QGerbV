@@ -32,6 +32,7 @@
 #include <math.h>
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <string.h>
 #include <float.h>
 #include <fstream>
@@ -104,7 +105,7 @@ svg_style_register_fill (svg_writer_ctx_t *ctx,
 		&&  fabs (sc->fill_r - r) < 0.001
 		&&  fabs (sc->fill_g - g) < 0.001
 		&&  fabs (sc->fill_b - b) < 0.001)
-			return sc->class_name;
+			return sc->class_name.c_str();
 	}
 
 	if (reg->count >= SVG_MAX_STYLES)
@@ -116,10 +117,10 @@ svg_style_register_fill (svg_writer_ctx_t *ctx,
 	sc->fill_b = b;
 	sc->has_fill = true;
 	sc->has_stroke = false;
-	snprintf (sc->class_name, sizeof (sc->class_name), "c%d", reg->count);
+	sc->class_name = std::format("c{}", reg->count);
 	reg->count++;
 
-	return sc->class_name;
+	return sc->class_name.c_str();
 }
 
 /**
@@ -142,7 +143,7 @@ svg_style_register_stroke (svg_writer_ctx_t *ctx,
 		&&  fabs (sc->stroke_width - width) < 0.0001
 		&&  sc->stroke_linecap == linecap
 		&&  sc->has_fill == false)
-			return sc->class_name;
+			return sc->class_name.c_str();
 	}
 
 	if (reg->count >= SVG_MAX_STYLES)
@@ -156,10 +157,10 @@ svg_style_register_stroke (svg_writer_ctx_t *ctx,
 	sc->stroke_linecap = linecap;
 	sc->has_fill = false;
 	sc->has_stroke = true;
-	snprintf (sc->class_name, sizeof (sc->class_name), "c%d", reg->count);
+	sc->class_name = std::format("c{}", reg->count);
 	reg->count++;
 
-	return sc->class_name;
+	return sc->class_name.c_str();
 }
 
 /** Emit the <style> block into defs */
@@ -177,7 +178,7 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
 	for (int i = 0; i < reg->count; i++) {
 		svg_style_class_t *sc = &reg->classes[i];
 
-		ctx->defs += gerbv_format("    .%s{", sc->class_name);
+		ctx->defs += gerbv_format("    .%s{", sc->class_name.c_str());
 
 		if (sc->has_fill) {
 			int ri = static_cast<int>(sc->fill_r * 255 + 0.5);

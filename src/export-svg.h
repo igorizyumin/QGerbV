@@ -40,7 +40,7 @@ struct svg_style_class {
 	int    stroke_linecap;       /* 0=butt, 1=round, 2=square */
 	bool has_fill;
 	bool has_stroke;
-	char   class_name[16];       /* "c0", "c1", ... */
+	std::string class_name;          /* "c0", "c1", ... */
 };
 using svg_style_class_t = svg_style_class;
 

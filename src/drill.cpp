@@ -41,6 +41,10 @@
 #endif
 #include <string_view>
 
+#include <format>
+#include <iostream>
+#include <print>
+
 #include <math.h>  /* pow(), atan2(), hypot(), cos(), sin(), fabs(), floor() */
 #include <float.h> /* DBL_EPSILON */
 #include <ctype.h>
@@ -2712,8 +2716,11 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 
 	    default:
 	      /* cannot happen, just plugs a compiler warning */
-	      fprintf(stderr, _("%s():  omit_zeros == GERBV_OMIT_ZEROS_TRAILING but fmt = %d.\n"
-		      "This should never have happened\n"), __FUNCTION__, fmt);
+	      const int fmt_num = static_cast<int>(fmt);
+	      std::println(std::cerr, "{}", std::vformat(
+		      _("{}():  omit_zeros == GERBV_OMIT_ZEROS_TRAILING but fmt = {}.\n"
+		      "This should never have happened"),
+		      std::make_format_args(__FUNCTION__, fmt_num)));
 	      return 0;
 	    }
 	    
@@ -2728,8 +2735,9 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	     * + one for the terminating null character
 	     */
 	    if (wantdigits > sizeof(tmp2) - 2) {
-	      fprintf(stderr, _("%s():  wantdigits = %d which exceeds the maximum allowed size\n"),
-		      __FUNCTION__, wantdigits);
+	      std::println(std::cerr, "{}", std::vformat(
+		      _("{}():  wantdigits = {} which exceeds the maximum allowed size"),
+		      std::make_format_args(__FUNCTION__, wantdigits)));
 	      return 0;
 	    }
 
@@ -2786,7 +2794,10 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	    
 	  default:
 	    /* cannot happen, just plugs a compiler warning */
-	    fprintf (stderr, _("%s(): Unhandled fmt ` %d\n"), __FUNCTION__, fmt);
+	    const int fmt_num = static_cast<int>(fmt);
+	    std::println(std::cerr, "{}", std::vformat(
+		    _("{}(): Unhandled fmt ` {}"),
+		    std::make_format_args(__FUNCTION__, fmt_num)));
 	    exit (1);
 	  }
 	}

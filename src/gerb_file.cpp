@@ -38,6 +38,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <print>
 #include <sstream>
 
 #include <errno.h>
@@ -257,7 +258,7 @@ gerb_find_file(char const * filename, char **paths)
 #ifdef DEBUG
     if( DEBUG > 0 ) {
         for (i = 0; paths[i] != nullptr; i++) {
-            printf("%s():  paths[%d] = \"%s\"\n", __FUNCTION__, i, paths[i]);
+            std::println("{}():  paths[{}] = \"{}\"", __FUNCTION__, i, paths[i]);
         }
     }
 #endif
