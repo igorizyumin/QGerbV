@@ -133,10 +133,10 @@ QString suggestedExportName(const gerbv_project_t &project,
 
 } // namespace
 
-MainWindow::MainWindow(std::unique_ptr<gerbv_project_t> project,
+MainWindow::MainWindow(gerbv_project_t &project,
                        QWidget *parent, const QSize &initialSize)
     : QMainWindow(parent)
-    , m_project(std::move(project))
+    , m_project(project)
     , m_initialSize(initialSize)
 {
     setAcceptDrops(true);
@@ -211,16 +211,16 @@ MainWindow::MainWindow(std::unique_ptr<gerbv_project_t> project,
 
 void MainWindow::applyProjectRenderType()
 {
-    m_view->setRenderType(m_project->renderType);
+    m_view->setRenderType(m_project.renderType);
     m_renderCombo->setCurrentIndex(
-        m_project->renderType == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1);
+        m_project.renderType == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1);
 }
 
 MainWindow::~MainWindow() = default;
 
 void MainWindow::createViewArea()
 {
-    m_view = new BoardView(*m_project, this);
+    m_view = new BoardView(m_project, this);
     m_hRuler = new RulerWidget(Qt::Horizontal, this);
     m_vRuler = new RulerWidget(Qt::Vertical, this);
     m_hScroll = new QScrollBar(Qt::Horizontal, this);
@@ -250,7 +250,7 @@ void MainWindow::createDocks()
             this, &MainWindow::renderComboChanged);
     layersLayout->addWidget(m_renderCombo);
 
-    m_layerList = new LayerList(*m_project, layersPage);
+    m_layerList = new LayerList(m_project, layersPage);
     layersLayout->addWidget(m_layerList, 1);
 
     m_layersDock = new QDockWidget(tr("Layers"), this);
@@ -503,7 +503,7 @@ void MainWindow::createMenus()
 
     m_showSelectionAction =
         viewMenu->addAction(tr("Show all se&lection"), this, [this] {
-            m_project->show_invisible_selection =
+            m_project.show_invisible_selection =
                 m_showSelectionAction->isChecked();
             m_view->refresh();
         });
@@ -715,8 +715,8 @@ void MainWindow::createToolBar()
 
 void MainWindow::updateTitle()
 {
-    if (!m_project->project.empty()) {
-        setWindowTitle(QFileInfo(QString::fromUtf8(m_project->project.c_str())).fileName()
+    if (!m_project.project.empty()) {
+        setWindowTitle(QFileInfo(QString::fromUtf8(m_project.project.c_str())).fileName()
                        + QStringLiteral(" — Gerbv"));
     } else {
         setWindowTitle(tr("Gerbv — gEDA's Gerber Viewer"));
@@ -725,12 +725,12 @@ void MainWindow::updateTitle()
 
 void MainWindow::updateLayerDependentState()
 {
-    const bool hasLayers = m_project->last_loaded >= 0;
+    const bool hasLayers = m_project.last_loaded >= 0;
     for (QAction *action : m_layerSensitiveActions) {
         action->setEnabled(hasLayers);
     }
     for (int i = 0; i < m_layerVisibilityActions.size(); ++i) {
-        m_layerVisibilityActions[i]->setEnabled(i <= m_project->last_loaded);
+        m_layerVisibilityActions[i]->setEnabled(i <= m_project.last_loaded);
     }
 }
 
@@ -755,7 +755,7 @@ void MainWindow::setStatusRight(const QString &text)
 
 void MainWindow::openFilesDialog()
 {
-    const QString directory = QString::fromUtf8(m_project->path.c_str());
+    const QString directory = QString::fromUtf8(m_project.path.c_str());
     const QStringList files = QFileDialog::getOpenFileNames(
         this, tr("Open Gerbv project, Gerber, drill, or pick&place files"),
         directory);
@@ -861,8 +861,8 @@ void MainWindow::openFiles(const QStringList &filenames)
     QStringList existingNames;
     for (const QString &filename : filenames) {
         const QByteArray path = filename.toUtf8();
-        for (int i = 0; i <= m_project->last_loaded; ++i) {
-            gerbv_fileinfo_t *file = m_project->file[i].get();
+        for (int i = 0; i <= m_project.last_loaded; ++i) {
+            gerbv_fileinfo_t *file = m_project.file[i].get();
             if (file && !file->fullPathname.empty()
                 && file->fullPathname == path.constData()) {
                 existing.append(i);
@@ -874,7 +874,7 @@ void MainWindow::openFiles(const QStringList &filenames)
 
     ReloadChoice choice;
     if (!existing.isEmpty()) {
-        gerbv_fileinfo_t *firstFile = m_project->file[existing.first()].get();
+        gerbv_fileinfo_t *firstFile = m_project.file[existing.first()].get();
         const QString directory = firstFile->fullPathname.empty()
                 ? QString()
                 : QFileInfo(QString::fromUtf8(firstFile->fullPathname.c_str())).path();
@@ -884,7 +884,7 @@ void MainWindow::openFiles(const QStringList &filenames)
         }
         if (choice.reload) {
             for (int index : choice.indices) {
-                m_project->revert_file(index);
+                m_project.revert_file(index);
             }
         }
     }
@@ -892,8 +892,8 @@ void MainWindow::openFiles(const QStringList &filenames)
     for (const QString &filename : filenames) {
         if (projectfile::isGerbvProject(filename)) {
             QString error;
-            if (projectfile::open(*m_project, filename, &error)) {
-                m_project->path = QFileInfo(filename).path().toStdString();
+            if (projectfile::open(m_project, filename, &error)) {
+                m_project.path = QFileInfo(filename).path().toStdString();
                 applyProjectRenderType();
             } else {
                 QMessageBox::warning(this, tr("Gerbv Alert"), error);
@@ -904,7 +904,7 @@ void MainWindow::openFiles(const QStringList &filenames)
 
         int existingIndex = -1;
         for (int i = 0; i < existing.size(); ++i) {
-            if (m_project->file[existing[i]]->fullPathname
+            if (m_project.file[existing[i]]->fullPathname
                 == path.constData()) {
                 existingIndex = existing[i];
                 break;
@@ -920,10 +920,10 @@ void MainWindow::openFiles(const QStringList &filenames)
                 continue;
             }
         }
-        m_project->open_layer_from_filename(path.constData());
-        m_project->path = QFileInfo(QString::fromUtf8(path.constData())).path().toStdString();
+        m_project.open_layer_from_filename(path.constData());
+        m_project.path = QFileInfo(QString::fromUtf8(path.constData())).path().toStdString();
     }
-    if (m_project->last_loaded >= 0) {
+    if (m_project.last_loaded >= 0) {
         m_view->zoomToFit();
     }
     refreshLayers();
@@ -931,7 +931,7 @@ void MainWindow::openFiles(const QStringList &filenames)
 
 void MainWindow::newProject()
 {
-    if (m_project->last_loaded >= 0) {
+    if (m_project.last_loaded >= 0) {
         const auto answer = QMessageBox::question(
             this, tr("Gerbv Alert"),
             tr("Close all layers and start a new project?"));
@@ -939,21 +939,21 @@ void MainWindow::newProject()
             return;
         }
     }
-    m_project->unload_all_layers();
+    m_project.unload_all_layers();
     refreshLayers();
 }
 
 void MainWindow::saveLayer()
 {
     const int index = activeLayer();
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index].get();
+    gerbv_fileinfo_t *file = m_project.file[index].get();
     if (file->fullPathname.empty()) {
         return;
     }
-    if (!m_project->save_layer_from_index(index, file->fullPathname.c_str())) {
+    if (!m_project.save_layer_from_index(index, file->fullPathname.c_str())) {
         QMessageBox::warning(this, tr("Gerbv Alert"),
                              tr("Gerbv cannot export this file type"));
     }
@@ -963,10 +963,10 @@ void MainWindow::saveLayer()
 void MainWindow::saveLayerAs()
 {
     const int index = activeLayer();
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index].get();
+    gerbv_fileinfo_t *file = m_project.file[index].get();
     const QString suggested =
         QString::fromUtf8(file->name.c_str())
         + QStringLiteral(".gbr");
@@ -1008,7 +1008,7 @@ void MainWindow::saveLayerAs()
         exportGeometryForLayer(type, index, filename);
     } else {
         gerbvExport::Options options;
-        if (gerbvExport::exportProject(m_project.get(), type, filename, options)
+        if (gerbvExport::exportProject(&m_project, type, filename, options)
             != 0) {
             QMessageBox::warning(this, tr("Gerbv Alert"), tr("Export failed."));
         }
@@ -1017,12 +1017,12 @@ void MainWindow::saveLayerAs()
 
 void MainWindow::saveProject()
 {
-    if (m_project->project.empty()) {
+    if (m_project.project.empty()) {
         saveProjectAs();
         return;
     }
     QString error;
-    if (!projectfile::save(*m_project, &error)) {
+    if (!projectfile::save(m_project, &error)) {
         QMessageBox::warning(this, tr("Gerbv Alert"), error);
     }
 }
@@ -1030,9 +1030,9 @@ void MainWindow::saveProject()
 void MainWindow::saveProjectAs()
 {
     const QString suggested =
-        m_project->project.empty()
+        m_project.project.empty()
             ? QStringLiteral("untitled.gvp")
-            : QString::fromUtf8(m_project->project.c_str());
+            : QString::fromUtf8(m_project.project.c_str());
     const QString filename = QFileDialog::getSaveFileName(
         this, tr("Save project as..."), suggested,
         tr("Gerbv Project (*.gvp);;All files (*)"));
@@ -1040,7 +1040,7 @@ void MainWindow::saveProjectAs()
         return;
     }
     QString error;
-    if (!projectfile::saveAs(*m_project, filename, &error)) {
+    if (!projectfile::saveAs(m_project, filename, &error)) {
         QMessageBox::warning(this, tr("Gerbv Alert"), error);
         return;
     }
@@ -1049,8 +1049,8 @@ void MainWindow::saveProjectAs()
 
 void MainWindow::revertAll()
 {
-    for (int i = 0; i <= m_project->last_loaded; ++i) {
-        m_project->revert_file(i);
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        m_project.revert_file(i);
     }
     refreshLayers();
 }
@@ -1059,15 +1059,15 @@ void MainWindow::exportRender(gerbvExport::Type type)
 {
     const QString extension =
         QStringLiteral(".") + QString::fromLatin1(gerbvExport::typeName(type));
-    ExportDialog dialog(type, suggestedExportName(*m_project, extension), this);
+    ExportDialog dialog(type, suggestedExportName(m_project, extension), this);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
     gerbvExport::Options options = dialog.options();
     if (type == gerbvExport::Type::Svg) {
-        m_project->use_cairo_svg = dialog.useCairoSvg();
+        m_project.use_cairo_svg = dialog.useCairoSvg();
     }
-    if (gerbvExport::exportProject(m_project.get(), type, dialog.fileName(), options)
+    if (gerbvExport::exportProject(&m_project, type, dialog.fileName(), options)
         != 0) {
         QMessageBox::warning(this, tr("Gerbv Alert"), tr("Export failed."));
     }
@@ -1076,11 +1076,11 @@ void MainWindow::exportRender(gerbvExport::Type type)
 void MainWindow::exportGeometry(gerbvExport::Type type, bool merge)
 {
     const int index = activeLayer();
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
     const QString suggested =
-        QString::fromUtf8(m_project->file[index]->name.c_str())
+        QString::fromUtf8(m_project.file[index]->name.c_str())
         + QStringLiteral(".")
         + QString::fromLatin1(gerbvExport::typeName(type));
     const QString filename = QFileDialog::getSaveFileName(
@@ -1098,43 +1098,42 @@ void MainWindow::exportGeometry(gerbvExport::Type type, bool merge)
 void MainWindow::exportGeometryForLayer(gerbvExport::Type type, int index,
                                         const QString &filename)
 {
-    gerbv_fileinfo_t *file = m_project->file[index].get();
+    gerbv_fileinfo_t *file = m_project.file[index].get();
     if (!file || !file->image) {
         return;
     }
     const QByteArray name = filename.toUtf8();
-    gerbv_image_t *image =
-        file->image->duplicate_image(&file->transform);
+    std::unique_ptr<gerbv_image_t> image(
+        file->image->duplicate_image(&file->transform));
     switch (type) {
     case gerbvExport::Type::Rs274x:
-        gerbv_export_rs274x_file_from_image(name.constData(), image,
+        gerbv_export_rs274x_file_from_image(name.constData(), image.get(),
                                             &file->transform);
         break;
     case gerbvExport::Type::Drill:
-        gerbv_export_drill_file_from_image(name.constData(), image,
+        gerbv_export_drill_file_from_image(name.constData(), image.get(),
                                            &file->transform);
         break;
     case gerbvExport::Type::IdRill:
-        gerbv_export_isel_drill_file_from_image(name.constData(), image,
+        gerbv_export_isel_drill_file_from_image(name.constData(), image.get(),
                                                 &file->transform);
         break;
     case gerbvExport::Type::Dxf:
-        gerbv_export_dxf_file_from_image(name.constData(), image,
+        gerbv_export_dxf_file_from_image(name.constData(), image.get(),
                                          &file->transform);
         break;
     default:
         break;
     }
-    gerbv_destroy_image(image);
 }
 
 void MainWindow::exportGedaPcb()
 {
     const int index = activeLayer();
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index].get();
+    gerbv_fileinfo_t *file = m_project.file[index].get();
     if (!file || !file->image) {
         return;
     }
@@ -1156,17 +1155,17 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
     const gerbv_layertype_t wanted = type == gerbvExport::Type::Drill
                                          ? GERBV_LAYERTYPE_DRILL
                                          : GERBV_LAYERTYPE_RS274X;
-    gerbv_image_t *merged = nullptr;
-    for (int i = 0; i <= m_project->last_loaded; ++i) {
-        gerbv_fileinfo_t *file = m_project->file[i].get();
+    std::unique_ptr<gerbv_image_t> merged;
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        gerbv_fileinfo_t *file = m_project.file[i].get();
         if (!file || !file->isVisible || !file->image
             || file->image->layertype != wanted) {
             continue;
         }
         if (!merged) {
-            merged = file->image->duplicate_image(&file->transform);
+            merged.reset(file->image->duplicate_image(&file->transform));
         } else {
-            file->image->copy_image(&file->transform, merged);
+            file->image->copy_image(&file->transform, merged.get());
         }
     }
     if (!merged) {
@@ -1179,35 +1178,34 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
     const QByteArray name = filename.toUtf8();
     switch (type) {
     case gerbvExport::Type::Rs274x:
-        gerbv_export_rs274x_file_from_image(name.constData(), merged,
+        gerbv_export_rs274x_file_from_image(name.constData(), merged.get(),
                                             &identity);
         break;
     case gerbvExport::Type::Drill:
-        gerbv_export_drill_file_from_image(name.constData(), merged,
+        gerbv_export_drill_file_from_image(name.constData(), merged.get(),
                                            &identity);
         break;
     default:
         break;
     }
-    gerbv_destroy_image(merged);
 }
 
 void MainWindow::toggleLayerVisibility(int index)
 {
     if (index == -2) {
-        for (int i = 0; i <= m_project->last_loaded; ++i) {
-            m_project->file[i]->isVisible = true;
+        for (int i = 0; i <= m_project.last_loaded; ++i) {
+            m_project.file[i]->isVisible = true;
         }
     } else if (index == -3) {
-        for (int i = 0; i <= m_project->last_loaded; ++i) {
-            m_project->file[i]->isVisible = false;
+        for (int i = 0; i <= m_project.last_loaded; ++i) {
+            m_project.file[i]->isVisible = false;
         }
     } else {
         const int row = index == -1 ? activeLayer() : index;
-        if (row < 0 || row > m_project->last_loaded) {
+        if (row < 0 || row > m_project.last_loaded) {
             return;
         }
-        m_project->file[row]->isVisible = !m_project->file[row]->isVisible;
+        m_project.file[row]->isVisible = !m_project.file[row]->isVisible;
     }
     refreshLayers();
 }
@@ -1215,10 +1213,10 @@ void MainWindow::toggleLayerVisibility(int index)
 void MainWindow::moveLayerUp()
 {
     const int index = activeLayer();
-    if (index < 0 || index >= m_project->last_loaded) {
+    if (index < 0 || index >= m_project.last_loaded) {
         return;
     }
-    m_project->change_layer_order(index, index + 1);
+    m_project.change_layer_order(index, index + 1);
     refreshLayers();
     m_layerList->setCurrentIndex(m_layerList->model()->index(index + 1, 0));
 }
@@ -1229,7 +1227,7 @@ void MainWindow::moveLayerDown()
     if (index <= 0) {
         return;
     }
-    m_project->change_layer_order(index, index - 1);
+    m_project.change_layer_order(index, index - 1);
     refreshLayers();
     m_layerList->setCurrentIndex(m_layerList->model()->index(index - 1, 0));
 }
@@ -1237,13 +1235,13 @@ void MainWindow::moveLayerDown()
 void MainWindow::removeLayer()
 {
     const int index = activeLayer();
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
-    if (m_project->file[index]) {
-        m_view->removeSelectionOf(m_project->file[index]->image.get());
+    if (m_project.file[index]) {
+        m_view->removeSelectionOf(m_project.file[index]->image.get());
     }
-    m_project->unload_layer(index);
+    m_project.unload_layer(index);
     refreshLayers();
     m_layerList->setCurrentIndex(
         m_layerList->model()->index(qMax(0, index - 1), 0));
@@ -1252,10 +1250,10 @@ void MainWindow::removeLayer()
 void MainWindow::editFileFormat()
 {
     const int index = activeLayer();
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index].get();
+    gerbv_fileinfo_t *file = m_project.file[index].get();
     if (!file || !file->image || file->image->info.attr_list.empty()) {
         QMessageBox::warning(
             this, tr("Gerbv Alert"),
@@ -1284,7 +1282,7 @@ void MainWindow::editFileFormat()
      * the new format settings take effect (revert_file re-parses with
      * the image's own attribute list). */
     info.attr_list = dialog.editedAttributes();
-    m_project->revert_file(index);
+    m_project.revert_file(index);
     m_view->refresh();
     refreshLayers();
 }
@@ -1292,11 +1290,11 @@ void MainWindow::editFileFormat()
 void MainWindow::invertLayerColor()
 {
     const int index = activeLayer();
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
     gerbv_user_transformation_t *transform =
-        &m_project->file[index]->transform;
+        &m_project.file[index]->transform;
     transform->inverted = !transform->inverted;
     refreshLayers();
 }
@@ -1308,10 +1306,10 @@ void MainWindow::changeLayerColor()
 
 void MainWindow::layerColorRequested(int index)
 {
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index].get();
+    gerbv_fileinfo_t *file = m_project.file[index].get();
     QColorDialog dialog(this);
     dialog.setOption(QColorDialog::ShowAlphaChannel);
     dialog.setOption(QColorDialog::DontUseNativeDialog);
@@ -1330,22 +1328,22 @@ void MainWindow::changeBackgroundColor()
 {
     QColorDialog dialog(this);
     dialog.setWindowTitle(tr("Select a color"));
-    dialog.setCurrentColor(layerColorToQColor(m_project->background,
+    dialog.setCurrentColor(layerColorToQColor(m_project.background,
                                               UINT16_MAX));
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
-    m_project->background = qColorToLayerColor(dialog.selectedColor());
+    m_project.background = qColorToLayerColor(dialog.selectedColor());
     m_view->refresh();
 }
 
 void MainWindow::reloadLayer()
 {
     const int index = activeLayer();
-    if (index < 0 || index > m_project->last_loaded) {
+    if (index < 0 || index > m_project.last_loaded) {
         return;
     }
-    m_project->revert_file(index);
+    m_project.revert_file(index);
     refreshLayers();
 }
 
@@ -1353,7 +1351,7 @@ void MainWindow::layerContextMenu(int index, const QPoint &globalPos)
 {
     // The Layer menu doubles as the layer tree popup, like the GTK app.
     Q_UNUSED(index);
-    if (m_layerMenu && m_project->last_loaded >= 0) {
+    if (m_layerMenu && m_project.last_loaded >= 0) {
         m_layerMenu->exec(globalPos);
     }
 }
@@ -1409,7 +1407,7 @@ void MainWindow::viewChanged()
 
 void MainWindow::syncRulers()
 {
-    if (!m_project || m_project->last_loaded < 0) {
+    if (m_project.last_loaded < 0) {
         m_hRuler->setRange(0, 1);
         m_vRuler->setRange(0, 1);
         return;
@@ -1439,7 +1437,7 @@ void MainWindow::syncRulersPointer(double x, double y)
 
 void MainWindow::syncScrollbars()
 {
-    if (m_syncingScrollbars || !m_project || m_project->last_loaded < 0) {
+    if (m_syncingScrollbars || m_project.last_loaded < 0) {
         return;
     }
     const double dpr = m_view->devicePixelRatioF();
@@ -1449,7 +1447,7 @@ void MainWindow::syncScrollbars()
     if (fit.displayWidth <= 0 || fit.displayHeight <= 0) {
         return;
     }
-    m_project->zoom_to_fit_display(&fit);
+    m_project.zoom_to_fit_display(&fit);
 
     const gerbv_render_info_t &view = m_view->renderInfo();
     const double fitWidth = fit.displayWidth / fit.scaleFactorX;
@@ -1563,11 +1561,11 @@ void MainWindow::updateAlignPossibility()
         gerbv_selection_item_t si[2] = {
             selection_get_item_by_index(&sel, 0),
             selection_get_item_by_index(&sel, 1)};
-        for (int i = 0; i <= m_project->last_loaded; ++i) {
-            if (m_project->file[i]->image.get() == si[0].image) {
+        for (int i = 0; i <= m_project.last_loaded; ++i) {
+            if (m_project.file[i]->image.get() == si[0].image) {
                 ids[0] = i;
             }
-            if (m_project->file[i]->image.get() == si[1].image) {
+            if (m_project.file[i]->image.get() == si[1].image) {
                 ids[1] = i;
             }
         }
@@ -1579,8 +1577,8 @@ void MainWindow::updateAlignPossibility()
     m_alignAction1->setEnabled(possible);
     m_alignAction2->setEnabled(possible);
     if (possible) {
-        const QString n0 = QString::fromUtf8(m_project->file[ids[0]]->name);
-        const QString n1 = QString::fromUtf8(m_project->file[ids[1]]->name);
+        const QString n0 = QString::fromUtf8(m_project.file[ids[0]]->name);
+        const QString n1 = QString::fromUtf8(m_project.file[ids[1]]->name);
         m_alignAction1->setText(tr("#%1 %2  >  #%3 %4")
                                     .arg(ids[0] + 1)
                                     .arg(n0)
@@ -1608,9 +1606,9 @@ void MainWindow::alignLayers(int secondToFirst)
         selection_get_item_by_index(&sel, 1)};
     gerbv_fileinfo_t *fi[2] = {
         gerbv_get_fileinfo_for_image(
-            item[0].image, m_project.get()),
+            item[0].image, &m_project),
         gerbv_get_fileinfo_for_image(
-            item[1].image, m_project.get())};
+            item[1].image, &m_project)};
     if (!fi[0] || !fi[1] || fi[0] == fi[1]) {
         return;
     }
@@ -1649,7 +1647,7 @@ void MainWindow::alignLayers(int secondToFirst)
         }
         gerbv_transform_coord_for_image(x + i, y + i,
                                         item[i].image,
-                                        m_project.get());
+                                        &m_project);
     }
 
     if (secondToFirst) {
@@ -1665,13 +1663,13 @@ void MainWindow::alignLayers(int secondToFirst)
 
 void MainWindow::analyzeGerbers()
 {
-    AnalyzeDialog dialog(AnalyzeDialog::Kind::Gerber, m_project.get(), m_unit, this);
+    AnalyzeDialog dialog(AnalyzeDialog::Kind::Gerber, &m_project, m_unit, this);
     dialog.exec();
 }
 
 void MainWindow::analyzeDrills()
 {
-    AnalyzeDialog dialog(AnalyzeDialog::Kind::Drill, m_project.get(), m_unit, this);
+    AnalyzeDialog dialog(AnalyzeDialog::Kind::Drill, &m_project, m_unit, this);
     dialog.exec();
 }
 
@@ -1694,10 +1692,10 @@ void MainWindow::runBenchmark()
     renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_NORMAL;
     renderInfo.displayWidth = 640;
     renderInfo.displayHeight = 480;
-    m_project->zoom_to_fit_display(&renderInfo);
+    m_project.zoom_to_fit_display(&renderInfo);
 
     log(tr("Running full zoom benchmark..."));
-    benchmarkMode(*m_project, renderInfo, tr("NORMAL (=Cairo)"), log);
+    benchmarkMode(m_project, renderInfo, tr("NORMAL (=Cairo)"), log);
 
     log(tr("Running x5 zoom benchmark..."));
     renderInfo.lowerLeftX +=
@@ -1707,12 +1705,12 @@ void MainWindow::runBenchmark()
     renderInfo.scaleFactorX *= 5;
     renderInfo.scaleFactorY *= 5;
     renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
-    benchmarkMode(*m_project, renderInfo, tr("HIGH QUALITY (=Cairo)"), log);
+    benchmarkMode(m_project, renderInfo, tr("HIGH QUALITY (=Cairo)"), log);
 }
 
 void MainWindow::printPage()
 {
-    if (m_project->last_loaded < 0) {
+    if (m_project.last_loaded < 0) {
         return;
     }
     QPrinter printer(QPrinter::HighResolution);
@@ -1737,7 +1735,7 @@ void MainWindow::printPage()
     renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
     renderInfo.displayWidth = static_cast<int>(page.width());
     renderInfo.displayHeight = static_cast<int>(page.height());
-    m_project->translate_to_fit_display(&renderInfo);
+    m_project.translate_to_fit_display(&renderInfo);
 
     QImage image(static_cast<int>(page.width()),
                  static_cast<int>(page.height()),
@@ -1746,7 +1744,7 @@ void MainWindow::printPage()
         image.bits(), CAIRO_FORMAT_ARGB32, image.width(), image.height(),
         image.bytesPerLine());
     cairo_t *cr = cairo_create(surface);
-    m_project->render_all_layers_to_cairo_target_for_vector_output(cr,
+    m_project.render_all_layers_to_cairo_target_for_vector_output(cr,
                                                               &renderInfo);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);
@@ -1781,7 +1779,7 @@ void MainWindow::showObjectProperties()
         const QStringList lines =
             m_objectReport.build(*item.net,
                                  *item.image,
-                                 *m_project, m_unit);
+                                 m_project, m_unit);
         for (const QString &line : lines) {
             m_messages->appendMessage(GERBV_LOG_MESSAGE, line);
         }
@@ -1793,7 +1791,7 @@ void MainWindow::showObjectProperties()
 
 bool MainWindow::confirmDeleteObjects()
 {
-    if (!m_project->check_before_delete) {
+    if (!m_project.check_before_delete) {
         return true;
     }
     QDialog dialog(this);
@@ -1827,7 +1825,7 @@ bool MainWindow::confirmDeleteObjects()
         return false;
     }
     if (dontAsk->isChecked()) {
-        m_project->check_before_delete = false;
+        m_project.check_before_delete = false;
     }
     return true;
 }
@@ -1904,7 +1902,7 @@ void MainWindow::restoreSettings()
         settings.value(QStringLiteral("cross/on/drill/hole"), false).toBool());
     m_view->setCrossOnDrillHoles(m_crossAction->isChecked());
     if (settings.contains(QStringLiteral("background/color"))) {
-        m_project->background = qColorToLayerColor(
+        m_project.background = qColorToLayerColor(
             QColor(settings.value(QStringLiteral("background/color")).toUInt()));
     }
 }
@@ -1922,15 +1920,15 @@ void MainWindow::storeSettings()
                       m_crossAction->isChecked());
     settings.setValue(
         QStringLiteral("background/color"),
-        (m_project->background.red >> 8) << 16
-            | ((m_project->background.green >> 8) << 8)
-            | (m_project->background.blue >> 8));
+        (m_project.background.red >> 8) << 16
+            | ((m_project.background.green >> 8) << 8)
+            | (m_project.background.blue >> 8));
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    for (int i = 0; i <= m_project->last_loaded; ++i) {
-        if (m_project->file[i] && m_project->file[i]->layer_dirty) {
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        if (m_project.file[i] && m_project.file[i]->layer_dirty) {
             const auto answer = QMessageBox::question(
                 this, tr("Gerbv Alert"),
                 tr("There are unsaved changes. Quit anyway?"));

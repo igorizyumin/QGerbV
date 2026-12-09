@@ -248,7 +248,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
      */
     setlocale(LC_NUMERIC, "C" );
 
-    while ( gerb_fgets(buf, MAXL, fd) != nullptr ) {
+    while ( fd->fgets(buf, MAXL) != nullptr ) {
 	int len = strlen(buf)-1;
 	int i_length = 0, i_width = 0;
 	
@@ -568,14 +568,12 @@ pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary)
  *	Notes:
  *	------------------------------------------------------------------
  */
-gerbv_image_t *
+std::unique_ptr<gerbv_image_t>
 pick_and_place_convert_pnp_data_to_image(
 		const std::vector<PnpPartData> &parsedPickAndPlaceData, int boardSide)
 {
-    gerbv_image_t *image = nullptr;
     gerbv_net_t *curr_net = nullptr;
     gerbv_transf_t *tr_rot = gerb_transf_new();
-    gerbv_drill_stats_t *stats;  /* Eventually replace with pick_place_stats */
     bool foundElement = false;
     const double draw_width = 0.01;
 
@@ -594,27 +592,15 @@ pick_and_place_convert_pnp_data_to_image(
     if (!foundElement)
     	return nullptr;
 
-    image = gerbv_create_image(image, "Pick and Place (X-Y) File");
-    if (image == nullptr) {
-	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
-    }
+    std::unique_ptr<gerbv_image_t> image = gerbv_create_image("Pick and Place (X-Y) File");
 
     image->format = std::make_unique<gerbv_format_t>();
-    if (image->format == nullptr) {
-	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
-    }
 
     /* Separate top/bot layer type is needed for reload purpose */
     if (boardSide == 1)
 	    image->layertype = GERBV_LAYERTYPE_PICKANDPLACE_TOP;
     else
 	    image->layertype = GERBV_LAYERTYPE_PICKANDPLACE_BOT;
-
-    stats = gerbv_drill_stats_new();
-    if (stats == nullptr)
-        GERB_FATAL_ERROR("malloc pick_place_stats failed in %s()",
-			__FUNCTION__);
-    image->drill_stats.reset(stats);
 
 
     image->info.min_x = HUGE_VAL;
@@ -623,7 +609,6 @@ pick_and_place_convert_pnp_data_to_image(
     image->info.max_y = -HUGE_VAL;
 
     image->aperture[0] = std::make_unique<gerbv_aperture_t>();
-    assert(image->aperture[0] != nullptr);
     image->aperture[0]->type = GERBV_APTYPE_CIRCLE;
     image->aperture[0]->amacro = nullptr;
     image->aperture[0]->parameter[0] = draw_width;
@@ -660,7 +645,7 @@ pick_and_place_convert_pnp_data_to_image(
 		continue;
 
 	curr_net = pnp_new_net(image->netlist);
-	pnp_init_net(curr_net, image, partData.designator.c_str(),
+	pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			GERBV_APERTURE_STATE_OFF,
 			GERBV_INTERPOLATION_LINEARx1);
 
@@ -679,7 +664,7 @@ pick_and_place_convert_pnp_data_to_image(
 	    // TODO: draw rectangle length x width taking into account rotation or pad x,y
 
 	    curr_net = pnp_new_net(image->netlist);
-	    pnp_init_net(curr_net, image, partData.designator.c_str(),
+	    pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
@@ -691,7 +676,7 @@ pick_and_place_convert_pnp_data_to_image(
 /* TODO: write unifying function */
 
 	    curr_net = pnp_new_net(image->netlist);
-	    pnp_init_net(curr_net, image, partData.designator.c_str(),
+	    pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
@@ -701,7 +686,7 @@ pick_and_place_convert_pnp_data_to_image(
 			      &curr_net->stop_x, &curr_net->stop_y);
 
 	    curr_net = pnp_new_net(image->netlist);
-	    pnp_init_net(curr_net, image, partData.designator.c_str(),
+	    pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
@@ -711,7 +696,7 @@ pick_and_place_convert_pnp_data_to_image(
 			      &curr_net->stop_x, &curr_net->stop_y);
 
 	    curr_net = pnp_new_net(image->netlist);
-	    pnp_init_net(curr_net, image, partData.designator.c_str(),
+	    pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
@@ -721,7 +706,7 @@ pick_and_place_convert_pnp_data_to_image(
 			      &curr_net->stop_x, &curr_net->stop_y);
 
 	    curr_net = pnp_new_net(image->netlist);
-	    pnp_init_net(curr_net, image, partData.designator.c_str(),
+	    pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
@@ -737,7 +722,7 @@ pick_and_place_convert_pnp_data_to_image(
 				  &curr_net->stop_x, &curr_net->stop_y);
 
 		curr_net = pnp_new_net(image->netlist);
-		pnp_init_net(curr_net, image, partData.designator.c_str(),
+		pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 				GERBV_APERTURE_STATE_ON,
 				GERBV_INTERPOLATION_LINEARx1);
 
@@ -752,7 +737,7 @@ pick_and_place_convert_pnp_data_to_image(
 	} else {
 	    double tmp_x,tmp_y;
 
-	    pnp_init_net(curr_net, image, partData.designator.c_str(),
+	    pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
@@ -766,7 +751,7 @@ pick_and_place_convert_pnp_data_to_image(
 
 
 	    curr_net = pnp_new_net(image->netlist);
-	    pnp_init_net(curr_net, image, partData.designator.c_str(),
+	    pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_CW_CIRCULAR);
 
@@ -807,26 +792,27 @@ pick_and_place_convert_pnp_data_to_image(
  *	pick_and_place_parse_file_to_images
  *	------------------------------------------------------------------
  *	Description: Renders a pick and place file to a gerb_image.
- *	If image pointer is not NULL, then corresponding image will not be
+ *	A null side pointer means the corresponding image will not be
  *	populated.
  *	Notes: The file format should already be verified before calling
  *       this function, since it does very little sanity checking itself.
  *	------------------------------------------------------------------
  */
 void
-pick_and_place_parse_file_to_images(gerb_file_t *fd, gerbv_image_t **topImage,
-			gerbv_image_t **bottomImage) 
+pick_and_place_parse_file_to_images(gerb_file_t &fd,
+			std::unique_ptr<gerbv_image_t> *topImage,
+			std::unique_ptr<gerbv_image_t> *bottomImage) 
 { 
 	std::vector<PnpPartData> parsedPickAndPlaceData =
-		pick_and_place_parse_file(fd);
+		pick_and_place_parse_file(&fd);
 
 	if (!parsedPickAndPlaceData.empty()) {
-		if (*bottomImage == nullptr) {
+		if (bottomImage != nullptr && *bottomImage == nullptr) {
 			*bottomImage =
 				pick_and_place_convert_pnp_data_to_image(
 					parsedPickAndPlaceData, 0);
 		}
-		if (*topImage == nullptr) {
+		if (topImage != nullptr && *topImage == nullptr) {
 			*topImage =
 				pick_and_place_convert_pnp_data_to_image(
 					parsedPickAndPlaceData, 1);

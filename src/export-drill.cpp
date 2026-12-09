@@ -53,7 +53,7 @@ gerbv_export_drill_file_from_image (std::string_view filename, gerbv_image_t *in
 	}
 	
 	/* duplicate the image, cleaning it in the process */
-	gerbv_image_t *image = inputImage->duplicate_image(transform);
+	std::unique_ptr<gerbv_image_t> image(inputImage->duplicate_image(transform));
 	
 	/* write header info */
 	fd << "M48\n";
@@ -116,7 +116,6 @@ gerbv_export_drill_file_from_image (std::string_view filename, gerbv_image_t *in
 
 	/* write footer */
 	fd << "M30\n\n";
-	gerbv_destroy_image(image);
 	
 	/* return to the default locale */
 	setlocale(LC_NUMERIC, "");

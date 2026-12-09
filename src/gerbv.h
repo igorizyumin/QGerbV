@@ -753,9 +753,9 @@ struct gerbv_image {
   std::unique_ptr<gerbv_format_t> format; /*!< formatting info */
   gerbv_image_info_t info; /*!< miscellaneous info regarding the layer such as overall size, etc */
   std::vector<gerbv_net_t> netlist; /*!< an array of all geometric entities in the layer */
-  std::unique_ptr<gerbv_stats_t> gerbv_stats; /*!< RS-274X statistics for the layer */
-  std::unique_ptr<gerbv_drill_stats_t> drill_stats;  /*!< Excellon drill statistics for the layer */
-  ~gerbv_image(); /*!< RAII: releases apertures, macros, format, layers, states, stats */
+  gerbv_stats_t gerbv_stats{}; /*!< RS-274X statistics for the layer (value member, filled by the parser) */
+  gerbv_drill_stats_t drill_stats{};  /*!< Excellon drill statistics for the layer (value member, filled by the parser) */
+  ~gerbv_image(); /*!< RAII: releases apertures, macros, format, layers, states */
   void create_line_object(double startX, double startY, double endX,
 		double endY, double lineWidth, gerbv_aperture_type_t apertureType);
   void create_arc_object(double centerX, double centerY, double radius,
@@ -847,7 +847,7 @@ struct gerbv_project {
   void unload_layer(int index);
   void unload_all_layers();
   void change_layer_order(int oldPosition, int newPosition);
-  int add_parsed_image(gerbv_image_t *parsed_image, std::string_view filename,
+  int add_parsed_image(std::unique_ptr<gerbv_image_t> parsed_image, std::string_view filename,
 		std::string_view baseName, int idx, int reload);
   int open_image(std::string_view filename, int idx, int reload,
 		gerbv_HID_Attribute *fattr, int n_fattr, bool forceLoadFile);
@@ -858,8 +858,8 @@ struct gerbv_project {
 		gerbv_render_info_t *renderInfo);
   void render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 		gerbv_render_info_t *renderInfo);
-  gerbv_stats_t *analyze_stats();
-  gerbv_drill_stats_t *analyze_drill_stats();
+  gerbv_stats_t analyze_stats();
+  gerbv_drill_stats_t analyze_drill_stats();
   gerbv_render_info_t autoscale();
   void export_png_autoscaled(int widthInPixels, int heightInPixels,
 		std::string_view filename);
@@ -897,14 +897,9 @@ struct gerbv_render_info {
 	bool show_cross_on_drill_holes; /*!< true to show cross on drill holes */
 };
 
-//! Allocate a new gerbv_image structure
+//! Create a new gerbv_image structure
 //! \return the newly created image
-gerbv_image_t *gerbv_create_image(gerbv_image_t *image, /*!< the old image to free or NULL */
-		const char *type /*!< the type of image to create */
-);
-
-//! Free an image structure
-void gerbv_destroy_image(gerbv_image_t *image /*!< the image to free */
+std::unique_ptr<gerbv_image_t> gerbv_create_image(const char *type /*!< the type of image to create */
 );
 
 
@@ -912,13 +907,8 @@ void gerbv_destroy_image(gerbv_image_t *image /*!< the image to free */
 
 
 //! Create a new project structure and initialize some important variables
-gerbv_project_t *
+std::unique_ptr<gerbv_project_t>
 gerbv_create_project (void);
-
-//! Free a project and all related variables
-void
-gerbv_destroy_project (gerbv_project_t *gerbvProject /*!< the project to destroy */
-);
 
 
 		
@@ -954,14 +944,14 @@ gerbv_export_dxf_file_from_image (std::string_view filename, /*!< the filename f
 );
 
 //! Parse an Excellon drill file and return the parsed image
-//! \return the new gerbv_image_t, or NULL if not successful
-gerbv_image_t *
+//! \return the new image, or a null unique_ptr if not successful
+std::unique_ptr<gerbv_image_t>
 gerbv_create_excellon_image_from_filename (std::string_view filename /*!< the filename of the file to be parsed*/
 );
 
 //! Parse a RS274X file and return the parsed image
-//! \return the new gerbv_image_t, or NULL if not successful
-gerbv_image_t *
+//! \return the new image, or a null unique_ptr if not successful
+std::unique_ptr<gerbv_image_t>
 gerbv_create_rs274x_image_from_filename (std::string_view filename /*!< the filename of the file to be parsed*/
 );
 
@@ -1001,39 +991,6 @@ gerbv_export_geda_pcb_file_from_image (std::string_view filename, /*!< the filen
 		
 
 		
-/*! Create new struct for holding drill stats */
-gerbv_drill_stats_t *
-gerbv_drill_stats_new(void);
-
-/*! Free the memory for a drill stats struct */
-void
-gerbv_drill_stats_destroy(gerbv_drill_stats_t *);
-
-/*! Add stats gathered from specified layer to accumulatedd drill stats
- *  compiled from all layers */
-void
-gerbv_drill_stats_add_layer(gerbv_drill_stats_t *accum_stats,
-		gerbv_drill_stats_t *input_stats,
-		int this_layer
-);
-
-/*! Create new struct for holding Gerber stats */
-gerbv_stats_t *
-gerbv_stats_new(void);
-
-
-/*! Free the memory for a stats struct */
-void
-gerbv_stats_destroy(gerbv_stats_t *);
-
-/*! Add stats gathered from specified layer to accumulated Gerber stats
- *  compiled from all layers */
-void
-gerbv_stats_add_layer(gerbv_stats_t *accum_stats, 
-		gerbv_stats_t *input_stats,
-		int this_layer
-);
-
 /*! Deep-copy an attribute list; the result owns its strings */
 std::vector<gerbv_HID_Attribute>
 gerbv_attribute_dup(std::span<const gerbv_HID_Attribute> attributeList);

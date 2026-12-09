@@ -37,21 +37,6 @@
 #include "gerb_stats.h"
 
 /* ------------------------------------------------------- */
-/** Allocates a new drill_stats structure
-   @return drill_stats pointer on success, NULL on ERROR */
-gerbv_drill_stats_t *
-gerbv_drill_stats_new(void) {
-
-    return new gerbv_drill_stats_t();
-}
-
-void
-gerbv_drill_stats_destroy(gerbv_drill_stats_t *stats)
-{
-	delete stats;
-}	
-	
-/* ------------------------------------------------------- */
 void
 gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 		      int this_layer) {

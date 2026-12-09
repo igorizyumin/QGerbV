@@ -123,7 +123,8 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 			   gerbv_stats_t *stats, gerb_file_t *fd, 
 			   const char *directoryPath)
 {
-    int read, coord, len, polygonPoints=0;
+    int read, coord, polygonPoints=0;
+    std::size_t len = 0;
     gerbv_net_t *curr_net = nullptr;	/* cursor: last net appended to *curr_net_list */
     double x_scale = 0.0, y_scale = 0.0;
     double delta_cp_x = 0.0, delta_cp_y = 0.0;
@@ -135,7 +136,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
     std::vector<gerbv_error_list_t> &error_list = stats->error_list;
     long int line_num = 1;
 
-    while ((read = gerb_fgetc(fd)) != EOF) {
+    while ((read = fd->get()) != EOF) {
         /* figure out the scale, since we need to normalize 
 	   all dimensions to inches */
         if (state->state->unit == GERBV_UNIT_MM)
@@ -168,10 +169,10 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    break;
 	case 'X':
 	    stats->X++;
-	    coord = gerb_fgetint(fd, &len);
+	    coord = fd->read_int(&len);
 	    if (image->format)
 		    add_trailing_zeros_if_omitted(&coord,
-			    image->format->x_int + image->format->x_dec - len,
+			    image->format->x_int + image->format->x_dec - static_cast<int>(len),
 			    image->format.get());
 	    DPRINTF("... Found X code {} at line {}", coord, line_num);
 	    if (image->format
@@ -185,10 +186,10 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 
 	case 'Y':
 	    stats->Y++;
-	    coord = gerb_fgetint(fd, &len);
+	    coord = fd->read_int(&len);
 	    if (image->format)
 		    add_trailing_zeros_if_omitted(&coord,
-			    image->format->y_int + image->format->y_dec - len,
+			    image->format->y_int + image->format->y_dec - static_cast<int>(len),
 			    image->format.get());
 	    DPRINTF("... Found Y code {} at line {}", coord, line_num);
 	    if (image->format
@@ -202,10 +203,10 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 
 	case 'I':
 	    stats->I++;
-	    coord = gerb_fgetint(fd, &len);
+	    coord = fd->read_int(&len);
 	    if (image->format)
 		    add_trailing_zeros_if_omitted(&coord,
-			    image->format->x_int + image->format->x_dec - len,
+			    image->format->x_int + image->format->x_dec - static_cast<int>(len),
 			    image->format.get());
 	    DPRINTF("... Found I code {} at line {}", coord, line_num);
 	    state->delta_cp_x = coord;
@@ -214,10 +215,10 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 
 	case 'J':
 	    stats->J++;
-	    coord = gerb_fgetint(fd, &len);
+	    coord = fd->read_int(&len);
 	    if (image->format)
 		    add_trailing_zeros_if_omitted(&coord,
-			    image->format->y_int + image->format->y_dec - len,
+			    image->format->y_int + image->format->y_dec - static_cast<int>(len),
 			    image->format.get());
 	    DPRINTF("... Found J code {} at line {}", coord, line_num);
 	    state->delta_cp_y = coord;
@@ -244,7 +245,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    	/* advance past any whitespace here */
 		int c;
 		while (1) {
-		    c = gerb_fgetc(fd);
+		    c = fd->get();
 
 		    switch (c) {
 		    case '\0': case '\t': case ' ':
@@ -255,9 +256,9 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 			line_num++;
 
 			/* Get <CR> char, if any, from <LF><CR> pair */
-			read = gerb_fgetc(fd);
+			read = fd->get();
 			if (read != '\r' && read != EOF)
-			    gerb_ungetc(fd);
+			    fd->unget();
 
 			continue;
 
@@ -265,9 +266,9 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 			line_num++;
 
 			/* Get <LF> char, if any, from <CR><LF> pair */
-			read = gerb_fgetc(fd);
+			read = fd->get();
 			if (read != '\n' && read != EOF)
-			    gerb_ungetc(fd);
+			    fd->unget();
 
 			continue;
 		    }
@@ -280,7 +281,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 
 		/* Loop again to catch multiple blocks on the same line
 		 * (separated by * char) */
-		gerb_ungetc(fd);
+		fd->unget();
 	    }
 	    break;
 	case '*':  
@@ -705,18 +706,18 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    line_num++;
 
 	    /* Get <CR> char, if any, from <LF><CR> pair */
-	    read = gerb_fgetc(fd);
+	    read = fd->get();
 	    if (read != '\r' && read != EOF)
-		    gerb_ungetc(fd);
+		    fd->unget();
 	    break;
 
 	case '\r':
 	    line_num++;
 
 	    /* Get <LF> char, if any, from <CR><LF> pair */
-	    read = gerb_fgetc(fd);
+	    read = fd->get();
 	    if (read != '\n' && read != EOF)
-		    gerb_ungetc(fd);
+		    fd->unget();
 	    break;
 
 	default:
@@ -739,11 +740,10 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
  *  which processes the actual file.  Then it does final 
  *  modifications to the image created.
  */
-gerbv_image_t *
-parse_gerb(gerb_file_t *fd, const char *directoryPath)
+std::unique_ptr<gerbv_image_t>
+parse_gerb(gerb_file_t &fd, const char *directoryPath)
 {
     gerb_state_t *state = nullptr;
-    gerbv_image_t *image = nullptr;
     gerbv_stats_t *stats;
     bool foundEOF = false;
     
@@ -762,15 +762,10 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
     /* 
      * Create new image.  This will be returned.
      */
-    image = gerbv_create_image(image, "RS274-X (Gerber) File");
-    if (image == nullptr)
-	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
+    std::unique_ptr<gerbv_image_t> image = gerbv_create_image("RS274-X (Gerber) File");
     image->layertype = GERBV_LAYERTYPE_RS274X;
-    image->gerbv_stats.reset(gerbv_stats_new());
-    if (image->gerbv_stats == nullptr)
-	GERB_FATAL_ERROR("malloc gerbv_stats failed in %s()", __FUNCTION__);
 
-    stats = image->gerbv_stats.get();
+    stats = &image->gerbv_stats;
 
     /* set active layer and netstate to point to first default one created */
     state->layer = image->layers.front().get();
@@ -780,18 +775,18 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
      * Start parsing
      */
     DPRINTF("In {}, starting to parse file...", __func__);
-    foundEOF = gerber_parse_file_segment (1, image, state, &image->netlist,
-					  stats, fd, directoryPath);
+    foundEOF = gerber_parse_file_segment (1, image.get(), state, &image->netlist,
+					  stats, &fd, directoryPath);
 
     if (!foundEOF) {
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
-		_("Missing Gerber EOF code in file \"%s\""), fd->filename.c_str());
+		_("Missing Gerber EOF code in file \"%s\""), fd.filename.c_str());
     }
     delete state;
     
     DPRINTF("               ... done parsing Gerber file");
-    gerber_update_any_running_knockout_measurements (image);
-    gerber_calculate_final_justify_effects(image);
+    gerber_update_any_running_knockout_measurements (image.get());
+    gerber_calculate_final_justify_effects(image.get());
 
     return image;
 } /* parse_gerb */
@@ -1016,11 +1011,11 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
 {
     int  op_int;
     gerbv_format_t *format = image->format.get();
-    gerbv_stats_t *stats = image->gerbv_stats.get();
+    gerbv_stats_t *stats = &image->gerbv_stats;
     std::vector<gerbv_error_list_t> &error_list = stats->error_list;
     int c;
 
-    op_int=gerb_fgetint(fd, nullptr);
+    op_int=fd->read_int(nullptr);
 
     /* Emphasize text with new line '\n' in the beginning */
     DPRINTF("\n     Found G{:02} at line {} ({})",
@@ -1046,7 +1041,7 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
     case 4:  /* Ignore Data Block */
 	/* Don't do anything, just read 'til * */
 	do {
-	    c = gerb_fgetc(fd);
+	    c = fd->get();
             if (c == '\r' || c == '\n') {
                 gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
                                    _("Found newline while parsing "
@@ -1084,8 +1079,8 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
 	break;
     case 54: /* Tool prepare */
 	/* XXX Maybe uneccesary??? */
-	if (gerb_fgetc(fd) == 'D') {
-	    int a = gerb_fgetint(fd, nullptr);
+	if (fd->get() == 'D') {
+	    int a = fd->read_int(nullptr);
 	    if ((a >= 0) && (a <= APERTURE_MAX)) {
 		state->curr_aperture = a;
 	    } else { 
@@ -1158,10 +1153,10 @@ parse_D_code(gerb_file_t *fd, gerb_state_t *state,
 		gerbv_image_t *image, long int *line_num_p)
 {
     int a;
-    gerbv_stats_t *stats = image->gerbv_stats.get();
+    gerbv_stats_t *stats = &image->gerbv_stats;
     std::vector<gerbv_error_list_t> &error_list = stats->error_list;
 
-    a = gerb_fgetint(fd, nullptr);
+    a = fd->read_int(nullptr);
     DPRINTF("     Found D{:02} code at line {}", a, *line_num_p);
 
     switch(a) {
@@ -1210,9 +1205,9 @@ static int
 parse_M_code(gerb_file_t *fd, gerbv_image_t *image, long int *line_num_p)
 {
     int op_int;
-    gerbv_stats_t *stats = image->gerbv_stats.get();
+    gerbv_stats_t *stats = &image->gerbv_stats;
     
-    op_int=gerb_fgetint(fd, nullptr);
+    op_int=fd->read_int(nullptr);
     
     switch (op_int) {
     case 0:  /* Program stop */
@@ -1252,8 +1247,8 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     if (state->state->unit == GERBV_UNIT_MM)
     	scale = 25.4;
     
-    op[0] = gerb_fgetc(fd);
-    op[1] = gerb_fgetc(fd);
+    op[0] = fd->get();
+    op[1] = fd->get();
     
     if (op[0] == EOF || op[1] == EOF)
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1262,12 +1257,12 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     switch (A2I(op[0], op[1])){
 
     case A2I('A','B'): /* Aperture Block */
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	if (op[0] == 'D') {
 	    /* %ABD<code>*% — open block definition */
 	    int ap_num = 0;
 	    int c;
-	    while (((c = gerb_fgetc(fd)) != EOF) && (c != '*')) {
+	    while (((c = fd->get()) != EOF) && (c != '*')) {
 		if ((c >= '0') && (c <= '9')) {
 		    ap_num = ap_num * 10 + (c - '0');
 		}
@@ -1313,7 +1308,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    }
 	} else {
 	    /* %AB*% — close block definition */
-	    gerb_ungetc(fd);
+	    fd->unget();
 	    if (state->in_block) {
 		image->aperture[state->block_aperture_num]->block_netlist =
 			std::move(state->block_netlist);
@@ -1327,8 +1322,8 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	 * Directive parameters
 	 */
     case A2I('A','S'): /* Axis Select */
-	op[0] = gerb_fgetc(fd);
-	op[1] = gerb_fgetc(fd);
+	op[0] = fd->get();
+	op[1] = fd->get();
 	state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	
 	if (op[0] == EOF || op[1] == EOF)
@@ -1342,8 +1337,8 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    state->state->axisSelect = GERBV_AXIS_SELECT_NOSELECT;
 	}
 
-	op[0] = gerb_fgetc(fd);
-	op[1] = gerb_fgetc(fd);
+	op[0] = fd->get();
+	op[1] = fd->get();
 	
 	if (op[0] == EOF || op[1] == EOF)
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1360,7 +1355,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     case A2I('F','S'): /* Format Statement */
 	image->format = std::make_unique<gerbv_format_t>();
 	
-	switch (gerb_fgetc(fd)) {
+	switch (fd->get()) {
 	case 'L':
 	    image->format->omit_zeros = GERBV_OMIT_ZEROS_LEADING;
 	    break;
@@ -1377,11 +1372,11 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    *line_num_p, fd->filename.c_str());
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
 		    _("Defaulting to omitting leading zeros"));
-	    gerb_ungetc(fd);
+	    fd->unget();
 	    image->format->omit_zeros = GERBV_OMIT_ZEROS_LEADING;
 	}
 	
-	switch (gerb_fgetc(fd)) {
+	switch (fd->get()) {
 	case 'A':
 	    image->format->coordinate = GERBV_COORDINATE_ABSOLUTE;
 	    break;
@@ -1397,27 +1392,27 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    _("Defaulting to absolute coordinates"));
 	    image->format->coordinate = GERBV_COORDINATE_ABSOLUTE;
 	}
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	while((op[0] != '*')&&(op[0] != EOF)) {
 	    switch (op[0]) {
 	    case 'N':
-		op[0] = static_cast<char>(gerb_fgetc(fd));
+		op[0] = static_cast<char>(fd->get());
 		image->format->lim_seqno = op[0] - '0';
 		break;
 	    case 'G':
-		op[0] = static_cast<char>(gerb_fgetc(fd));
+		op[0] = static_cast<char>(fd->get());
 		image->format->lim_gf = op[0] - '0';
 		break;
 	    case 'D':
-		op[0] = static_cast<char>(gerb_fgetc(fd));
+		op[0] = static_cast<char>(fd->get());
 		image->format->lim_pf = op[0] - '0';
 		break;
 	    case 'M':
-		op[0] = static_cast<char>(gerb_fgetc(fd));
+		op[0] = static_cast<char>(fd->get());
 		image->format->lim_mf = op[0] - '0';
 		break;
 	    case 'X' :
-		op[0] = gerb_fgetc(fd);
+		op[0] = fd->get();
 		if ((op[0] < '0') || (op[0] > '6')) {
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			    _("Illegal format size '%s' "
@@ -1426,7 +1421,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    *line_num_p, fd->filename.c_str());
 		}
 		image->format->x_int = op[0] - '0';
-		op[0] = gerb_fgetc(fd);
+		op[0] = fd->get();
 		if ((op[0] < '0') || (op[0] > '6')) {
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			    _("Illegal format size '%s' "
@@ -1437,7 +1432,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		image->format->x_dec = op[0] - '0';
 		break;
 	    case 'Y':
-		op[0] = gerb_fgetc(fd);
+		op[0] = fd->get();
 		if ((op[0] < '0') || (op[0] > '6')) {
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			    _("Illegal format size '%s' "
@@ -1446,7 +1441,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    *line_num_p, fd->filename.c_str());
 		}
 		image->format->y_int = op[0] - '0';
-		op[0] = gerb_fgetc(fd);
+		op[0] = fd->get();
 		if ((op[0] < '0') || (op[0] > '6')) {
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			    _("Illegal format size '%s' "
@@ -1465,18 +1460,18 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
 			_("Ignoring invalid format statement"));
 	    }
-	    op[0] = gerb_fgetc(fd);
+	    op[0] = fd->get();
 	}
 	break;
     case A2I('M','I'): /* Mirror Image */
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	
 	while ((op[0] != '*')&&(op[0] != EOF)) {
             int readValue=0;
 	    switch (op[0]) {
 	    case 'A' :
-		readValue = gerb_fgetint(fd, nullptr);
+		readValue = fd->read_int(nullptr);
 		if (readValue == 1) {
 		    if (state->state->mirrorState == GERBV_MIRROR_STATE_FLIPB)
 			state->state->mirrorState=GERBV_MIRROR_STATE_FLIPAB;
@@ -1485,7 +1480,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		}
 		break;
 	    case 'B' :
-		readValue = gerb_fgetint(fd, nullptr);
+		readValue = fd->read_int(nullptr);
 		if (readValue == 1) {
 		    if (state->state->mirrorState == GERBV_MIRROR_STATE_FLIPA)
 			state->state->mirrorState=GERBV_MIRROR_STATE_FLIPAB;
@@ -1499,12 +1494,12 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    "at line %ld in file \"%s\""),
 			gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
 	    }
-	    op[0] = gerb_fgetc(fd);
+	    op[0] = fd->get();
 	}
 	break;  
     case A2I('M','O'): /* Mode of Units */
-	op[0] = gerb_fgetc(fd);
-	op[1] = gerb_fgetc(fd);
+	op[0] = fd->get();
+	op[1] = fd->get();
 	
 	if (op[0] == EOF || op[1] == EOF)
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1527,15 +1522,15 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('O','F'): /* Offset */
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	
 	while ((op[0] != '*')&&(op[0] != EOF)) {
 	    switch (op[0]) {
 	    case 'A' :
-		state->state->offsetA = gerb_fgetdouble(fd) / scale;
+		state->state->offsetA = fd->read_double() / scale;
 		break;
 	    case 'B' :
-		state->state->offsetB = gerb_fgetdouble(fd) / scale;
+		state->state->offsetB = fd->read_double() / scale;
 		break;
 	    default :
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1543,12 +1538,12 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    "at line %ld in file \"%s\""),
 			gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
 	    }
-	    op[0] = gerb_fgetc(fd);
+	    op[0] = fd->get();
 	}
 	break;
     case A2I('I','F'): /* Include file */
 	{
-	    std::string includeFilename = gerb_fgetstring(fd, '*');
+	    std::string includeFilename = fd->get_string('*');
 	    
 	    if (!includeFilename.empty()) {
 		std::string fullPath;
@@ -1558,12 +1553,9 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    fullPath = includeFilename;
 		}
 		if (levelOfRecursion < 10) {
-		    gerb_file_t *includefd = nullptr;
-		    
-		    includefd = gerb_fopen(fullPath.c_str());
+		    std::unique_ptr<gerb_file_t> includefd = gerb_fopen(fullPath.c_str());
 		    if (includefd) {
-			gerber_parse_file_segment (levelOfRecursion + 1, image, state, curr_net_list, stats, includefd, directoryPath);
-			gerb_fclose(includefd);
+			gerber_parse_file_segment (levelOfRecursion + 1, image, state, curr_net_list, stats, includefd.get(), directoryPath);
 		    } else {
 			gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 				_("Included file \"%s\" cannot be found "
@@ -1580,15 +1572,15 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('I','O'): /* Image offset */
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	
 	while ((op[0] != '*')&&(op[0] != EOF)) {
 	    switch (op[0]) {
 	    case 'A' :
-		image->info.offsetA = gerb_fgetdouble(fd) / scale;
+		image->info.offsetA = fd->read_double() / scale;
 		break;
 	    case 'B' :
-		image->info.offsetB = gerb_fgetdouble(fd) / scale;
+		image->info.offsetB = fd->read_double() / scale;
 		break;
 	    default :
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1596,19 +1588,19 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    "at line %ld in file \"%s\""),
 			gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
 	    }
-	    op[0] = gerb_fgetc(fd);
+	    op[0] = fd->get();
 	}
 	break;
     case A2I('S','F'): /* Scale Factor */
      state->state = gerbv_image_return_new_netstate (image->states, state->state);
-	if (gerb_fgetc(fd) == 'A')
-	    state->state->scaleA = gerb_fgetdouble(fd);
+	if (fd->get() == 'A')
+	    state->state->scaleA = fd->read_double();
 	else 
-	    gerb_ungetc(fd);
-	if (gerb_fgetc(fd) == 'B')
-	    state->state->scaleB = gerb_fgetdouble(fd);
+	    fd->unget();
+	if (fd->get() == 'B')
+	    state->state->scaleB = fd->read_double();
 	else 
-	    gerb_ungetc(fd);
+	    fd->unget();
 	break;
     case A2I('I','C'): /* Input Code */
 	/* Thanks to Stephen Adam for providing this information. As he writes:
@@ -1616,8 +1608,8 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	 * read the gerber file to see how it's encoded, then
 	 * how can you read it?
 	 */
-	op[0] = gerb_fgetc(fd);
-	op[1] = gerb_fgetc(fd);
+	op[0] = fd->get();
+	op[1] = fd->get();
 	
 	if (op[0] == EOF || op[1] == EOF)
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1650,7 +1642,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	
 	/* Image parameters */
     case A2I('I','J'): /* Image Justify */
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	image->info.imageJustifyTypeA = GERBV_JUSTIFY_LOWERLEFT;
 	image->info.imageJustifyTypeB = GERBV_JUSTIFY_LOWERLEFT;
 	image->info.imageJustifyOffsetA = 0.0;
@@ -1658,25 +1650,25 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	while ((op[0] != '*')&&(op[0] != EOF)) {
 	    switch (op[0]) {
 	    case 'A' :
-	    	op[0] = gerb_fgetc(fd);
+	    	op[0] = fd->get();
 	    	if (op[0] == 'C') {
 		    image->info.imageJustifyTypeA = GERBV_JUSTIFY_CENTERJUSTIFY;
 	    	} else if (op[0] == 'L') {
 		    image->info.imageJustifyTypeA = GERBV_JUSTIFY_LOWERLEFT;
 	    	} else {
-		    gerb_ungetc (fd);
-		    image->info.imageJustifyOffsetA = gerb_fgetdouble(fd) / scale;
+		    fd->unget();
+		    image->info.imageJustifyOffsetA = fd->read_double() / scale;
 	    	}
 		break;
 	    case 'B' :
-		op[0] = gerb_fgetc(fd);
+		op[0] = fd->get();
 	    	if (op[0] == 'C') {
 		    image->info.imageJustifyTypeB = GERBV_JUSTIFY_CENTERJUSTIFY;
 	    	} else if (op[0] == 'L') {
 		    image->info.imageJustifyTypeB = GERBV_JUSTIFY_LOWERLEFT;
 	    	} else {
-		    gerb_ungetc (fd);
-		    image->info.imageJustifyOffsetB = gerb_fgetdouble(fd) / scale;
+		    fd->unget();
+		    image->info.imageJustifyOffsetB = fd->read_double() / scale;
 	    	}
 		break;
 	    default :
@@ -1685,16 +1677,16 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    "at line %ld in file \"%s\""),
 			gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
 	    }
-	    op[0] = gerb_fgetc(fd);
+	    op[0] = fd->get();
 	}
 	break;
     case A2I('I','N'): /* Image Name */
-	image->info.name = gerb_fgetstring(fd, '*');
+	image->info.name = fd->get_string('*');
 	break;
     case A2I('I','P'): /* Image Polarity */
 	
 	for (ano = 0; ano < 3; ano++) {
-	    op[0] = gerb_fgetc(fd);
+	    op[0] = fd->get();
 	    if (op[0] == EOF) {
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unexpected EOF while reading image polarity (IP) "
@@ -1716,7 +1708,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('I','R'): /* Image Rotation */
-	tmp = gerb_fgetint(fd, nullptr) % 360;
+	tmp = fd->read_int(nullptr) % 360;
 	if (tmp == 0)
 	    image->info.imageRotation = 0.0;
 	else if (tmp == 90)
@@ -1733,7 +1725,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('P','F'): /* Plotter Film */
-	image->info.plotterFilm = gerb_fgetstring(fd, '*');
+	image->info.plotterFilm = fd->get_string('*');
 	break;
 	
 	/* Aperture parameters */
@@ -1789,11 +1781,11 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	/* Layer */
     case A2I('L','N'): /* Layer Name */
 	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
-	state->layer->name = gerb_fgetstring(fd, '*');
+	state->layer->name = fd->get_string('*');
 	break;
     case A2I('L','P'): /* Layer Polarity */
 	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
-	switch (gerb_fgetc(fd)) {
+	switch (fd->get()) {
 	case 'D': /* Dark Polarity (default) */
 	    state->layer->polarity = GERBV_POLARITY_DARK;
 	    break;
@@ -1809,24 +1801,24 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
     case A2I('L','R'): /* Load Rotation */
 	state->state = gerbv_image_return_new_netstate(image->states, state->state);
-	state->state->rotation = DEG2RAD(gerb_fgetdouble(fd));
+	state->state->rotation = DEG2RAD(fd->read_double());
 	break;
     case A2I('L','S'): /* Load Scaling */
 	state->state = gerbv_image_return_new_netstate(image->states, state->state);
-	state->state->scaleA = gerb_fgetdouble(fd);
+	state->state->scaleA = fd->read_double();
 	state->state->scaleB = state->state->scaleA;
   break;
     case A2I('L','M'): /* Load Mirroring */
 	state->state = gerbv_image_return_new_netstate(image->states, state->state);
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	if (op[0] == 'N') {
 	    state->state->mirrorState = GERBV_MIRROR_STATE_NOMIRROR;
 	} else if (op[0] == 'X') {
-	    op[1] = gerb_fgetc(fd);
+	    op[1] = fd->get();
 	    if (op[1] == 'Y') {
 		state->state->mirrorState = GERBV_MIRROR_STATE_FLIPAB;
 	    } else {
-		gerb_ungetc(fd);
+		fd->unget();
 		state->state->mirrorState = GERBV_MIRROR_STATE_FLIPA;
 	    }
 	} else if (op[0] == 'Y') {
@@ -1843,7 +1835,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
         gerber_update_any_running_knockout_measurements (image);
         /* reset any previous knockout measurements */
         knockoutMeasure = false;
-        op[0] = gerb_fgetc(fd);
+        op[0] = fd->get();
 	if (op[0] == '*') { /* Disable previous SR parameters */
 	    state->layer->knockout.type = GERBV_KNOCKOUT_TYPE_NOKNOCKOUT;
 	    break;
@@ -1863,28 +1855,28 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	state->layer->knockout.height = 0.0;
 	state->layer->knockout.border = 0.0;
 	state->layer->knockout.firstInstance = true;
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	while ((op[0] != '*')&&(op[0] != EOF)) { 
 	    switch (op[0]) {
 	    case 'X':
 	        state->layer->knockout.type = GERBV_KNOCKOUT_TYPE_FIXEDKNOCK;
-		state->layer->knockout.lowerLeftX = gerb_fgetdouble(fd) / scale;
+		state->layer->knockout.lowerLeftX = fd->read_double() / scale;
 		break;
 	    case 'Y':
 	        state->layer->knockout.type = GERBV_KNOCKOUT_TYPE_FIXEDKNOCK;
-		state->layer->knockout.lowerLeftY = gerb_fgetdouble(fd) / scale;
+		state->layer->knockout.lowerLeftY = fd->read_double() / scale;
 		break;
 	    case 'I':
 	        state->layer->knockout.type = GERBV_KNOCKOUT_TYPE_FIXEDKNOCK;
-		state->layer->knockout.width = gerb_fgetdouble(fd) / scale;
+		state->layer->knockout.width = fd->read_double() / scale;
 		break;
 	    case 'J':
 	        state->layer->knockout.type = GERBV_KNOCKOUT_TYPE_FIXEDKNOCK;
-		state->layer->knockout.height = gerb_fgetdouble(fd) / scale;
+		state->layer->knockout.height = fd->read_double() / scale;
 		break;
 	    case 'K':
 	        state->layer->knockout.type = GERBV_KNOCKOUT_TYPE_BORDER;
-	        state->layer->knockout.border = gerb_fgetdouble(fd) / scale;
+	        state->layer->knockout.border = fd->read_double() / scale;
 	        /* this is a bordered knockout, so we need to start measuring the
 	           size of a square bordering all future components */
 	        knockoutMeasure = true;
@@ -1900,13 +1892,13 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    "at line %ld in file \"%s\""),
 			*line_num_p, fd->filename.c_str());
 	    }
-	    op[0] = gerb_fgetc(fd);
+	    op[0] = fd->get();
 	}
 	break;
     case A2I('S','R'): /* Step and Repeat */
         /* start by generating a new layer (duplicating previous layer settings */
         state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
-	op[0] = gerb_fgetc(fd);
+	op[0] = fd->get();
 	if (op[0] == '*') { /* Disable previous SR parameters */
 	    state->layer->stepAndRepeat.X = 1;
 	    state->layer->stepAndRepeat.Y = 1;
@@ -1917,16 +1909,16 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	while ((op[0] != '*')&&(op[0] != EOF)) {
 	    switch (op[0]) {
 	    case 'X':
-		state->layer->stepAndRepeat.X = gerb_fgetint(fd, nullptr);
+		state->layer->stepAndRepeat.X = fd->read_int(nullptr);
 		break;
 	    case 'Y':
-		state->layer->stepAndRepeat.Y = gerb_fgetint(fd, nullptr);
+		state->layer->stepAndRepeat.Y = fd->read_int(nullptr);
 		break;
 	    case 'I':
-		state->layer->stepAndRepeat.dist_X = gerb_fgetdouble(fd) / scale;
+		state->layer->stepAndRepeat.dist_X = fd->read_double() / scale;
 		break;
 	    case 'J':
-		state->layer->stepAndRepeat.dist_Y = gerb_fgetdouble(fd) / scale;
+		state->layer->stepAndRepeat.dist_Y = fd->read_double() / scale;
 		break;
 	    default:
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1945,15 +1937,15 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    if(state->layer->stepAndRepeat.Y == 0)
 		state->layer->stepAndRepeat.Y = 1;
 	    
-	    op[0] = gerb_fgetc(fd);
+	    op[0] = fd->get();
 	}
 	break;
 	/* is this an actual RS274X command??  It isn't explainined in the spec... */
     case A2I('R','O'):
 	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	
-	state->layer->rotation = DEG2RAD(gerb_fgetdouble(fd));
-	op[0] = gerb_fgetc(fd);
+	state->layer->rotation = DEG2RAD(fd->read_double());
+	op[0] = fd->get();
 	if (op[0] != '*') {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Error in layer rotation command "
@@ -1982,9 +1974,9 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 
     // make sure we read until the trailing * character
     // first, backspace once in case we already read the trailing *
-    gerb_ungetc(fd);
+    fd->unget();
     do {
-    	tmp = gerb_fgetc(fd);
+    	tmp = fd->get();
     } while (tmp != EOF && tmp != '*');
 
     return;
@@ -2315,10 +2307,10 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     std::string ad;
     std::string_view token;
     std::string_view rest;
-    std::vector<gerbv_error_list_t> &error_list = image->gerbv_stats->error_list;
+    std::vector<gerbv_error_list_t> &error_list = image->gerbv_stats.error_list;
     double tempHolder;
     
-    if (gerb_fgetc(fd) != 'D') {
+    if (fd->get() != 'D') {
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Found AD code with no following 'D' "
 		    "at line %ld in file \"%s\""),
@@ -2329,12 +2321,12 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     /*
      * Get aperture no
      */
-    ano = gerb_fgetint(fd, nullptr);
+    ano = fd->read_int(nullptr);
     
     /*
      * Read in the whole aperture defintion and tokenize it
      */
-    ad = gerb_fgetstring(fd, '*');
+    ad = fd->get_string('*');
 
     if (ad.empty()) {
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -2449,7 +2441,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     
     aperture->nuf_parameters = i;
     
-    gerb_ungetc(fd);
+    fd->unget();
 
     if (aperture->type == GERBV_APTYPE_MACRO) {
 	DPRINTF("Simplifying aperture {} using aperture macro \"{}\"", ano,

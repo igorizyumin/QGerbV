@@ -122,38 +122,37 @@ int exportProject(gerbv_project_t *project, Type type,
             return 1;
         }
 
-        gerbv_image_t *exportImage = project->file[0]->image->duplicate_image(&kIdentityTransform);
+        std::unique_ptr<gerbv_image_t> exportImage(project->file[0]->image->duplicate_image(&kIdentityTransform));
         for (int i = project->last_loaded; i > 0; i--) {
             if (project->file[i]) {
-                project->file[i]->image->copy_image(&kIdentityTransform, exportImage);
+                project->file[i]->image->copy_image(&kIdentityTransform, exportImage.get());
             }
         }
 
         switch (type) {
         case Type::Rs274x:
             gerbv_export_rs274x_file_from_image(
-                fileNameUtf8.constData(), exportImage,
+                fileNameUtf8.constData(), exportImage.get(),
                 &project->file[0]->transform);
             break;
         case Type::Drill:
             gerbv_export_drill_file_from_image(
-                fileNameUtf8.constData(), exportImage,
+                fileNameUtf8.constData(), exportImage.get(),
                 &project->file[0]->transform);
             break;
         case Type::IdRill:
             gerbv_export_isel_drill_file_from_image(
-                fileNameUtf8.constData(), exportImage,
+                fileNameUtf8.constData(), exportImage.get(),
                 &project->file[0]->transform);
             break;
         case Type::Dxf:
             gerbv_export_dxf_file_from_image(
-                fileNameUtf8.constData(), exportImage,
+                fileNameUtf8.constData(), exportImage.get(),
                 &project->file[0]->transform);
             break;
         default:
             break;
         }
-        gerbv_destroy_image(exportImage);
     }
     return 0;
 }

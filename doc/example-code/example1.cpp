@@ -35,7 +35,7 @@
 int
 main() {
 	/* create a top level libgerbv structure */
-	gerbv_project_t *mainProject = gerbv_create_project();
+	std::unique_ptr<gerbv_project_t> mainProject = gerbv_create_project();
 
 	/* parse a Gerber file and store it in the gerbv_project_t struct */
 	mainProject->open_layer_from_filename("example1-input.gbx");
@@ -43,7 +43,6 @@ main() {
 	/* make sure we parsed the file */
 	if (mainProject->file.empty() || mainProject->file[0] == nullptr) {
 		std::println(stderr, "There was an error parsing the file.");
-		gerbv_destroy_project(mainProject);
 		return 1;
 	}
 		
@@ -52,7 +51,5 @@ main() {
 	gerbv_export_rs274x_file_from_image("example1-output.gbx",
 			mainProject->file[0]->image.get(), nullptr);
 
-	/* destroy the top-level structure and free all memory */
-	gerbv_destroy_project(mainProject);
 	return 0;
 }

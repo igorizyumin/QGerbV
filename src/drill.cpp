@@ -242,7 +242,7 @@ static gerbv_HID_Attribute drill_attribute_list[] = {
 };
 
 void
-drill_attribute_merge (gerbv_HID_Attribute *dest, int ndest, gerbv_HID_Attribute *src, int nsrc)
+drill_attribute_merge (gerbv_HID_Attribute *dest, int ndest, const gerbv_HID_Attribute *src, int nsrc)
 {
     int i, j;
 
@@ -286,7 +286,7 @@ drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state)
     double r;
 
     /* Add one to drill stats  for the current tool */
-    drill_stats_increment_drill_counter(image->drill_stats->drill_list,
+    drill_stats_increment_drill_counter(image->drill_stats.drill_list,
 	    state->current_tool);
 
     image->netlist.emplace_back();
@@ -638,11 +638,10 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
 }
 
 /* -------------------------------------------------------------- */
-gerbv_image_t *
-parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int reload)
+std::unique_ptr<gerbv_image_t>
+parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list, int reload)
 {
     drill_state_t *state = nullptr;
-    gerbv_image_t *image = nullptr;
     gerbv_net_t *curr_net = nullptr;
     gerbv_HID_Attribute *hid_attrs;
     int read;
@@ -661,16 +660,11 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
     /* Create new image for this layer */
     DPRINTF("In parse_drillfile, about to create image for this layer");
 
-    image = gerbv_create_image(image, "Excellon Drill File");
-    if (image == nullptr) {
-	GERB_FATAL_ERROR("malloc image failed in %s()", __FUNCTION__);
-    }
+    std::unique_ptr<gerbv_image_t> image = gerbv_create_image("Excellon Drill File");
 
-    if (reload && attr_list != nullptr) {
+    if (reload && !attr_list.empty()) {
 	/* Copy the caller's attribute list over the defaults. */
-	image->info.attr_list = gerbv_attribute_dup(
-		std::span<const gerbv_HID_Attribute>(attr_list,
-			static_cast<size_t>(n_attr)));
+	image->info.attr_list = gerbv_attribute_dup(attr_list);
 
     } else {
 	/* Copy in the default attribute list for drill files.  We make a
@@ -682,26 +676,16 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	/* now merge any project attributes */
 	drill_attribute_merge (image->info.attr_list.data(),
 			static_cast<int>(image->info.attr_list.size()),
-			 attr_list, n_attr);
+			 attr_list.data(), static_cast<int>(attr_list.size()));
     }
     
     image->layertype = GERBV_LAYERTYPE_DRILL;
-    stats = gerbv_drill_stats_new();
-    if (stats == nullptr) {
-	GERB_FATAL_ERROR("malloc stats failed in %s()", __FUNCTION__);
-    }
-    image->drill_stats.reset(stats);
+    stats = &image->drill_stats;
 
     /* Create local state variable to track photoplotter state */
     state = new_state();
-    if (state == nullptr) {
-	GERB_FATAL_ERROR("malloc state failed in %s()", __FUNCTION__);
-    }
 
     image->format = std::make_unique<gerbv_format_t>();
-    if (image->format == nullptr) {
-	GERB_FATAL_ERROR("malloc format failed in %s()", __FUNCTION__);
-    }
 
     image->format->omit_zeros = GERBV_OMIT_ZEROS_UNSPECIFIED;
 
@@ -732,21 +716,21 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
     }
 
     DPRINTF("{}():  Starting parsing of drill file \"{}\"",
-		__FUNCTION__, fd->filename.c_str());
+		__FUNCTION__, fd.filename.c_str());
 
-    while (!parsing_done && (read = gerb_fgetc(fd)) != EOF) {
+    while (!parsing_done && (read = fd.get()) != EOF) {
 
 	switch (static_cast<char>(read)) {
 
 	case ';' :
 	    /* Comment found. Eat rest of line */
-	    if (drill_parse_header_is_metric_comment(fd, state, image, file_line)) {
+	    if (drill_parse_header_is_metric_comment(&fd, state, image.get(), file_line)) {
 		break;
 	    }
-	    tmps = get_line(fd);
+	    tmps = get_line(&fd);
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 		    _("Comment \"%s\" at line %u in file \"%s\""),
-		    tmps.c_str(), file_line, fd->filename.c_str());
+		    tmps.c_str(), file_line, fd.filename.c_str());
 	    DPRINTF("    Comment with ';' \"{}\" at line {}",
 		    tmps.c_str(), file_line);
 	    break;
@@ -755,25 +739,25 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    /* ATC,ON/OFF — automatic tool change.  Machine-only command
 	     * found in Zuken CR-8000 Excellon output.  Silently ignored,
 	     * similar to DETECT,ON/OFF.  See issue #93. */
-	    gerb_ungetc(fd);
-	    tmps = get_line(fd);
+	    fd.unget();
+	    tmps = get_line(&fd);
 	    if (tmps == "ATC,ON" ||
 		tmps == "ATC,OFF") {
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Ignoring ATC command \"%s\" "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 	    } else {
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Undefined code \"%s\" "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 	    }
 	    break;
 
 	case 'D' :
-	    gerb_ungetc (fd);
-	    tmps = get_line (fd);
+	    fd.unget();
+	    tmps = get_line (&fd);
 	    if (tmps == "DETECT,ON" ||
 		tmps == "DETECT,OFF") {
 		const char *tmps3;
@@ -794,13 +778,13 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unrecognised string \"%s\" in header "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 	    }
 	    break;
 
 	case 'F' :
-	    gerb_ungetc (fd);
-	    tmps = get_line (fd);
+	    fd.unget();
+	    tmps = get_line (&fd);
 
 	    /* Silently ignore FMAT,2.  Not sure what others are allowed */
 	    if (tmps == "FMAT,2") {
@@ -812,9 +796,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			GERBV_MESSAGE_ERROR, -1,
 			_("File in unsupported format 1 "
 			    "at line %u in file \"%s\""),
-			file_line, fd->filename.c_str());
-
-		gerbv_destroy_image(image);
+			file_line, fd.filename.c_str());
 
 		return nullptr;
 	    }
@@ -823,7 +805,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unrecognised string \"%s\" in header "
 				    "at line %u in file \"%s\""),
-			    tmps.c_str(), file_line, fd->filename.c_str());
+			    tmps.c_str(), file_line, fd.filename.c_str());
 
 	    break;
 
@@ -831,7 +813,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    /* Most G codes aren't used, for now */
 	    drill_g_code_t  g_code;
 
-	    switch (g_code = drill_parse_G_code(fd, image, file_line)) {
+	    switch (g_code = drill_parse_G_code(&fd, image.get(), file_line)) {
 
 	    case DRILL_G_DRILL :
 		/* Drill mode - reset routing state */
@@ -857,15 +839,15 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		gerbv_render_size_t *bbox;
 		double r;
 
-		if (EOF == (read = gerb_fgetc(fd))) {
+		if (EOF == (read = fd.get())) {
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unexpected EOF found in file \"%s\""),
-			    fd->filename.c_str());
+			    fd.filename.c_str());
 		    break;
 		}
 
-		drill_parse_coordinate(fd, read, image, state, file_line);
+		drill_parse_coordinate(&fd, read, image.get(), state, file_line);
 
 		if (curr_net == nullptr)
 		    break;	/* slot before any net exists: nothing to modify */
@@ -902,17 +884,17 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		double prev_x = state->curr_x;
 		double prev_y = state->curr_y;
 
-		if (EOF == (read = gerb_fgetc(fd))) {
+		if (EOF == (read = fd.get())) {
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unexpected EOF found in file \"%s\""),
-			    fd->filename.c_str());
+			    fd.filename.c_str());
 		    break;
 		}
 
-		drill_parse_coordinate(fd, read, image, state, file_line);
+		drill_parse_coordinate(&fd, read, image.get(), state, file_line);
 
-		curr_net = drill_add_route_segment(image, state,
+		curr_net = drill_add_route_segment(image.get(), state,
 			prev_x, prev_y);
 		break;
 	    }
@@ -922,19 +904,19 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		double circ_start_x = state->curr_x;
 		double circ_start_y = state->curr_y;
 
-                if (EOF == (read = gerb_fgetc(fd))) {
+                if (EOF == (read = fd.get())) {
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unexpected EOF found in file \"%s\""),
-			    fd->filename.c_str());
+			    fd.filename.c_str());
 		    break;
 		}
 
 		/* Parse center coordinates */
-		drill_parse_coordinate(fd, read, image, state, file_line);
+		drill_parse_coordinate(&fd, read, image.get(), state, file_line);
 
 		/* curr_x/y now holds the center; start is on the circle */
-		curr_net = drill_add_circle_segment(image, state, stats,
+		curr_net = drill_add_circle_segment(image.get(), state, stats,
 			circ_start_x, circ_start_y,
 			state->curr_x, state->curr_y,
 			g_code == DRILL_G_ROUTCIRCLE);
@@ -955,27 +937,27 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		break;
 
 	    case DRILL_G_ZEROSET :
-		if (EOF == (read = gerb_fgetc(fd))) {
+		if (EOF == (read = fd.get())) {
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unexpected EOF found in file \"%s\""),
-			    fd->filename.c_str());
+			    fd.filename.c_str());
 		    break;
 		}
 
-		drill_parse_coordinate(fd, static_cast<char>(read), image,
+		drill_parse_coordinate(&fd, static_cast<char>(read), image.get(),
 			state, file_line);
 		state->origin_x = state->curr_x;
 		state->origin_y = state->curr_y;
 		break;
 
 	    case DRILL_G_UNKNOWN:
-		tmps = get_line(fd);
+		tmps = get_line(&fd);
 		gerbv_stats_printf(stats->error_list,
 			GERBV_MESSAGE_ERROR, -1,
 			_("Unrecognized string \"%s\" found "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 		break;
 
 	    case DRILL_G_OVERRIDETOOLSPEED:        /* G07 */
@@ -996,22 +978,22 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    case DRILL_G_PACKDIP:                  /* G82 */
 	    case DRILL_G_PACK8PINL:                /* G83 */
 	    case DRILL_G_CIRLE:                    /* G84 */
-		eat_line(fd);
+		eat_line(&fd);
 		gerbv_stats_printf(stats->error_list,
 			GERBV_MESSAGE_NOTE, -1,
 			_("Ignoring machine-only G%02d (%s) "
 			    "at line %u in file \"%s\""),
 			g_code, _(drill_g_code_name(g_code)),
-			file_line, fd->filename.c_str());
+			file_line, fd.filename.c_str());
 		break;
 
 	    default:
-		eat_line(fd);
+		eat_line(&fd);
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unsupported G%02d (%s) code "
 			    "at line %u in file \"%s\""),
 			g_code, drill_g_code_name(g_code),
-			file_line, fd->filename.c_str());
+			file_line, fd.filename.c_str());
 		break;
 	    }
 
@@ -1019,29 +1001,29 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	}
 
 	case 'I':
-	    gerb_ungetc(fd); /* To compare full string in function or
+	    fd.unget(); /* To compare full string in function or
 				report full string  */
-	    if (drill_parse_header_is_inch(fd, state, image, file_line)) {
+	    if (drill_parse_header_is_inch(&fd, state, image.get(), file_line)) {
 		break;
 	    }
 
-	    if (drill_parse_header_is_ici(fd, state, image, file_line)) {
+	    if (drill_parse_header_is_ici(&fd, state, image.get(), file_line)) {
 		break;
 	    }
 
-	    tmps = get_line(fd);
+	    tmps = get_line(&fd);
 	    gerbv_stats_printf(stats->error_list,
 		    GERBV_MESSAGE_ERROR, -1,
 		    _("Unrecognized string \"%s\" found "
 			"at line %u in file \"%s\""),
-		    tmps.c_str(), file_line, fd->filename.c_str());
+		    tmps.c_str(), file_line, fd.filename.c_str());
 
 	    break;
 
 	case 'M': {
 	    int m_code;
 
-	    switch (m_code = drill_parse_M_code(fd, state, image, file_line)) {
+	    switch (m_code = drill_parse_M_code(&fd, state, image.get(), file_line)) {
 	    case DRILL_M_HEADER :
 		state->curr_section = DRILL_HEADER;
 		break;
@@ -1063,11 +1045,11 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 				"but no leading/trailing zero "
 				"handling specified "
 				"at line %u in file \"%s\""),
-			    file_line, fd->filename.c_str());
+			    file_line, fd.filename.c_str());
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_WARNING, -1,
 			    _("Assuming leading zeros in file \"%s\""),
-			    fd->filename.c_str());
+			    fd.filename.c_str());
 		    image->format->omit_zeros = GERBV_OMIT_ZEROS_LEADING;
 		}
 		break;
@@ -1081,13 +1063,13 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			    _("M71 code found but no METRIC "
 				"specification in header "
 				"at line %u in file \"%s\""),
-			    file_line, fd->filename.c_str());
+			    file_line, fd.filename.c_str());
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_WARNING, -1,
 			    _("Assuming all tool sizes are MM in file \"%s\""),
-			    fd->filename.c_str());
+			    fd.filename.c_str());
 
-		    stats = image->drill_stats.get();
+		    stats = &image->drill_stats;
 		    for (int tool_num = TOOL_MIN; tool_num < TOOL_MAX;
 			    tool_num++) {
 			if (image->aperture[tool_num]) {
@@ -1124,19 +1106,19 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		break;
 	    case DRILL_M_CANNEDTEXTX :
 	    case DRILL_M_CANNEDTEXTY :
-		tmps = get_line(fd);
+		tmps = get_line(&fd);
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Canned text \"%s\" "
 			    "at line %u in drill file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 		break;
 	    case DRILL_M_MESSAGELONG :
 	    case DRILL_M_MESSAGE :
-		tmps = get_line(fd);
+		tmps = get_line(&fd);
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Message \"%s\" embedded "
 			    "at line %u in drill file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 		break;
 	    case DRILL_M_PATTERN:    /* M25 — begin pattern recording */
 		state->in_pattern = true;
@@ -1152,17 +1134,17 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		int c, saved_tool;
 
 		/* Parse X/Y offsets (same format as R-code step) */
-		c = gerb_fgetc(fd);
+		c = fd.get();
 		if (c == 'X') {
-		    offset_x = read_double(fd, state->number_format,
+		    offset_x = read_double(&fd, state->number_format,
 			    image->format->omit_zeros, state->decimals);
-		    c = gerb_fgetc(fd);
+		    c = fd.get();
 		}
 		if (c == 'Y') {
-		    offset_y = read_double(fd, state->number_format,
+		    offset_y = read_double(&fd, state->number_format,
 			    image->format->omit_zeros, state->decimals);
 		} else {
-		    gerb_ungetc(fd);
+		    fd.unget();
 		}
 
 		/* Replay buffered drills at offset */
@@ -1178,11 +1160,11 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			state->curr_y = e->y + offset_y;
 
 			if (e->is_route) {
-			    curr_net = drill_add_route_segment(image, state,
+			    curr_net = drill_add_route_segment(image.get(), state,
 				    e->prev_x + offset_x,
 				    e->prev_y + offset_y);
 			} else {
-			    curr_net = drill_add_drill_hole(image, state);
+			    curr_net = drill_add_drill_hole(image.get(), state);
 			}
 		    }
 
@@ -1217,7 +1199,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
 	    case DRILL_M_END :
 		/* M00 has optional arguments */
-		eat_line(fd);
+		eat_line(&fd);
 		/* M00 ends the program the same way as M30 */
 		[[fallthrough]];
 
@@ -1226,19 +1208,19 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		break;
 
 	    case DRILL_M_UNKNOWN:
-		gerb_ungetc(fd); /* To compare full string in function or
+		fd.unget(); /* To compare full string in function or
 				    report full string  */
-		if (drill_parse_header_is_metric(fd, state, image, file_line)) {
+		if (drill_parse_header_is_metric(&fd, state, image.get(), file_line)) {
 		    break;
 		}
 
 		stats->M_unknown++;
-		tmps = get_line(fd);
+		tmps = get_line(&fd);
 		gerbv_stats_printf(stats->error_list,
 			GERBV_MESSAGE_ERROR, -1,
 			_("Unrecognized string \"%s\" found "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 
 		break;
 
@@ -1252,13 +1234,13 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    case DRILL_M_REFSCALINGEND:                   /* M61 */
 	    case DRILL_M_PECKDRILLING:                    /* M62 */
 	    case DRILL_M_PECKDRILLINGEND:                 /* M63 */
-		eat_line(fd);
+		eat_line(&fd);
 		gerbv_stats_printf(stats->error_list,
 			GERBV_MESSAGE_NOTE, -1,
 			_("Ignoring machine-only M%02d (%s) "
 			    "at line %u in file \"%s\""),
 			m_code, _(drill_m_code_name(static_cast<drill_m_code_t>(m_code))),
-			file_line, fd->filename.c_str());
+			file_line, fd.filename.c_str());
 		break;
 
 	    default:
@@ -1267,7 +1249,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			_("Unsupported M%02d (%s) code found "
 			    "at line %u in file \"%s\""),
 			m_code, _(drill_m_code_name(static_cast<drill_m_code_t>(m_code))),
-			file_line, fd->filename.c_str());
+			file_line, fd.filename.c_str());
 		break;
 	    } /* switch(m_code) */
 
@@ -1280,7 +1262,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Not allowed 'R' code in the header "
 			    "at line %u in file \"%s\""),
-			file_line, fd->filename.c_str());
+			file_line, fd.filename.c_str());
 	    } else {
 	      double start_x, start_y;
 	      double step_x, step_y;
@@ -1303,25 +1285,25 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	      start_y = state->curr_y;
 
 	      /* figure out how many repeats there are */
-	      c = gerb_fgetc (fd);
+	      c = fd.get();
 	      rcnt = 0;
 	      while ( '0' <= c && c <= '9') {
 		rcnt = 10*rcnt + (c - '0');
-		c = gerb_fgetc (fd);
+		c = fd.get();
 	      }
 	      DPRINTF("working on R code (repeat) with a number of reps equal to {}", rcnt);
 
 	      step_x = 0.0;
 	      if (c == 'X') {
-		step_x = read_double(fd, state->number_format, image->format->omit_zeros, state->decimals);
-		c = gerb_fgetc (fd);
+		step_x = read_double(&fd, state->number_format, image->format->omit_zeros, state->decimals);
+		c = fd.get();
 	      }
 
 	      step_y = 0.0;
 	      if( c == 'Y') {
-		  step_y = read_double(fd, state->number_format, image->format->omit_zeros, state->decimals);
+		  step_y = read_double(&fd, state->number_format, image->format->omit_zeros, state->decimals);
 	      } else {
-		gerb_ungetc (fd);
+		fd.unget();
 	      }
 	      
 	      DPRINTF("Getting ready to repeat the drill {} times with delta_x = {:.6g}, delta_y = {:.6g}", rcnt, step_x, step_y);
@@ -1331,7 +1313,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		state->curr_x = start_x + c*step_x;
 		state->curr_y = start_y + c*step_y;
 		DPRINTF("    Repeat #{} - new location is ({:.6g}, {:.6g})", c, state->curr_x, state->curr_y);
-		curr_net = drill_add_drill_hole (image, state);
+		curr_net = drill_add_drill_hole (image.get(), state);
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
 			state->curr_x, state->curr_y,
@@ -1348,25 +1330,25 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 		    _("Ignoring setting spindle speed "
 			"at line %u in drill file \"%s\""),
-		    file_line, fd->filename.c_str());
-	    eat_line(fd);
+		    file_line, fd.filename.c_str());
+	    eat_line(&fd);
 	    break;
 	case 'T':
-	    drill_parse_T_code(fd, state, image, file_line);
+	    drill_parse_T_code(&fd, state, image.get(), file_line);
 	    state->route_mode = DRILL_G_DRILL;
 	    state->tool_down = false;
 	    state->delta_cp_x = 0;
 	    state->delta_cp_y = 0;
 	    break;
 	case 'V' :
-	    gerb_ungetc (fd);
-	    tmps = get_line (fd);
+	    fd.unget();
+	    tmps = get_line (&fd);
 	    /* Silently ignore VER,1.  Not sure what others are allowed */
 	    if (tmps != "VER,1") {
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Undefined string \"%s\" in header "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 	    }
 	    break;
 
@@ -1376,7 +1358,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    double prev_y = state->curr_y;
 
 	    /* Parse the coordinate(s) */
-	    drill_parse_coordinate(fd, read, image, state, file_line);
+	    drill_parse_coordinate(&fd, read, image.get(), state, file_line);
 
 	    if ((state->route_mode == DRILL_G_ROUT ||
 		 state->route_mode == DRILL_G_LINEARMOVE ||
@@ -1392,7 +1374,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    if ((state->route_mode == DRILL_G_CWMOVE ||
 		 state->route_mode == DRILL_G_CCWMOVE) && state->tool_down) {
 		/* Arc routing mode, tool down: create arc segment */
-		curr_net = drill_add_arc_segment(image, state, stats,
+		curr_net = drill_add_arc_segment(image.get(), state, stats,
 			prev_x, prev_y);
 		state->delta_cp_x = 0;
 		state->delta_cp_y = 0;
@@ -1400,7 +1382,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    } else if ((state->route_mode == DRILL_G_LINEARMOVE ||
 		 state->route_mode == DRILL_G_ROUT) && state->tool_down) {
 		/* Routing mode, tool down: create line segment */
-		curr_net = drill_add_route_segment(image, state,
+		curr_net = drill_add_route_segment(image.get(), state,
 			prev_x, prev_y);
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
@@ -1411,7 +1393,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		}
 	    } else {
 		/* Drill mode (default): create flash hole */
-		curr_net = drill_add_drill_hole(image, state);
+		curr_net = drill_add_drill_hole(image.get(), state);
 		if (state->in_pattern) {
 		    drill_pattern_entry_t entry = {
 			state->curr_x, state->curr_y,
@@ -1431,9 +1413,9 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    file_line++;
 
 	    /* Get <CR> char, if any, from <LF><CR> pair */
-	    read = gerb_fgetc(fd);
+	    read = fd.get();
 	    if (read != '\r' && read != EOF) {
-		    gerb_ungetc(fd);
+		    fd.unget();
 	    }
 	    break;
 
@@ -1441,9 +1423,9 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 	    file_line++;
 
 	    /* Get <LF> char, if any, from <CR><LF> pair */
-	    read = gerb_fgetc(fd);
+	    read = fd.get();
 	    if (read != '\n' && read != EOF) {
-		    gerb_ungetc(fd);
+		    fd.unget();
 	    }
 	    break;
 
@@ -1459,27 +1441,27 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 			_("Undefined code '%s' (0x%x) found in header "
 			    "at line %u in file \"%s\""),
 			gerbv_escape_char(read), read,
-			file_line, fd->filename.c_str());
-		gerb_ungetc(fd);
+			file_line, fd.filename.c_str());
+		fd.unget();
 
 		/* Unrecognised crap in the header is thrown away */
-		tmps = get_line(fd);
+		tmps = get_line(&fd);
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Unrecognised string \"%s\" in header "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd.filename.c_str());
 	    } else {
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Ignoring undefined character '%s' (0x%x) "
 			    "found inside data at line %u in file \"%s\""),
-			gerbv_escape_char(read), read, file_line, fd->filename.c_str());
+			gerbv_escape_char(read), read, file_line, fd.filename.c_str());
 	    }
 	}
     }
 
     if (!parsing_done) {
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
-		_("No EOF found in drill file \"%s\""), fd->filename.c_str());
+		_("No EOF found in drill file \"%s\""), fd.filename.c_str());
     }
 
     DPRINTF("{}():  Populating file attributes", __FUNCTION__);
@@ -1703,7 +1685,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     bool done = false;
     int temp;
     double size;
-    gerbv_drill_stats_t *stats = image->drill_stats.get();
+    gerbv_drill_stats_t *stats = &image->drill_stats;
     gerbv_aperture_t *apert;
     std::string tmps;
     std::string string;
@@ -1712,14 +1694,14 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
     /* Sneak a peek at what's hiding after the 'T'. Ugly fix for
        broken headers from Orcad, which is crap */
-    temp = gerb_fgetc(fd);
+    temp = fd->get();
     DPRINTF("  Found a char '{}' (0x{:02x}) after the T",
 	    gerbv_escape_char(temp), temp);
     
     /* might be a tool tool change stop switch on/off*/
     if((temp == 'C') && ((fd->pos() + 2) < fd->datalen())){
-    	if(gerb_fgetc(fd) == 'S'){
-    	    if (gerb_fgetc(fd) == 'T' ){
+    	if(fd->get() == 'S'){
+    	    if (fd->get() == 'T' ){
     	  	fd->back(4);
     	  	tmps = get_line(fd++);
     	  	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
@@ -1729,9 +1711,9 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
 	  	return -1;
 	    }
-	    gerb_ungetc(fd);
+	    fd->unget();
 	}
-	gerb_ungetc(fd);
+	fd->unget();
     }
 
     if( !(isdigit(temp) != 0 || temp == '+' || temp =='-') ) {
@@ -1748,9 +1730,9 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	}
 	return -1;
     }
-    gerb_ungetc(fd);
+    fd->unget();
 
-    tool_num = static_cast<int>(gerb_fgetint(fd, nullptr));
+    tool_num = static_cast<int>(fd->read_int(nullptr));
     DPRINTF("  Handling tool T{} at line {}", tool_num, file_line);
 
     if (tool_num == 0) {
@@ -1758,21 +1740,21 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	   (e.g. ekf2) define T0 with a C diameter parameter in the
 	   header.  Consume any trailing parameters so they don't get
 	   mis-parsed as unknown header codes, then return. */
-	temp = gerb_fgetc(fd);
+	temp = fd->get();
 	while (temp != EOF && temp != '\n' && temp != '\r') {
 	    if (temp == 'C') {
 		read_double(fd, state->header_number_format,
 			    GERBV_OMIT_ZEROS_TRAILING, state->decimals);
 	    } else if (temp == 'F' || temp == 'S') {
-		gerb_fgetint(fd, nullptr);
+		fd->read_int(nullptr);
 	    } else {
-		gerb_ungetc(fd);
+		fd->unget();
 		break;
 	    }
-	    temp = gerb_fgetc(fd);
+	    temp = fd->get();
 	}
 	if (temp == '\n' || temp == '\r')
-	    gerb_ungetc(fd);
+	    fd->unget();
 	return tool_num;
     }
 
@@ -1789,7 +1771,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     apert = image->aperture[tool_num].get();
 
     /* Check for a size definition */
-    temp = gerb_fgetc(fd);
+    temp = fd->get();
 
     /* This bit of code looks for a tool definition by scanning for strings
      * of form TxxC, TxxF, TxxS.  */
@@ -1841,10 +1823,6 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 		    }
 		} else {
 		    image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>(); apert = image->aperture[tool_num].get();
-		    if (apert == nullptr) {
-			GERB_FATAL_ERROR("malloc tool failed in %s()",
-					__FUNCTION__);
-		    }
 
 		    /* There's really no way of knowing what unit the tools
 		       are defined in without sneaking a peek in the rest of
@@ -1858,7 +1836,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	    
 	    /* Add the tool whose definition we just found into the list
 	     * of tools for this layer used to generate statistics. */
-	    stats = image->drill_stats.get();
+	    stats = &image->drill_stats;
 	    string = state->unit == GERBV_UNIT_MM ? _("mm") : _("inch");
 	    drill_stats_add_to_drill_list(stats->drill_list, 
 					  tool_num, 
@@ -1869,18 +1847,18 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	case 'F':
 	case 'S' :
 	    /* Silently ignored. They're not important. */
-	    gerb_fgetint(fd, nullptr);
+	    fd->read_int(nullptr);
 	    break;
 
 	default:
 	    /* Stop when finding anything but what's expected
 	       (and put it back) */
-	    gerb_ungetc(fd);
+	    fd->unget();
 	    done = true;
 	    break;
 	}  /* switch((char)temp) */
 
-	temp = gerb_fgetc(fd);
+	temp = fd->get();
 	if (EOF == temp) {
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Unexpected EOF encountered in header of "
@@ -1888,7 +1866,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
 	/* Restore new line character for processing */
 	if ('\n' == temp || '\r' == temp) {
-	    gerb_ungetc(fd);
+	    fd->unget();
 	}
 	}
     }   /* while(!done) */  /* Done looking at tool definitions */
@@ -1899,9 +1877,6 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
         double dia;
 
 	image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>(); apert = image->aperture[tool_num].get();
-	if (apert == nullptr) {
-	    GERB_FATAL_ERROR("malloc tool failed in %s()", __FUNCTION__);
-	}
 
         /* See if we have the tool table */
         dia = gerbv_get_tool_diameter(tool_num);
@@ -1934,7 +1909,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	 * of tools for this layer used to generate statistics. */
 	if (tool_num != 0) {  /* Only add non-zero tool nums.  
 			       * Zero = unload command. */
-	    stats = image->drill_stats.get();
+	    stats = &image->drill_stats;
 	    string = state->unit == GERBV_UNIT_MM ? _("mm") : _("inch");
 	    drill_stats_add_to_drill_list(stats->drill_list, 
 					  tool_num, 
@@ -1954,14 +1929,14 @@ static drill_m_code_t
 drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
 	gerbv_image_t *image, unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats.get();
+    gerbv_drill_stats_t *stats = &image->drill_stats;
     drill_m_code_t m_code;
     char op[3];
 
     DPRINTF("---> entering {} ...", __FUNCTION__);
 
-    op[0] = gerb_fgetc(fd);
-    op[1] = gerb_fgetc(fd);
+    op[0] = fd->get();
+    op[1] = fd->get();
     op[2] = '\0';
 
     if (op[0] == EOF
@@ -1980,8 +1955,8 @@ drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
 	/* atoi() return 0 in case of error, recheck string */
 	if (std::string_view(op, 2) != "00") {
 	    m_code = DRILL_M_UNKNOWN;
-	    gerb_ungetc(fd);
-	    gerb_ungetc(fd);
+	    fd->unget();
+	    fd->unget();
 	    break;
 	}
 	stats->M00++;
@@ -2064,7 +2039,7 @@ static int
 drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 			gerbv_image_t *image, unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats.get();
+    gerbv_drill_stats_t *stats = &image->drill_stats;
     char c, op[3];
 
     DPRINTF("    {}: entering", __FUNCTION__);
@@ -2094,17 +2069,17 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
     for (;;) {
 	bool found_junk = false;
 
-	if (',' != gerb_fgetc(fd)) {
-	    gerb_ungetc(fd);
+	if (',' != fd->get()) {
+	    fd->unget();
 	    eat_line(fd);
 	    break;
 	}
 
 	/* Is it TZ, LZ, or zerofmt? */
-	switch (c = gerb_fgetc(fd)) {
+	switch (c = fd->get()) {
 	case 'T':
 	case 'L':
-	    if ('Z' != gerb_fgetc(fd)) {
+	    if ('Z' != fd->get()) {
 		found_junk = true;
 		break;
 	    }
@@ -2141,25 +2116,25 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 		state->decimals = 3;
 	    }
 
-	    if (',' == gerb_fgetc(fd)) {
+	    if (',' == fd->get()) {
 		/* Another option follows */
 		continue;
 	    }
 
-	    gerb_ungetc(fd);
+	    fd->unget();
 	    break;
 
 	case '0':
-	    if ('0' != gerb_fgetc(fd)
-	    ||  '0' != gerb_fgetc(fd)) {
+	    if ('0' != fd->get()
+	    ||  '0' != fd->get()) {
 		found_junk = true;
 		break;
 	    }
 
 	    /* We just parsed three 0s, the remainder options
 	       so far are: .000 | .00 | 0.00 */
-	    op[0] = gerb_fgetc(fd);
-	    op[1] = gerb_fgetc(fd);
+	    op[0] = fd->get();
+	    op[1] = fd->get();
 	    op[2] = '\0';
 	    if (EOF == op[0]
 	    ||  EOF == op[1]) {
@@ -2170,8 +2145,8 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 	    if (std::string_view(op) == "0.") {
 		/* expecting FMT_0000_00,
 		   two trailing 0s must follow */
-		if ('0' != gerb_fgetc(fd)
-		||  '0' != gerb_fgetc(fd)) {
+		if ('0' != fd->get()
+		||  '0' != fd->get()) {
 		    found_junk = true;
 		    break;
 		}
@@ -2192,7 +2167,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 
 	    /* Must be either FMT_000_000 or FMT_000_00, depending
 	     * on whether one or two 0s are following */
-	    if ('0' != gerb_fgetc(fd)) {
+	    if ('0' != fd->get()) {
 		found_junk = true;
 		break;
 	    }
@@ -2201,7 +2176,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 	     * No longer rewind to beginning, as either option
 	     * results in an accepted value. */
 	    {
-		int last_char = gerb_fgetc(fd);
+		int last_char = fd->get();
 		if (last_char == '0') {
 		    if (state->autod) {
 			state->number_format = FMT_000_000;
@@ -2209,7 +2184,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 		    }
 		} else {
 		    if (last_char != EOF) {
-			gerb_ungetc(fd);
+			fd->unget();
 		    }
 		    if (state->autod) {
 			state->number_format = FMT_000_00;
@@ -2227,7 +2202,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 	}
 
 	if (found_junk) {
-	    gerb_ungetc(fd);
+	    fd->unget();
 	    eat_line(fd);
 
 	    gerbv_stats_printf(stats->error_list,
@@ -2255,7 +2230,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 static int
 drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
                                      gerbv_image_t *image, unsigned int file_line) {
-  gerbv_drill_stats_t *stats = image->drill_stats.get();
+  gerbv_drill_stats_t *stats = &image->drill_stats;
 
   DPRINTF("    {}: entering", __FUNCTION__);
   /* The leading semicolon is already gone. */
@@ -2283,8 +2258,8 @@ drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
     return 0;
   }
   eat_whitespace(fd);
-  int len = -1;
-  int digits_before = gerb_fgetint(fd, &len);
+  std::size_t len = 0;
+  int digits_before = fd->read_int(&len);
   if (len < 1) {
     /* We've failed to read a number. */
     gerbv_stats_printf(
@@ -2303,8 +2278,8 @@ drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
     return 0;
   }
   eat_whitespace(fd);
-  len = -1;
-  int digits_after = gerb_fgetint(fd, &len);
+  len = 0;
+  int digits_after = fd->read_int(&len);
   if (len < 1) {
     gerbv_stats_printf(
         stats->error_list, GERBV_MESSAGE_ERROR, -1,
@@ -2329,7 +2304,7 @@ static int
 drill_parse_header_is_inch(gerb_file_t *fd, drill_state_t *state,
 			gerbv_image_t *image, unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats.get();
+    gerbv_drill_stats_t *stats = &image->drill_stats;
     char c;
 
     DPRINTF("    {}: entering", __FUNCTION__);
@@ -2350,12 +2325,12 @@ drill_parse_header_is_inch(gerb_file_t *fd, drill_state_t *state,
     }
 
     /* Look for TZ/LZ */
-    if (',' != gerb_fgetc(fd)) {
+    if (',' != fd->get()) {
 	/* Unget the char in case we just advanced past a new line char */
-	gerb_ungetc (fd);
+	fd->unget();
     } else {
-	c = gerb_fgetc(fd);
-	if (c != EOF && 'Z' == gerb_fgetc(fd)) {
+	c = fd->get();
+	if (c != EOF && 'Z' == fd->get()) {
 	    switch (c) {
 	    case 'L':
 		image->format->omit_zeros = GERBV_OMIT_ZEROS_TRAILING;
@@ -2415,7 +2390,7 @@ static int
 drill_parse_header_is_ici(gerb_file_t *fd, drill_state_t *state,
 			gerbv_image_t *image, unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats.get();
+    gerbv_drill_stats_t *stats = &image->drill_stats;
 
     switch (file_check_str(fd, "ICI,ON")) {
     case -1:
@@ -2450,12 +2425,12 @@ drill_parse_G_code(gerb_file_t *fd, gerbv_image_t *image, unsigned int file_line
 {
     char op[3];
     drill_g_code_t g_code;
-    gerbv_drill_stats_t *stats = image->drill_stats.get();
+    gerbv_drill_stats_t *stats = &image->drill_stats;
     
     DPRINTF("---> entering {}()...", __FUNCTION__);
 
-    op[0] = gerb_fgetc(fd);
-    op[1] = gerb_fgetc(fd);
+    op[0] = fd->get();
+    op[1] = fd->get();
     op[2] = '\0';
 
     if (op[0] == EOF
@@ -2473,8 +2448,8 @@ drill_parse_G_code(gerb_file_t *fd, gerbv_image_t *image, unsigned int file_line
 	/* atoi() return 0 in case of error, recheck string */
 	if (std::string_view(op, 2) != "00") {
 	    g_code = DRILL_G_UNKNOWN;
-	    gerb_ungetc(fd);
-	    gerb_ungetc(fd);
+	    fd->unget();
+	    fd->unget();
 	    break;
 	}
 	stats->G00++;
@@ -2541,7 +2516,7 @@ drill_parse_coordinate(gerb_file_t *fd, char firstchar,
 		       gerbv_image_t *image, drill_state_t *state,
 		       unsigned int file_line)
 {
-    gerbv_drill_stats_t *stats = image->drill_stats.get();
+    gerbv_drill_stats_t *stats = &image->drill_stats;
 
     double x = 0;
     bool found_x = false;
@@ -2571,11 +2546,11 @@ drill_parse_coordinate(gerb_file_t *fd, char firstchar,
                                         image->format->omit_zeros, state->decimals);
         state->found_arc_radius = true;
       } else {
-        gerb_ungetc(fd);
+        fd->unget();
         break;
       }
       eat_whitespace(fd);
-      firstchar = gerb_fgetc(fd);
+      firstchar = fd->get();
     }
     /* Apply axis transforms (M70/M80/M90) to raw parsed values */
     if (state->swap_axis) {
@@ -2656,7 +2631,7 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 
     memset(temp, 0, sizeof(temp));
 
-    read = gerb_fgetc(fd);
+    read = fd->get();
     while(read != EOF && i < (DRILL_READ_DOUBLE_SIZE -1) &&
 	  (isdigit(read) || read == '.' || read == ',' || read == '+' || read == '-')) {
       if(read == ',' || read == '.') decimal_point = true;
@@ -2674,11 +2649,11 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	}
 
       temp[i++] = static_cast<char>(read);
-      read = gerb_fgetc(fd);
+      read = fd->get();
     }
 
     temp[i] = 0;
-    gerb_ungetc(fd);
+    fd->unget();
 
     if (decimal_point) {
 	result = strtod(temp, nullptr);
@@ -2823,12 +2798,12 @@ eat_line(gerb_file_t *fd)
     int read;
 
     do {
-	read = gerb_fgetc(fd);
+	read = fd->get();
     } while (read != '\n' && read != '\r' && read != EOF);
 
     /* Restore new line character for processing */
     if (read != EOF) {
-	gerb_ungetc(fd);
+	fd->unget();
     }
 } /* eat_line */
 
@@ -2840,12 +2815,12 @@ eat_whitespace(gerb_file_t *fd)
     int read;
 
     do {
-	read = gerb_fgetc(fd);
+	read = fd->get();
     } while ((read == ' ' || read == '\t') && read != EOF);
 
     /* Restore the non-whitespace character for processing */
     if (read != EOF) {
-	gerb_ungetc(fd);
+	fd->unget();
     }
 } /* eat_whitespace */
 
@@ -2856,15 +2831,15 @@ get_line(gerb_file_t *fd)
 	int read;
 	std::string tmps;
 
-	read = gerb_fgetc(fd);
+	read = fd->get();
 	while (read != '\n' && read != '\r' && read != EOF) {
 		tmps += static_cast<char>(read);
-		read = gerb_fgetc(fd);
+		read = fd->get();
 	}
 
 	/* Restore new line character for processing */
 	if (read != EOF) {
-	    gerb_ungetc(fd);
+	    fd->unget();
 	}
 
 	return tmps;
@@ -2883,7 +2858,7 @@ file_check_str(gerb_file_t *fd, const char *str)
 
     for (int i = 0; str[i] != '\0'; i++) {
 
-	c = gerb_fgetc(fd);
+	c = fd->get();
 
 	if (c == EOF) {
 	    return -1;
@@ -2892,7 +2867,7 @@ file_check_str(gerb_file_t *fd, const char *str)
 	if (c != str[i]) {
 	    do {
 		/* Restore checked string */
-		gerb_ungetc(fd);
+		fd->unget();
 	    } while (i--);
 
 	    return 0;

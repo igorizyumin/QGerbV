@@ -111,7 +111,7 @@ gerbv_export_geda_pcb_file_from_image(std::string_view file_name,
 		gerbv_user_transformation_t *trans)
 {
 	gerbv_aperture_t *apert;
-	gerbv_image_t *img;
+	std::unique_ptr<gerbv_image_t> img;
 	double dx_p, dy_m;
 	double thick, len;
 	const std::string file_nameStr(file_name);
@@ -126,7 +126,7 @@ gerbv_export_geda_pcb_file_from_image(std::string_view file_name,
 	setlocale(LC_NUMERIC, "C");
 
 	/* Duplicate the image, cleaning it in the process */
-	img = input_img->duplicate_image(trans);
+	img.reset(input_img->duplicate_image(trans));
 
 	/* Header */
 	fd << "# Generated with gerbv\n\n";
@@ -283,7 +283,6 @@ gerbv_export_geda_pcb_file_from_image(std::string_view file_name,
 	/* Necessary layer */
 	fd << "Layer(7 \"outline\")\n(\n)\n";
 
-	gerbv_destroy_image (img);
 
 	setlocale(LC_NUMERIC, "");	/* Return to the default locale */
 

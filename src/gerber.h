@@ -60,7 +60,7 @@ using gerb_state_t = gerb_state;
 /*
  * parse gerber file pointed to by fd
  */
-gerbv_image_t *parse_gerb(gerb_file_t *fd, const char *directoryPath);
+std::unique_ptr<gerbv_image_t> parse_gerb(gerb_file_t &fd, const char *directoryPath);
 bool gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary);
 bool gerber_is_rs274d_p(gerb_file_t *fd);
 

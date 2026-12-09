@@ -37,11 +37,10 @@
 
 int
 main() {
-	gerbv_image_t *originalImage, *duplicatedImage;
-	
 	/* parse and create the first image (by default, the image will not be
 	   offset and will be in its true position */
-	originalImage = gerbv_create_rs274x_image_from_filename("example2-input.gbx");
+	std::unique_ptr<gerbv_image_t> originalImage =
+		gerbv_create_rs274x_image_from_filename("example2-input.gbx");
 	
 	/* make sure we parsed the file */
 	if (originalImage == nullptr) {
@@ -50,7 +49,7 @@ main() {
 	}
 	
 	/* duplicate the image and place it into a new gerbv_image_t */
-	duplicatedImage = originalImage->duplicate_image(nullptr);
+	std::unique_ptr<gerbv_image_t> duplicatedImage(originalImage->duplicate_image(nullptr));
 	
 	/* create a transormation for the second image, and offset it the width
 	   of the first image in the x direction */
@@ -60,13 +59,10 @@ main() {
 
 	/* merge the duplicated image onto the original image, but use the new
 	   offset to move the new copy to the right */
-	duplicatedImage->copy_image(&newTransformation, originalImage);
+	duplicatedImage->copy_image(&newTransformation, originalImage.get());
 	
 	/* export the merged image to a new rs274x file */
-	gerbv_export_rs274x_file_from_image("example2-output.gbx", originalImage, nullptr);
+	gerbv_export_rs274x_file_from_image("example2-output.gbx", originalImage.get(), nullptr);
 
-	/* destroy all created structures */
-	gerbv_destroy_image(originalImage);
-	gerbv_destroy_image(duplicatedImage);
 	return 0;
 }

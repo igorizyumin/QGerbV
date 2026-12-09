@@ -36,21 +36,6 @@
 #include "common.h"
 #include "gerb_stats.h"
 
-/* ------------------------------------------------------- */
-/** Allocates a new gerbv_stats structure
-   @return gerbv_stats pointer on success, NULL on ERROR */
-gerbv_stats_t *
-gerbv_stats_new(void) {
-
-    return new gerbv_stats_t{};
-}
-
-void
-gerbv_stats_destroy(gerbv_stats_t *stats)
-{
-	delete stats;
-}	
-
 
 /* ------------------------------------------------------- */
 /*! This fcn is called with a two gerbv_stats_t structs:
@@ -348,17 +333,17 @@ gerbv_stats_increment_D_list_count(std::vector<gerbv_aperture_list_t> &D_list_in
 
 /* ------------------------------------------------------------------ */
 /*! Accumulate the Gerber statistics of all visible RS-274X layers. */
-gerbv_stats_t *
+gerbv_stats_t
 gerbv_project::analyze_stats()
 {
 	gerbv_project_t *const project = this;
-    gerbv_stats_t *stats = gerbv_stats_new ();
+    gerbv_stats_t stats;
 
     for (int i = 0; i <= project->last_loaded; i++) {
         if (project->file[i] && project->file[i]->isVisible
             && project->file[i]->image
             && project->file[i]->image->layertype == GERBV_LAYERTYPE_RS274X) {
-            stats->add_layer(project->file[i]->image->gerbv_stats.get(), i + 1);
+            stats.add_layer(&project->file[i]->image->gerbv_stats, i + 1);
         }
     }
     return stats;
@@ -366,17 +351,17 @@ gerbv_project::analyze_stats()
 
 /* ------------------------------------------------------------------ */
 /*! Accumulate the drill statistics of all visible drill layers. */
-gerbv_drill_stats_t *
+gerbv_drill_stats_t
 gerbv_project::analyze_drill_stats()
 {
 	gerbv_project_t *const project = this;
-    gerbv_drill_stats_t *stats = gerbv_drill_stats_new ();
+    gerbv_drill_stats_t stats;
 
     for (int i = project->last_loaded; i >= 0; i--) {
         if (project->file[i] && project->file[i]->isVisible
             && project->file[i]->image
             && project->file[i]->image->layertype == GERBV_LAYERTYPE_DRILL) {
-            stats->add_layer(project->file[i]->image->drill_stats.get(), i + 1);
+            stats.add_layer(&project->file[i]->image->drill_stats, i + 1);
         }
     }
     return stats;

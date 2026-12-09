@@ -32,10 +32,8 @@
 
 int
 main() {
-	gerbv_image_t *workingImage;
-	
 	/* create a new, blank, image */
-	workingImage = gerbv_create_image(nullptr, nullptr);
+	std::unique_ptr<gerbv_image_t> workingImage = gerbv_create_image(nullptr);
 	
 	/* draw the nose */
 	workingImage->create_line_object(1.5, 1.5, 1.6, 1.3, 0.020, GERBV_APTYPE_CIRCLE);
@@ -57,9 +55,7 @@ main() {
 	workingImage->create_rectangle_object(3, 1.3, 0.2, 0.4);
 
 	/* export the drawn image to a new rs274x file */
-	gerbv_export_rs274x_file_from_image("example5-output.gbx", workingImage, nullptr);
+	gerbv_export_rs274x_file_from_image("example5-output.gbx", workingImage.get(), nullptr);
 
-	/* destroy all created structures */
-	gerbv_destroy_image(workingImage);
 	return 0;
 }

@@ -80,7 +80,7 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 	DL_Dxf* dxf = new DL_Dxf();
 	DL_WriterA* dw;
 	gerbv_aperture_t *apert;
-	gerbv_image_t *img;
+	std::unique_ptr<gerbv_image_t> img;
 	double x[4], y[4], r, dx, dy, nom;
 	const std::string file_nameStr(file_name);
 
@@ -95,7 +95,7 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 	setlocale(LC_NUMERIC, "C");
 
 	/* Duplicate the image, cleaning it in the process */
-	img = input_img->duplicate_image(trans);
+	img.reset(input_img->duplicate_image(trans));
 
 	dxf->writeHeader(*dw);
 
@@ -382,7 +382,6 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 
 	}
 
-	gerbv_destroy_image(img);
 
 	dw->sectionEnd();
 

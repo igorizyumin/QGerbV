@@ -173,11 +173,8 @@ gerb_file_t::get_string(char term)
 } /* gerb_file_t::get_string */
 
 
-/* Thin wrappers over the gerb_file_t member functions, kept so that the
- * existing call sites in gerber.cpp/drill.cpp/amacro.cpp/pick-and-place.cpp
- * do not need to change. */
 
-gerb_file_t *
+std::unique_ptr<gerb_file_t>
 gerb_fopen(char const * filename)
 {
     DPRINTF("---> Entering gerb_fopen, filename = {}", filename);
@@ -195,58 +192,10 @@ gerb_fopen(char const * filename)
         errno = EIO;
         return nullptr;
     }
-    gerb_file_t *fd = new gerb_file_t(std::move(data), filename);
+    std::unique_ptr<gerb_file_t> fd = std::make_unique<gerb_file_t>(std::move(data), filename);
     DPRINTF("<--- Leaving gerb_fopen");
     return fd;
 } /* gerb_fopen */
-
-
-int
-gerb_fgetc(gerb_file_t *fd)
-{
-    return fd->get();
-} /* gerb_fgetc */
-
-char *
-gerb_fgets(char *buf, int size, gerb_file_t *fd)
-{
-    return fd->fgets(buf, size);
-} /* gerb_fgets */
-
-int
-gerb_fgetint(gerb_file_t *fd, int *len)
-{
-    std::size_t slen = 0;
-    int result = fd->read_int(len ? &slen : nullptr);
-    if (len)
-	*len = static_cast<int>(slen);
-    return result;
-} /* gerb_fgetint */
-
-double
-gerb_fgetdouble(gerb_file_t *fd)
-{
-    return fd->read_double();
-} /* gerb_fgetdouble */
-
-std::string
-gerb_fgetstring(gerb_file_t *fd, char term)
-{
-    return fd->get_string(term);
-} /* gerb_fgetstring */
-
-void 
-gerb_ungetc(gerb_file_t *fd)
-{
-    fd->unget();
-} /* gerb_ungetc */
-
-void
-gerb_fclose(gerb_file_t *fd)
-{
-    delete fd;
-} /* gerb_fclose */
-
 
 std::string
 gerb_find_file(char const * filename, char **paths)

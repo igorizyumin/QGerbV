@@ -28,6 +28,7 @@
 #define GERBV_LAYERTYPE_PICKANDPLACE_H
 
 #include <string>
+#include <memory>
 
 constexpr int MAXL = 200;
 
@@ -62,11 +63,10 @@ struct PnpPartData {
     unsigned int nuf_push;  /* Nuf pushes to estimate stack size */
 };
 
-gerbv_image_t *pick_and_place_parse_file_to_image (gerb_file_t *fd);
-
 void
-pick_and_place_parse_file_to_images (gerb_file_t *fd, gerbv_image_t **topImage,
-			gerbv_image_t **bottomImage);
+pick_and_place_parse_file_to_images (gerb_file_t &fd,
+			std::unique_ptr<gerbv_image_t> *topImage,
+			std::unique_ptr<gerbv_image_t> *bottomImage);
 
 bool
 pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary);

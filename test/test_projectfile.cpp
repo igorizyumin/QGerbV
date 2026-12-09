@@ -54,7 +54,7 @@ int main(int argc, char *argv[])
     const QString drill =
         inputsDir + QStringLiteral("/test-drill-trailing-zero-suppression.exc");
 
-    gerbv_project_t *p = gerbv_create_project();
+    std::unique_ptr<gerbv_project_t> p = gerbv_create_project();
     p->execname = "gerbv";
     p->execpath = "/tmp";
     p->open_layer_from_filename_with_color(qUtf8Printable(layer0),
@@ -100,7 +100,7 @@ int main(int argc, char *argv[])
     check(projectfile::isGerbvProject(projectFile), "isGerbvProject(saved)");
     check(!projectfile::isGerbvProject(layer0), "isGerbvProject(gerber)");
 
-    gerbv_project_t *q = gerbv_create_project();
+    std::unique_ptr<gerbv_project_t> q = gerbv_create_project();
     if (!projectfile::open(*q, projectFile, &error)) {
         std::printf("FAIL open: %s\n", qUtf8Printable(error));
         return 1;
@@ -158,8 +158,6 @@ int main(int argc, char *argv[])
     check(digits == 3, "drill attribute digits=3 survived");
     check(autodetect == 0, "drill attribute autodetect=0 survived");
 
-    gerbv_destroy_project(p);
-    gerbv_destroy_project(q);
     std::printf(failures ? "RESULT: FAIL (%d)\n" : "RESULT: PASS\n",
                 failures);
     return failures ? 1 : 0;

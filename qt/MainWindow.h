@@ -44,9 +44,11 @@ class MainWindow : public QMainWindow
 {
     Q_OBJECT
 public:
-    /// The window owns the project; it is destroyed with the window.
+    /// The window borrows the project; the caller keeps it alive for at
+    /// least as long as the window (main() declares it before the window,
+    /// so the window is destroyed first).
     /// initialSize (if valid) wins over the stored window geometry.
-    explicit MainWindow(std::unique_ptr<gerbv_project_t> project,
+    explicit MainWindow(gerbv_project_t &project,
                         QWidget *parent = nullptr,
                         const QSize &initialSize = QSize());
     ~MainWindow() override;
@@ -128,7 +130,7 @@ private:
     /// combo.
     void applyProjectRenderType();
 
-    std::unique_ptr<gerbv_project_t> m_project;
+    gerbv_project_t &m_project;
     objectReport::Builder m_objectReport;
     BoardView *m_view = nullptr;
     LayerList *m_layerList = nullptr;

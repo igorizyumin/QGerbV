@@ -58,7 +58,7 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, gerbv_image_
 	}
 
 	/* duplicate the image, cleaning it in the process */
-	gerbv_image_t *image = inputImage->duplicate_image(transform);
+	std::unique_ptr<gerbv_image_t> image(inputImage->duplicate_image(transform));
 
 	/* write header info */
 	fd << "IMF_PBL_V1.0\r\n"
@@ -151,7 +151,6 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, gerbv_image_
 	}
 	/* write footer */
 	fd << "PROGEND\r\n";
-	gerbv_destroy_image (image);
 
 	/* return to the default locale */
 	setlocale(LC_NUMERIC, "");

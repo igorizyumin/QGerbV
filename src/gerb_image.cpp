@@ -46,22 +46,14 @@ struct gerb_translation_entry_t {
     int newAperture;
 };
 
-gerbv_image_t *
-gerbv_create_image(gerbv_image_t *image, const char *type)
+std::unique_ptr<gerbv_image_t>
+gerbv_create_image(const char *type)
 {
-    gerbv_destroy_image(image);
-    
     /* Allocate space for image; value-initialization keeps the same
      * zeroed state the old g_new0() produced (parsers rely on untouched
      * fields being zero).  The info member and the layers/states deques
      * are set up by their own constructors. */
-    if (nullptr == (image = new gerbv_image_t{})) {
-	return nullptr;
-    }
-
-    /* Set aside position for stats struct */
-    image->gerbv_stats = nullptr;
-    image->drill_stats = nullptr;
+    std::unique_ptr<gerbv_image_t> image = std::make_unique<gerbv_image_t>();
 
     image->info.min_x = HUGE_VAL;
     image->info.min_y = HUGE_VAL;
@@ -96,15 +88,9 @@ gerbv_aperture_t::~gerbv_aperture()
 
 gerbv_image_t::~gerbv_image()
 {
-    /* Every member owns itself: apertures, macros, format and the stats
-     * structs are unique_ptrs, layers/states are deques of unique_ptrs,
-     * and netlist/info are value types. */
-}
-
-void
-gerbv_destroy_image(gerbv_image_t *image)
-{
-    delete image;
+    /* Every member owns itself: apertures, macros and format are
+     * unique_ptrs, layers/states are deques of unique_ptrs, and
+     * netlist/info/stats are value types. */
 }
 
 
@@ -175,18 +161,14 @@ void
 gerbv_image_dump(gerbv_image_t const* image)
 {
     int i, j;
-    std::array<gerbv_aperture_t *, APERTURE_MAX> aperturePtrs{};
 
     /* Apertures */
     std::println("{}", _("Apertures:"));
-    for (int k = 0; k < APERTURE_MAX; k++) {
-        aperturePtrs[k] = image->aperture[k].get();
-    }
-    gerbv_aperture_t * const* aperture = aperturePtrs.data();
     for (i = 0; i < APERTURE_MAX; i++) {
-	if (aperture[i]) {
+	const gerbv_aperture_t *aperture = image->aperture[i].get();
+	if (aperture) {
 	    std::print("{}", std::vformat(_(" Aperture no:{} is an "), std::make_format_args(i)));
-	    switch(aperture[i]->type) {
+	    switch(aperture->type) {
 	    case GERBV_APTYPE_CIRCLE:
 		std::print("{}", _("circle"));
 		break;
@@ -205,8 +187,8 @@ gerbv_image_dump(gerbv_image_t const* image)
 	    default:
 		std::print("{}", _("unknown"));
 	    }
-	    for (j = 0; j < aperture[i]->nuf_parameters; j++) {
-		std::print(" {:.6f}", aperture[i]->parameter[j]);
+	    for (j = 0; j < aperture->nuf_parameters; j++) {
+		std::print(" {:.6f}", aperture->parameter[j]);
 	    }
 	    std::println();
 	}
@@ -777,7 +759,8 @@ gerbv_image_find_unused_aperture_number (int startIndex, gerbv_image_t *image){
 gerbv_image_t *
 gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
     gerbv_image_t *const sourceImage = this;
-    gerbv_image_t *newImage = gerbv_create_image(nullptr, sourceImage->info.type.c_str());
+    std::unique_ptr<gerbv_image_t> newImage =
+	    gerbv_create_image(sourceImage->info.type.c_str());
     int i;
     int lastUsedApertureNumber = APERTURE_MIN - 1;
     std::vector<gerb_translation_entry_t> apertureNumberTable;
@@ -793,7 +776,7 @@ gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
 	if (sourceImage->aperture[i] != nullptr) {
 	  gerbv_aperture_t *newAperture = gerbv_image_duplicate_aperture (sourceImage->aperture[i].get());
 
-	  lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, newImage);
+	  lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, newImage.get());
 	  /* store the aperture numbers (new and old) in the translation table */
 	  gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
 	  apertureNumberTable.push_back(translationEntry);
@@ -804,8 +787,8 @@ gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
     
     /* step through all nets and create new layers and states on the fly, since
        we really don't have any other way to figure out where states and layers are used */
-    gerbv_image_copy_all_nets (sourceImage, newImage, transform, apertureNumberTable);
-    return newImage;
+    gerbv_image_copy_all_nets (sourceImage, newImage.get(), transform, apertureNumberTable);
+    return newImage.release();
 }
 
 void

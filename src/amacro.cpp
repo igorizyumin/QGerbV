@@ -113,8 +113,8 @@ parse_aperture_macro(gerb_file_t *fd)
     /*
      * Get macroname
      */
-    amacro->name = gerb_fgetstring(fd, '*');
-    c = gerb_fgetc(fd);	/* skip '*' */
+    amacro->name = fd->get_string('*');
+    c = fd->get();	/* skip '*' */
     if (c == EOF) {
 	continueLoop = 0;
     }
@@ -127,17 +127,17 @@ parse_aperture_macro(gerb_file_t *fd)
     
     while(continueLoop) {
 	
-	c = gerb_fgetc(fd);
+	c = fd->get();
 	switch (c) {
 	case '$':
 	    if (found_primitive) {
 		amacro->program.emplace_back();
 		amacro->program.back().opcode = GERBV_OPCODE_PPUSH;
 		amacro->nuf_push++;
-		amacro->program.back().data = gerb_fgetint(fd, nullptr);
+		amacro->program.back().data = fd->read_int(nullptr);
 		comma = 0;
 	    } else {
-		equate = gerb_fgetint(fd, nullptr);
+		equate = fd->read_int(nullptr);
 	    }
 	    break;
 	case '*':
@@ -227,8 +227,8 @@ parse_aperture_macro(gerb_file_t *fd)
 	     */
 	    if (!found_primitive && (primitive == 0)) {
 		/* Comment continues 'til next *, just throw it away */
-		(void)gerb_fgetstring(fd, '*');
-		c = gerb_fgetc(fd); /* Read the '*' */
+		(void)fd->get_string('*');
+		c = fd->get(); /* Read the '*' */
 		break;
 	    }
 	    [[fallthrough]];
@@ -250,18 +250,18 @@ parse_aperture_macro(gerb_file_t *fd)
 		primitive = (primitive * 10) + (c - '0');
 		break;
 	    }
-	    (void)gerb_ungetc(fd);
+	    (void)fd->unget();
 	    amacro->program.emplace_back();
 	    amacro->program.back().opcode = GERBV_OPCODE_PUSH;
 	    amacro->nuf_push++;
-	    amacro->program.back().data = static_cast<float>(gerb_fgetdouble(fd));
+	    amacro->program.back().data = static_cast<float>(fd->read_double());
 	    if (neg) 
 		amacro->program.back().data = -std::get<float>(amacro->program.back().data);
 	    neg = 0;
 	    comma = 0;
 	    break;
 	case '%':
-	    gerb_ungetc(fd);  /* Must return with % first in string
+	    fd->unget();  /* Must return with % first in string
 				 since the main parser needs it */
 	    return amacro;
 	default :

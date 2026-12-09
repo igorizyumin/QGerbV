@@ -304,7 +304,7 @@ int main(int argc, char *argv[])
         QSettings().setValue(QStringLiteral("visual/unit"), index);
     }
 
-    std::unique_ptr<gerbv_project_t> project(gerbv_create_project());
+    std::unique_ptr<gerbv_project_t> project = gerbv_create_project();
     // Executable-relative paths, like the old main.c.
     project->execname = argv[0];
     project->execpath = std::filesystem::path(argv[0]).parent_path().string();
@@ -532,7 +532,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    MainWindow window(std::move(project), nullptr, initialSize);
+    MainWindow window(*project, nullptr, initialSize);
     window.show();
 
     // Dev hook: GERBV_SCREENSHOT=<file> grabs the window once (works with

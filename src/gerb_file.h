@@ -30,6 +30,7 @@
 #define GERB_FILE_H
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -44,8 +45,8 @@
     file is slurped into memory and read through this cursor instead of a
     plain std::ifstream.
 
-    The free functions gerb_fgetc()/gerb_fgets()/... below are thin
-    wrappers over the member functions, kept for the existing call sites.
+    Reading is through the member functions get()/unget()/fgets()/
+    read_int()/read_double()/get_string() directly.
 
     Note: `filename` is still a public data member because ~100 call sites
     in gerber.cpp/drill.cpp embed `fd->filename.c_str()` directly in error
@@ -80,16 +81,9 @@ public:
     std::string get_string(char term); /* was gerb_fgetstring() */
 };
 
-gerb_file_t *gerb_fopen(char const* filename);
-int gerb_fgetc(gerb_file_t *fd);
-char *gerb_fgets(char *buf, int size, gerb_file_t *fd); /* fgets semantics over the in-memory buffer */
-int gerb_fgetint(gerb_file_t *fd, int *len); /* If len != NULL, returns number
-						of chars parsed in len */
-double gerb_fgetdouble(gerb_file_t *fd);
-void gerb_ungetc(gerb_file_t *fd);
-void gerb_fclose(gerb_file_t *fd);
-
-std::string gerb_fgetstring(gerb_file_t *fd, char term);
+//! Slurp a file into memory and return a cursor over it, or a null
+//! unique_ptr on failure (errno is set, as for fopen()).
+std::unique_ptr<gerb_file_t> gerb_fopen(char const* filename);
 
 /** Search for files in directories pointed out by paths, a NULL terminated
  * list of directories to search. If a string in paths starts with a $, then

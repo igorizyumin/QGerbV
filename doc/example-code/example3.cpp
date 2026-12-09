@@ -36,7 +36,7 @@
 int
 main() {
 	/* create a top level libgerbv structure */
-	gerbv_project_t *mainProject = gerbv_create_project();
+	std::unique_ptr<gerbv_project_t> mainProject = gerbv_create_project();
 
 	/* parse a Gerber file and store it in the gerbv_project_t struct, and
 	   then immediately parse a second copy */
@@ -47,7 +47,6 @@ main() {
 	if ((mainProject->file.size() < 2) || (mainProject->file[0] == nullptr)
 			|| (mainProject->file[1] == nullptr)) {
 		std::println(stderr, "There was an error parsing the files.");
-		gerbv_destroy_project(mainProject);
 		return 1;
 	}
 	
@@ -62,8 +61,6 @@ main() {
 	/* export a rendered PNG image of the project, using the autoscale version
 	   to automatically center the image */
 	mainProject->export_png_autoscaled(640, 480, "example3-output.png");
-	
-	/* destroy the project, which will in turn destroy all child images */
-	gerbv_destroy_project(mainProject);
+
 	return 0;
 }

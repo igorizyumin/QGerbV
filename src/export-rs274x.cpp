@@ -217,7 +217,7 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	}
 	
 	/* duplicate the image, cleaning it in the process */
-	gerbv_image_t *image = inputImage->duplicate_image(thisTransform);
+	std::unique_ptr<gerbv_image_t> image(inputImage->duplicate_image(thisTransform));
 	
 	/* write header info */
 	fd << "G04 This is an RS-274x file exported by *\n";
@@ -277,7 +277,7 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	
 	/* define all apertures */
 	fd << "G04 --Define apertures--*\n";
-	export_rs274x_write_apertures (fd, image);
+	export_rs274x_write_apertures (fd, image.get());
 	
 	/* write rest of image */
 	fd << "G04 --Start main section--*\n";
@@ -382,7 +382,6 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	
 	fd << "M02*\n";
 	
-	gerbv_destroy_image (image);
 	
 	// return to the default locale
 	setlocale(LC_NUMERIC, "");

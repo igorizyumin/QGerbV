@@ -36,10 +36,9 @@
 
 int
 main() {
-	gerbv_image_t *workingImage;
-
 	/* parse and create the image */
-	workingImage = gerbv_create_rs274x_image_from_filename("example4-input.gbx");
+	std::unique_ptr<gerbv_image_t> workingImage =
+		gerbv_create_rs274x_image_from_filename("example4-input.gbx");
 	
 	/* make sure we parsed the file */
 	if (workingImage == nullptr) {
@@ -64,9 +63,7 @@ main() {
 	}
 
 	/* export the modified image to a new rs274x file */
-	gerbv_export_rs274x_file_from_image("example4-output.gbx", workingImage, nullptr);
+	gerbv_export_rs274x_file_from_image("example4-output.gbx", workingImage.get(), nullptr);
 
-	/* destroy all created structures */
-	gerbv_destroy_image(workingImage);
 	return 0;
 }
