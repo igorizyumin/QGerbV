@@ -1,5 +1,5 @@
 /*------------------------------------------------------------------------------
-	Filename: example2.c
+	Filename: example2.cpp
 	
 	Description: Loads example2-input.gbx, duplicates it and offsets it to the
 		right by the width of the layer, merges the two images, and exports
@@ -10,12 +10,12 @@
 	Instructions: Make sure you are in the example-code directory, and compile
 		this program with the following command:
 
-	gcc -Wall -g `pkg-config --cflags libgerbv` `pkg-config --libs libgerbv` example2.c -o example2
+	c++ -Wall -g `pkg-config --cflags libgerbv` `pkg-config --libs libgerbv` example2.cpp -o example2
 
 	Run with the following command:
 	
 	./example2
-	
+
 	Common compiling problems:
 		1. If you are compiling gerbv from source, make sure you run
 			"make install" before trying to compile this example. This
@@ -25,40 +25,48 @@
 			To fix this, add the following to your ~/.bashrc file:
 			
 			export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig/:/usr/lib/pkgconfig/ 
+
+	Note: libgerbv is a C++-only library (C++23); its public header uses
+		std::string, std::unique_ptr and other C++ constructs, so this
+		example has to be compiled with a C++ compiler.
 ------------------------------------------------------------------------------*/
 
 #include "gerbv.h"
 
+#include <print>
+
 int
-main(int argc, char *argv[]) {
+main() {
 	gerbv_image_t *originalImage, *duplicatedImage;
 	
 	/* parse and create the first image (by default, the image will not be
 	   offset and will be in its true position */
-	originalImage = gerbv_create_rs274x_image_from_filename ("example2-input.gbx");
+	originalImage = gerbv_create_rs274x_image_from_filename("example2-input.gbx");
 	
 	/* make sure we parsed the file */
-	if (originalImage == NULL)
-		g_error ("There was an error parsing the file.");
+	if (originalImage == nullptr) {
+		std::println(stderr, "There was an error parsing the file.");
+		return 1;
+	}
 	
 	/* duplicate the image and place it into a new gerbv_image_t */
-	duplicatedImage = gerbv_image_duplicate_image (originalImage, NULL);
+	duplicatedImage = originalImage->duplicate_image(nullptr);
 	
 	/* create a transormation for the second image, and offset it the width
 	   of the first image in the x direction */
-	gerbv_user_transformation_t newTransformation = {originalImage->info->max_x -
-				originalImage->info->min_x,
-				0, 0, 0, FALSE};
+	gerbv_user_transformation_t newTransformation = {};
+	newTransformation.translateX = originalImage->info->max_x -
+				originalImage->info->min_x;
 
 	/* merge the duplicated image onto the original image, but use the new
 	   offset to move the new copy to the right */
-	gerbv_image_copy_image (duplicatedImage, &newTransformation, originalImage);
+	originalImage->copy_image(&newTransformation, duplicatedImage);
 	
 	/* export the merged image to a new rs274x file */
-	gerbv_export_rs274x_file_from_image ("example2-output.gbx",	originalImage, NULL);
+	gerbv_export_rs274x_file_from_image("example2-output.gbx", originalImage, nullptr);
 
 	/* destroy all created structures */
-	gerbv_destroy_image (originalImage);
-	gerbv_destroy_image (duplicatedImage);
+	gerbv_destroy_image(originalImage);
+	gerbv_destroy_image(duplicatedImage);
 	return 0;
 }

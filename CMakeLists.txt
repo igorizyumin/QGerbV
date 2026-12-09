@@ -32,7 +32,9 @@ set(DATADIR "${CMAKE_INSTALL_FULL_DATADIR}/${CMAKE_PROJECT_NAME}")
 set(LOCALEDIR "${CMAKE_INSTALL_FULL_LOCALEDIR}")
 
 add_library(compilation-flags INTERFACE)
-target_compile_options(compilation-flags INTERFACE -Wall -Wimplicit-fallthrough -O3 -Wno-deprecated-declarations)
+## No -O3 here: CMake's per-configuration flags already optimize Release and
+## RelWithDebInfo, and Debug must stay unoptimized for useful debug builds.
+target_compile_options(compilation-flags INTERFACE -Wall -Wextra -Wimplicit-fallthrough -Wno-deprecated-declarations)
 target_compile_options(compilation-flags INTERFACE $<$<CONFIG:Debug>:-g3>)
 target_link_libraries(compilation-flags INTERFACE PkgConfig::CAIRO m)
 if(Intl_FOUND)
@@ -87,7 +89,6 @@ add_subdirectory(desktop)
 add_subdirectory(thirdparty)
 
 install(DIRECTORY example TYPE DOC) # Rename to examples
-install(DIRECTORY share/ TYPE DATA)
 
 enable_testing()
 add_subdirectory(test)

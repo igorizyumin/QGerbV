@@ -4,9 +4,12 @@ libdir=@libdir@
 includedir=@includedir@
 pkgincludedir=@includedir@/@PACKAGE@
 
+# libgerbv is a C++-only library: its public header uses std::string,
+# std::unique_ptr and other C++ constructs, so consumers must compile
+# with a C++ compiler at the project's language standard.
 Name: libgerbv
 Description: Core library for gerbv
 Requires: cairo
 Version: @PROJECT_VERSION@
 Libs: -L${libdir} -lgerbv
-Cflags: -I${pkgincludedir}
+Cflags: -I${pkgincludedir} -std=c++23
