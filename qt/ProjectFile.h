@@ -30,15 +30,15 @@ bool isGerbvProject(const QString &path);
 //! Loads layers, colors, transforms, attributes and render type from
 //! \a filename into \a project. Relative layer paths resolve against the
 //! project file's directory. Returns false with \a error set on failure.
-bool open(gerbv_project_t *project, const QString &filename,
+bool open(gerbv_project_t &project, const QString &filename,
           QString *error);
 
-//! Writes the project to its current file (project->project). Returns false
+//! Writes the project to its current file (project.project). Returns false
 //! with \a error set when there is no current file or writing fails.
-bool save(gerbv_project_t *project, QString *error);
+bool save(gerbv_project_t &project, QString *error);
 
 //! Writes the project to \a filename and makes it the current file.
-bool saveAs(gerbv_project_t *project, const QString &filename,
+bool saveAs(gerbv_project_t &project, const QString &filename,
             QString *error);
 
 } // namespace projectfile

@@ -36,10 +36,7 @@ public:
     /// Drag state machine, mirroring the old gerbv_state_t.
     enum class ViewState { Normal, Panning, ZoomOutline, Measuring, SelectionDrag };
 
-    explicit BoardView(QWidget *parent = nullptr);
-
-    void setProject(gerbv_project_t *project);
-    [[nodiscard]] gerbv_project_t *project() const { return m_project; }
+    explicit BoardView(gerbv_project_t &project, QWidget *parent = nullptr);
     [[nodiscard]] const gerbv_render_info_t &renderInfo() const
     {
         return m_renderInfo;
@@ -119,7 +116,7 @@ private:
     void applyZoomOutline(const QPointF &endPos);
     QString measuredDistanceText() const;
 
-    gerbv_project_t *m_project = nullptr;
+    gerbv_project_t &m_project;
     gerbv_render_info_t m_renderInfo {};
     QImage m_image;
     /// White 85% overlay of the selected objects, rebuilt with the view.

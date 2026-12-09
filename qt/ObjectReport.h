@@ -19,13 +19,22 @@
 
 namespace objectReport {
 
-//! Accumulated line length across reports (old screen.length_sum); reset
-    // when the message pane is cleared.
-void resetLengthSum();
+/// Builds the text report for one selected object. The report accumulates
+/// the line length across build() calls (old screen.length_sum); call
+/// reset() when the message pane is cleared.
+class Builder
+{
+public:
+    /// Build the report lines for one selected object.
+    QStringList build(gerbv_net_t &net, gerbv_image_t &img,
+                      const gerbv_project_t &project, DisplayUnit unit);
 
-/// Build the report lines for one selected object.
-QStringList build(gerbv_net_t *net, gerbv_image_t *img,
-                  gerbv_project_t *project, DisplayUnit unit);
+    /// Forget the accumulated line length.
+    void reset();
+
+private:
+    double m_lengthSum = 0.0;
+};
 
 } // namespace objectReport
 

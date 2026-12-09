@@ -102,8 +102,9 @@ bool LayerListModel::dropMimeData(const QMimeData *data, Qt::DropAction action,
     return true;
 }
 
-LayerList::LayerList(QWidget *parent)
+LayerList::LayerList(gerbv_project_t &project, QWidget *parent)
     : QTreeView(parent)
+    , m_project(project)
 {
     m_listModel = new LayerListModel(this);
     m_model = m_listModel;
@@ -134,7 +135,7 @@ LayerList::LayerList(QWidget *parent)
                 QMetaObject::invokeMethod(
                     this,
                     [this] {
-                        reload(m_project);
+                        reload();
                         if (m_pendingSelect >= 0) {
                             const int select = std::min(
                                 m_pendingSelect, m_model->rowCount() - 1);
@@ -158,9 +159,8 @@ LayerList::LayerList(QWidget *parent)
             });
 }
 
-void LayerList::reload(gerbv_project_t *project)
+void LayerList::reload()
 {
-    m_project = project;
     const int previous = activeRow();
     m_updating = true;
     // Resetting the model wipes the header sections; block the resulting
@@ -182,35 +182,33 @@ void LayerList::reload(gerbv_project_t *project)
     }
     header()->blockSignals(false);
 
-    if (project) {
-        for (int i = 0; i <= project->last_loaded; ++i) {
-            gerbv_fileinfo_t *file = project->file[i];
-            if (!file) {
-                continue;
-            }
-
-            auto *visible = new QStandardItem();
-            visible->setData(i, Qt::UserRole);
-            visible->setCheckable(true);
-            visible->setCheckState(file->isVisible ? Qt::Checked : Qt::Unchecked);
-            visible->setEditable(false);
-
-            auto *swatch = new QStandardItem();
-            swatch->setData(QVariant::fromValue(swatchIcon(file)),
-                            Qt::DecorationRole);
-
-            auto *name = new QStandardItem(
-                QString::fromUtf8(file->name.c_str()));
-            name->setEditable(false);
-            if (file->layer_dirty) {
-                QFont font = name->font();
-                font.setItalic(true);
-                name->setFont(font);
-                name->setText(QLatin1Char('*') + name->text());
-            }
-
-            m_model->appendRow({visible, swatch, name});
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        gerbv_fileinfo_t *file = m_project.file[i];
+        if (!file) {
+            continue;
         }
+
+        auto *visible = new QStandardItem();
+        visible->setData(i, Qt::UserRole);
+        visible->setCheckable(true);
+        visible->setCheckState(file->isVisible ? Qt::Checked : Qt::Unchecked);
+        visible->setEditable(false);
+
+        auto *swatch = new QStandardItem();
+        swatch->setData(QVariant::fromValue(swatchIcon(file)),
+                        Qt::DecorationRole);
+
+        auto *name = new QStandardItem(
+            QString::fromUtf8(file->name.c_str()));
+        name->setEditable(false);
+        if (file->layer_dirty) {
+            QFont font = name->font();
+            font.setItalic(true);
+            name->setFont(font);
+            name->setText(QLatin1Char('*') + name->text());
+        }
+
+        m_model->appendRow({visible, swatch, name});
     }
 
     m_updating = false;
@@ -232,10 +230,10 @@ int LayerList::activeRow() const
 
 void LayerList::itemCheckChanged(const QModelIndex &index)
 {
-    if (m_updating || !m_project || index.column() != 0) {
+    if (m_updating || index.column() != 0) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index.row()];
+    gerbv_fileinfo_t *file = m_project.file[index.row()];
     if (!file) {
         return;
     }
@@ -275,7 +273,7 @@ void LayerList::keyPressEvent(QKeyEvent *event)
 void LayerList::contextMenuEvent(QContextMenuEvent *event)
 {
     const QModelIndex index = indexAt(event->pos());
-    if (index.isValid() && m_project && m_project->last_loaded >= 0) {
+    if (index.isValid() && m_project.last_loaded >= 0) {
         setCurrentIndex(index);
         emit contextMenuRequested(index.row(), event->globalPos());
         return;
@@ -288,15 +286,15 @@ void LayerList::layerDropRequested(int from, int target)
     // The view removes the dragged row from the model right after an accepted
     // drop (clearOrRemove() in startDrag()); the rowsRemoved hook schedules a
     // rebuild from the project, which stays the source of truth for order.
-    if (m_updating || !m_project || from < 0
-        || from > m_project->last_loaded) {
+    if (m_updating || from < 0
+        || from > m_project.last_loaded) {
         return;
     }
-    const int final = std::min(target, m_project->last_loaded);
+    const int final = std::min(target, m_project.last_loaded);
     m_dragCleanupPending = true;
     m_pendingSelect = final;
-    m_project->change_layer_order(from, final);
-    reload(m_project);
+    m_project.change_layer_order(from, final);
+    reload();
     const int select = std::min(final, m_model->rowCount() - 1);
     if (select >= 0) {
         selectionModel()->setCurrentIndex(

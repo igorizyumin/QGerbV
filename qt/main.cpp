@@ -32,6 +32,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <print>
 
 #include <filesystem>
@@ -303,7 +304,7 @@ int main(int argc, char *argv[])
         QSettings().setValue(QStringLiteral("visual/unit"), index);
     }
 
-    gerbv_project_t *project = gerbv_create_project();
+    std::unique_ptr<gerbv_project_t> project(gerbv_create_project());
     // Executable-relative paths, like the old main.c.
     project->execname = argv[0];
     project->execpath = std::filesystem::path(argv[0]).parent_path().string();
@@ -313,7 +314,6 @@ int main(int argc, char *argv[])
         if (!parseHexColor(parser.value(backgroundOption), &r, &g, &b, &a,
                            false, &error)) {
             std::println(std::cerr, "{}", qUtf8Printable(error));
-            gerbv_destroy_project(project);
             return 1;
         }
         project->background = gerbv_color_t {static_cast<uint16_t>(r * 257),
@@ -331,7 +331,6 @@ int main(int argc, char *argv[])
             != 0) {
             std::println(std::cerr, "Cannot load tool file \"{}\"",
                          qUtf8Printable(parser.value(toolsOption)));
-            gerbv_destroy_project(project);
             return 1;
         }
     }
@@ -350,7 +349,7 @@ int main(int argc, char *argv[])
 
     if (parser.isSet(projectOption)) {
         QString projectError;
-        if (!projectfile::open(project, parser.value(projectOption),
+        if (!projectfile::open(*project, parser.value(projectOption),
                                &projectError)) {
             std::println(std::cerr, "{}", qUtf8Printable(projectError));
             return 1;
@@ -392,7 +391,6 @@ int main(int argc, char *argv[])
         if (exportType < 0) {
             std::println(std::cerr, "Unrecognized \"{}\" export type.",
                          qUtf8Printable(typeName));
-            gerbv_destroy_project(project);
             return 1;
         }
 
@@ -420,7 +418,6 @@ int main(int argc, char *argv[])
             if (!parsePair(parser.value(windowOption), &parsedW, &parsedH)) {
                 std::println(std::cerr, "Bad window \"{}\"",
                              qUtf8Printable(parser.value(windowOption)));
-                gerbv_destroy_project(project);
                 return 1;
             }
             width = static_cast<float>(parsedW);
@@ -433,7 +430,6 @@ int main(int argc, char *argv[])
             if (!parsePair(parser.value(windowInchOption), &parsedW, &parsedH)) {
                 std::println(std::cerr, "Bad window \"{}\"",
                              qUtf8Printable(parser.value(windowInchOption)));
-                gerbv_destroy_project(project);
                 return 1;
             }
             width = static_cast<float>(parsedW);
@@ -519,9 +515,8 @@ int main(int argc, char *argv[])
                 : gerbvExport::defaultFileName(
                       static_cast<gerbvExport::Type>(exportType));
         const int status = gerbvExport::exportProject(
-            project, static_cast<gerbvExport::Type>(exportType), filename,
+            project.get(), static_cast<gerbvExport::Type>(exportType), filename,
             options);
-        gerbv_destroy_project(project);
         if (g_logFile.is_open()) {
             g_logFile.close();
         }
@@ -537,7 +532,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    MainWindow window(project, nullptr, initialSize);
+    MainWindow window(std::move(project), nullptr, initialSize);
     window.show();
 
     // Dev hook: GERBV_SCREENSHOT=<file> grabs the window once (works with
@@ -550,7 +545,6 @@ int main(int argc, char *argv[])
     }
 
     const int status = app.exec();
-    gerbv_destroy_project(project);
     if (g_logFile.is_open()) {
         g_logFile.close();
     }

@@ -93,7 +93,7 @@ int main(int argc, char *argv[])
 
     const QString projectFile = tmp.filePath(QStringLiteral("round.gvp"));
     QString error;
-    if (!projectfile::saveAs(p, projectFile, &error)) {
+    if (!projectfile::saveAs(*p, projectFile, &error)) {
         std::printf("FAIL saveAs: %s\n", qUtf8Printable(error));
         return 1;
     }
@@ -101,7 +101,7 @@ int main(int argc, char *argv[])
     check(!projectfile::isGerbvProject(layer0), "isGerbvProject(gerber)");
 
     gerbv_project_t *q = gerbv_create_project();
-    if (!projectfile::open(q, projectFile, &error)) {
+    if (!projectfile::open(*q, projectFile, &error)) {
         std::printf("FAIL open: %s\n", qUtf8Printable(error));
         return 1;
     }

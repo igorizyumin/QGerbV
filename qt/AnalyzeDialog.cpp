@@ -95,10 +95,10 @@ void fillGeneralErrors(QTableWidget *table,
     }
 }
 
-QString boundingSize(gerbv_image_t *image, DisplayUnit unit)
+QString boundingSize(const gerbv_image_t &image, DisplayUnit unit)
 {
-    const double w = std::fabs(image->info->max_x - image->info->min_x);
-    const double h = std::fabs(image->info->max_y - image->info->min_y);
+    const double w = std::fabs(image.info->max_x - image.info->min_x);
+    const double h = std::fabs(image.info->max_y - image.info->min_y);
     return QStringLiteral("%1 x %2 %3")
         .arg(toDisplay(w, unit), 0, 'g', 6)
         .arg(toDisplay(h, unit), 0, 'g', 6)
@@ -140,7 +140,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             addRow(general, {QString::number(i + 1), tr("RS-274X file"),
                              QString::fromUtf8(file->fullPathname.c_str())});
             addRow(general, {QString::number(i + 1), tr("Bounding size"),
-                             boundingSize(file->image.get(), unit)});
+                             boundingSize(*file->image, unit)});
             if (stat->layer_count > 0 && !stat->error_list.empty()) {
                 fillGeneralErrors(general, stat->error_list, i);
             }
@@ -283,7 +283,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         addRow(general, {QString::number(i + 1), tr("Excellon file"),
                          QString::fromUtf8(file->fullPathname.c_str())});
         addRow(general, {QString::number(i + 1), tr("Bounding size"),
-                         boundingSize(file->image.get(), unit)});
+                         boundingSize(*file->image, unit)});
         if (stat->layer_count > 0 && !stat->error_list.empty()) {
             fillGeneralErrors(general, stat->error_list, i);
         }

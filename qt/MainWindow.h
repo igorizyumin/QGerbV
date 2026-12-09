@@ -13,10 +13,13 @@
 #define MAINWINDOW_H
 #include "BoardView.h"
 #include "Export.h"
+#include "ObjectReport.h"
 
 #include <QMainWindow>
 #include <QSize>
 #include <QStringList>
+
+#include <memory>
 
 #include "Export.h"
 #include "Units.h"
@@ -41,9 +44,10 @@ class MainWindow : public QMainWindow
 {
     Q_OBJECT
 public:
-    /// The project is owned by main(); it is not destroyed here.
+    /// The window owns the project; it is destroyed with the window.
     /// initialSize (if valid) wins over the stored window geometry.
-    explicit MainWindow(gerbv_project_t *project, QWidget *parent = nullptr,
+    explicit MainWindow(std::unique_ptr<gerbv_project_t> project,
+                        QWidget *parent = nullptr,
                         const QSize &initialSize = QSize());
     ~MainWindow() override;
 
@@ -120,11 +124,12 @@ private:
     bool confirmDeleteObjects();
     void updateStatusCoords();
     static QString statusHintForTool(BoardView::Tool tool);
-    /// Applies a render type to the view and the render-type combo.
-    static void renderTypeHook(int renderType);
-    static MainWindow *s_instance;
+    /// Applies the project's render type to the view and the render-type
+    /// combo.
+    void applyProjectRenderType();
 
-    gerbv_project_t *m_project;
+    std::unique_ptr<gerbv_project_t> m_project;
+    objectReport::Builder m_objectReport;
     BoardView *m_view = nullptr;
     LayerList *m_layerList = nullptr;
     MessagesPane *m_messages = nullptr;

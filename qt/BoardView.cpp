@@ -38,8 +38,9 @@ const QColor kOutlineColor(195, 195, 195);
 const QColor kMeasureColor(234, 117, 253);
 } // namespace
 
-BoardView::BoardView(QWidget *parent)
+BoardView::BoardView(gerbv_project_t &project, QWidget *parent)
     : QWidget(parent)
+    , m_project(project)
 {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
@@ -49,12 +50,6 @@ BoardView::BoardView(QWidget *parent)
     m_renderInfo.scaleFactorX = 1.0;
     m_renderInfo.scaleFactorY = 1.0;
 
-}
-
-void BoardView::setProject(gerbv_project_t *project)
-{
-    m_project = project;
-    m_autoFit = true;
     renderToImage();
 }
 
@@ -105,13 +100,6 @@ void BoardView::updateCursor()
 
 void BoardView::renderToImage()
 {
-    if (!m_project) {
-        m_image = QImage();
-        m_selectionOverlayValid = false;
-        update();
-        emit viewChanged();
-        return;
-    }
 
     const double dpr = devicePixelRatioF();
     const int pixelWidth = qRound(width() * dpr);
@@ -125,8 +113,8 @@ void BoardView::renderToImage()
 
     // Like the old GTK app: keep the scene fitted to the window until the
     // user zooms or pans themselves.
-    if (m_autoFit && m_project->last_loaded >= 0) {
-        m_project->zoom_to_fit_display(&m_renderInfo);
+    if (m_autoFit && m_project.last_loaded >= 0) {
+        m_project.zoom_to_fit_display(&m_renderInfo);
     }
 
     if (m_image.size() != QSize(pixelWidth, pixelHeight)
@@ -139,7 +127,7 @@ void BoardView::renderToImage()
         m_image.bits(), CAIRO_FORMAT_ARGB32, pixelWidth, pixelHeight,
         m_image.bytesPerLine());
     cairo_t *cr = cairo_create(surface);
-    m_project->render_all_layers_to_cairo_target(cr, &m_renderInfo);
+    m_project.render_all_layers_to_cairo_target(cr, &m_renderInfo);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);
 
@@ -150,7 +138,7 @@ void BoardView::renderToImage()
 
 void BoardView::rebuildSelectionOverlay()
 {
-    if (!m_project || m_image.isNull()
+    if (m_image.isNull()
         || selection_length(&m_selection) == 0) {
         m_selectionOverlayValid = false;
         return;
@@ -170,10 +158,10 @@ void BoardView::rebuildSelectionOverlay()
     cairo_surface_t *surface = cairo_image_surface_create_for_data(
         m_selectionOverlay.bits(), CAIRO_FORMAT_ARGB32, width, height,
         m_selectionOverlay.bytesPerLine());
-    for (int i = m_project->last_loaded; i >= 0; --i) {
-        gerbv_fileinfo_t *file = m_project->file[i];
+    for (int i = m_project.last_loaded; i >= 0; --i) {
+        gerbv_fileinfo_t *file = m_project.file[i];
         if (!file
-            || (!m_project->show_invisible_selection && !file->isVisible)) {
+            || (!m_project.show_invisible_selection && !file->isVisible)) {
             continue;
         }
         for (unsigned int j = 0; j < selection_length(&m_selection); ++j) {
@@ -210,13 +198,10 @@ void BoardView::paintEvent(QPaintEvent * /*event*/)
 {
     QPainter painter(this);
     if (m_image.isNull()) {
-        QColor background = Qt::white;
-        if (m_project) {
-            background = QColor::fromRgbF(
-                m_project->background.red / double(UINT16_MAX),
-                m_project->background.green / double(UINT16_MAX),
-                m_project->background.blue / double(UINT16_MAX));
-        }
+        const QColor background = QColor::fromRgbF(
+            m_project.background.red / double(UINT16_MAX),
+            m_project.background.green / double(UINT16_MAX),
+            m_project.background.blue / double(UINT16_MAX));
         painter.fillRect(rect(), background);
         return;
     }
@@ -319,14 +304,11 @@ void BoardView::zoomOut()
 
 void BoardView::zoomToFit()
 {
-    if (!m_project) {
-        return;
-    }
     m_autoFit = true;
     const double dpr = devicePixelRatioF();
     m_renderInfo.displayWidth = qRound(width() * dpr);
     m_renderInfo.displayHeight = qRound(height() * dpr);
-    m_project->zoom_to_fit_display(&m_renderInfo);
+    m_project.zoom_to_fit_display(&m_renderInfo);
     renderToImage();
 }
 
@@ -383,17 +365,14 @@ void BoardView::clearSelection(bool silent)
 
 int BoardView::deleteSelectedObjects()
 {
-    if (!m_project) {
-        return 0;
-    }
     int deleted = 0;
     for (unsigned int i = 0; i < selection_length(&m_selection);) {
         const gerbv_selection_item_t item =
             selection_get_item_by_index(&m_selection, i);
         gerbv_fileinfo_t *file = nullptr;
-        for (int f = 0; f <= m_project->last_loaded; ++f) {
-            if (m_project->file[f] && m_project->file[f]->image.get() == item.image) {
-                file = m_project->file[f];
+        for (int f = 0; f <= m_project.last_loaded; ++f) {
+            if (m_project.file[f] && m_project.file[f]->image.get() == item.image) {
+                file = m_project.file[f];
                 break;
             }
         }
@@ -429,12 +408,12 @@ void BoardView::removeSelectionOf(gerbv_image_t *image)
 void BoardView::findSelection(int action, bool box, const QPointF &corner1,
                               const QPointF &corner2)
 {
-    if (!m_project || m_activeLayer < 0
-        || m_activeLayer > m_project->last_loaded) {
+    if (m_activeLayer < 0
+        || m_activeLayer > m_project.last_loaded) {
         clearSelection();
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[m_activeLayer];
+    gerbv_fileinfo_t *file = m_project.file[m_activeLayer];
     if (!file || !file->image || !file->isVisible) {
         clearSelection();
         return;
@@ -475,11 +454,11 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
     if (qEnvironmentVariableIsSet("GERBV_SELECTION_TRACE")) {
         std::print(std::cerr, "  find: action={} post={} active={}",
                    int(action), int(count), m_activeLayer);
-        for (int i = 0; i <= m_project->last_loaded; ++i) {
+        for (int i = 0; i <= m_project.last_loaded; ++i) {
             int n = 0;
             for (unsigned int k = 0; k < count; ++k) {
                 n += selection_get_item_by_index(&m_selection, k).image
-                     == m_project->file[i]->image.get();
+                     == m_project.file[i]->image.get();
             }
             std::print(std::cerr, " L{}:{}", i, n);
         }
@@ -498,19 +477,20 @@ QString BoardView::measuredDistanceText() const
     const double distance = std::hypot(dx, dy);
     switch (m_unit) {
     case DisplayUnit::Mils:
-        return QString::asprintf("Measured distance: %8.2f mils "
-                                 "(%8.2f x, %8.2f y)",
-                                 toDisplay(distance, m_unit),
-                                 toDisplay(dx, m_unit), toDisplay(dy, m_unit));
+        return QStringLiteral("Measured distance: %1 mils (%2 x, %3 y)")
+            .arg(toDisplay(distance, m_unit), 8, 'f', 2)
+            .arg(toDisplay(dx, m_unit), 8, 'f', 2)
+            .arg(toDisplay(dy, m_unit), 8, 'f', 2);
     case DisplayUnit::Mm:
-        return QString::asprintf("Measured distance: %8.3f mm "
-                                 "(%8.3f x, %8.3f y)",
-                                 toDisplay(distance, m_unit),
-                                 toDisplay(dx, m_unit), toDisplay(dy, m_unit));
+        return QStringLiteral("Measured distance: %1 mm (%2 x, %3 y)")
+            .arg(toDisplay(distance, m_unit), 8, 'f', 3)
+            .arg(toDisplay(dx, m_unit), 8, 'f', 3)
+            .arg(toDisplay(dy, m_unit), 8, 'f', 3);
     case DisplayUnit::Inches:
-        return QString::asprintf("Measured distance: %4.5f in "
-                                 "(%4.5f x, %4.5f y)",
-                                 distance, dx, dy);
+        return QStringLiteral("Measured distance: %1 in (%2 x, %3 y)")
+            .arg(distance, 4, 'f', 5)
+            .arg(dx, 4, 'f', 5)
+            .arg(dy, 4, 'f', 5);
     }
     return QString();
 }

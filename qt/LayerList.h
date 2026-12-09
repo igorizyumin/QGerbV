@@ -45,10 +45,10 @@ class LayerList : public QTreeView
 {
     Q_OBJECT
 public:
-    explicit LayerList(QWidget *parent = nullptr);
+    explicit LayerList(gerbv_project_t &project, QWidget *parent = nullptr);
 
     /// Rebuild the model from the project (safe to call any time).
-    void reload(gerbv_project_t *project);
+    void reload();
 
     [[nodiscard]] int activeRow() const;
 
@@ -76,7 +76,7 @@ private:
     bool restoreColumnWidths();
 
     QStandardItemModel *m_model = nullptr;
-    gerbv_project_t *m_project = nullptr;
+    gerbv_project_t &m_project;
     bool m_updating = false;
     bool m_columnsRestored = false;
     /// Current header widths, re-applied after every model reset.

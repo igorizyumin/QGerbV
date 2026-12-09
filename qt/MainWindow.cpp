@@ -111,12 +111,13 @@ gerbv_color_t qColorToLayerColor(const QColor &color)
 
 /// Suggested export name like visible_file_name(): first visible layer name,
 /// or "untitled" when several (or none) are visible.
-QString suggestedExportName(gerbv_project_t *project, const QString &extension)
+QString suggestedExportName(const gerbv_project_t &project,
+                            const QString &extension)
 {
     int count = 0;
     QString name;
-    for (int i = 0; i <= project->last_loaded; ++i) {
-        gerbv_fileinfo_t *file = project->file[i];
+    for (int i = 0; i <= project.last_loaded; ++i) {
+        gerbv_fileinfo_t *file = project.file[i];
         if (file && file->isVisible) {
             if (count == 0) {
                 name = QString::fromUtf8(file->name.c_str());
@@ -132,10 +133,10 @@ QString suggestedExportName(gerbv_project_t *project, const QString &extension)
 
 } // namespace
 
-MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
-                       const QSize &initialSize)
+MainWindow::MainWindow(std::unique_ptr<gerbv_project_t> project,
+                       QWidget *parent, const QSize &initialSize)
     : QMainWindow(parent)
-    , m_project(project)
+    , m_project(std::move(project))
     , m_initialSize(initialSize)
 {
     setAcceptDrops(true);
@@ -198,10 +199,8 @@ MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
     connect(m_layerList, &LayerList::layersReordered, this,
             [this] { m_view->refresh(); });
 
-    s_instance = this;
-
     restoreSettings();
-    renderTypeHook(project->renderType);
+    applyProjectRenderType();
     if (m_initialSize.isValid()) {
         resize(m_initialSize);
     }
@@ -210,23 +209,18 @@ MainWindow::MainWindow(gerbv_project_t *project, QWidget *parent,
     setStatusRight(statusHintForTool(BoardView::Tool::Pointer));
 }
 
-MainWindow *MainWindow::s_instance = nullptr;
-
-void MainWindow::renderTypeHook(int renderType)
+void MainWindow::applyProjectRenderType()
 {
-    if (s_instance) {
-        s_instance->m_view->setRenderType(renderType);
-        s_instance->m_renderCombo->setCurrentIndex(
-            renderType == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1);
-    }
+    m_view->setRenderType(m_project->renderType);
+    m_renderCombo->setCurrentIndex(
+        m_project->renderType == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1);
 }
 
 MainWindow::~MainWindow() = default;
 
 void MainWindow::createViewArea()
 {
-    m_view = new BoardView(this);
-    m_view->setProject(m_project);
+    m_view = new BoardView(*m_project, this);
     m_hRuler = new RulerWidget(Qt::Horizontal, this);
     m_vRuler = new RulerWidget(Qt::Vertical, this);
     m_hScroll = new QScrollBar(Qt::Horizontal, this);
@@ -256,7 +250,7 @@ void MainWindow::createDocks()
             this, &MainWindow::renderComboChanged);
     layersLayout->addWidget(m_renderCombo);
 
-    m_layerList = new LayerList(layersPage);
+    m_layerList = new LayerList(*m_project, layersPage);
     layersLayout->addWidget(m_layerList, 1);
 
     m_layersDock = new QDockWidget(tr("Layers"), this);
@@ -742,7 +736,7 @@ void MainWindow::updateLayerDependentState()
 
 void MainWindow::refreshLayers()
 {
-    m_layerList->reload(m_project);
+    m_layerList->reload();
     updateLayerDependentState();
     m_view->refresh();
     syncRulers();
@@ -898,9 +892,9 @@ void MainWindow::openFiles(const QStringList &filenames)
     for (const QString &filename : filenames) {
         if (projectfile::isGerbvProject(filename)) {
             QString error;
-            if (projectfile::open(m_project, filename, &error)) {
+            if (projectfile::open(*m_project, filename, &error)) {
                 m_project->path = QFileInfo(filename).path().toStdString();
-                renderTypeHook(m_project->renderType);
+                applyProjectRenderType();
             } else {
                 QMessageBox::warning(this, tr("Gerbv Alert"), error);
             }
@@ -1014,7 +1008,7 @@ void MainWindow::saveLayerAs()
         exportGeometryForLayer(type, index, filename);
     } else {
         gerbvExport::Options options;
-        if (gerbvExport::exportProject(m_project, type, filename, options)
+        if (gerbvExport::exportProject(m_project.get(), type, filename, options)
             != 0) {
             QMessageBox::warning(this, tr("Gerbv Alert"), tr("Export failed."));
         }
@@ -1028,7 +1022,7 @@ void MainWindow::saveProject()
         return;
     }
     QString error;
-    if (!projectfile::save(m_project, &error)) {
+    if (!projectfile::save(*m_project, &error)) {
         QMessageBox::warning(this, tr("Gerbv Alert"), error);
     }
 }
@@ -1046,7 +1040,7 @@ void MainWindow::saveProjectAs()
         return;
     }
     QString error;
-    if (!projectfile::saveAs(m_project, filename, &error)) {
+    if (!projectfile::saveAs(*m_project, filename, &error)) {
         QMessageBox::warning(this, tr("Gerbv Alert"), error);
         return;
     }
@@ -1065,7 +1059,7 @@ void MainWindow::exportRender(gerbvExport::Type type)
 {
     const QString extension =
         QStringLiteral(".") + QString::fromLatin1(gerbvExport::typeName(type));
-    ExportDialog dialog(type, suggestedExportName(m_project, extension), this);
+    ExportDialog dialog(type, suggestedExportName(*m_project, extension), this);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
@@ -1073,7 +1067,7 @@ void MainWindow::exportRender(gerbvExport::Type type)
     if (type == gerbvExport::Type::Svg) {
         m_project->use_cairo_svg = dialog.useCairoSvg();
     }
-    if (gerbvExport::exportProject(m_project, type, dialog.fileName(), options)
+    if (gerbvExport::exportProject(m_project.get(), type, dialog.fileName(), options)
         != 0) {
         QMessageBox::warning(this, tr("Gerbv Alert"), tr("Export failed."));
     }
@@ -1520,6 +1514,7 @@ void MainWindow::showMessagesPanel()
 
 void MainWindow::clearMessages()
 {
+    m_objectReport.reset();
     m_messages->clearLog();
 }
 
@@ -1527,7 +1522,7 @@ namespace {
 
 /// 30-second render loop, port of callbacks_support_benchmark() (the GDK
 /// mode is gone with the GTK backend; both cairo modes are timed).
-void benchmarkMode(gerbv_project_t *project, gerbv_render_info_t &renderInfo,
+void benchmarkMode(gerbv_project_t &project, gerbv_render_info_t &renderInfo,
                    const QString &label,
                    const std::function<void(const QString &)> &log)
 {
@@ -1539,7 +1534,7 @@ void benchmarkMode(gerbv_project_t *project, gerbv_render_info_t &renderInfo,
             CAIRO_FORMAT_ARGB32, renderInfo.displayWidth,
             renderInfo.displayHeight);
         cairo_t *cr = cairo_create(surface);
-        project->render_all_layers_to_cairo_target(cr, &renderInfo);
+        project.render_all_layers_to_cairo_target(cr, &renderInfo);
         cairo_destroy(cr);
         cairo_surface_destroy(surface);
         ++iterations;
@@ -1610,9 +1605,9 @@ void MainWindow::alignLayers(int secondToFirst)
         selection_get_item_by_index(&sel, 1)};
     gerbv_fileinfo_t *fi[2] = {
         gerbv_get_fileinfo_for_image(
-            item[0].image, m_project),
+            item[0].image, m_project.get()),
         gerbv_get_fileinfo_for_image(
-            item[1].image, m_project)};
+            item[1].image, m_project.get())};
     if (!fi[0] || !fi[1] || fi[0] == fi[1]) {
         return;
     }
@@ -1651,7 +1646,7 @@ void MainWindow::alignLayers(int secondToFirst)
         }
         gerbv_transform_coord_for_image(x + i, y + i,
                                         item[i].image,
-                                        m_project);
+                                        m_project.get());
     }
 
     if (secondToFirst) {
@@ -1667,13 +1662,13 @@ void MainWindow::alignLayers(int secondToFirst)
 
 void MainWindow::analyzeGerbers()
 {
-    AnalyzeDialog dialog(AnalyzeDialog::Kind::Gerber, m_project, m_unit, this);
+    AnalyzeDialog dialog(AnalyzeDialog::Kind::Gerber, m_project.get(), m_unit, this);
     dialog.exec();
 }
 
 void MainWindow::analyzeDrills()
 {
-    AnalyzeDialog dialog(AnalyzeDialog::Kind::Drill, m_project, m_unit, this);
+    AnalyzeDialog dialog(AnalyzeDialog::Kind::Drill, m_project.get(), m_unit, this);
     dialog.exec();
 }
 
@@ -1699,7 +1694,7 @@ void MainWindow::runBenchmark()
     m_project->zoom_to_fit_display(&renderInfo);
 
     log(tr("Running full zoom benchmark..."));
-    benchmarkMode(m_project, renderInfo, tr("NORMAL (=Cairo)"), log);
+    benchmarkMode(*m_project, renderInfo, tr("NORMAL (=Cairo)"), log);
 
     log(tr("Running x5 zoom benchmark..."));
     renderInfo.lowerLeftX +=
@@ -1709,7 +1704,7 @@ void MainWindow::runBenchmark()
     renderInfo.scaleFactorX *= 5;
     renderInfo.scaleFactorY *= 5;
     renderInfo.renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
-    benchmarkMode(m_project, renderInfo, tr("HIGH QUALITY (=Cairo)"), log);
+    benchmarkMode(*m_project, renderInfo, tr("HIGH QUALITY (=Cairo)"), log);
 }
 
 void MainWindow::printPage()
@@ -1781,9 +1776,9 @@ void MainWindow::showObjectProperties()
             m_messages->appendMessage(GERBV_LOG_MESSAGE, QString());
         }
         const QStringList lines =
-            objectReport::build(item.net,
-                               item.image,
-                               m_project, m_unit);
+            m_objectReport.build(*item.net,
+                                 *item.image,
+                                 *m_project, m_unit);
         for (const QString &line : lines) {
             m_messages->appendMessage(GERBV_LOG_MESSAGE, line);
         }

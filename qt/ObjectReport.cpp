@@ -17,20 +17,22 @@
 namespace objectReport {
 namespace {
 
-double s_lengthSum = 0.0;
-DisplayUnit s_unit = DisplayUnit::Mils;
-
-double su(double inches)
+/// Per-report state: the display unit and the accumulated line length
+/// (old screen.length_sum), which survives across build() calls.
+struct ReportState
 {
-    return toDisplay(inches, s_unit);
+    DisplayUnit unit;
+    double lengthSum;
+};
+
+double su(const ReportState &state, double inches)
+{
+    return toDisplay(inches, state.unit);
 }
 
-const char *ustr()
+QString ustr(const ReportState &state)
 {
-    // static so the pointer stays valid for the whole asprintf call
-    static QString cache;
-    cache = unitName(s_unit);
-    return cache.toUtf8().constData();
+    return unitName(state.unit);
 }
 
 class LineBuilder
@@ -47,12 +49,13 @@ private:
     QStringList &m_out;
 };
 
-void apertureReport(QStringList &out, int apertureNum, double &x, double &y,
-                    gerbv_image_t *img, gerbv_project_t *prj)
+void apertureReport(QStringList &out, const ReportState &state,
+                    int apertureNum, double &x, double &y,
+                    const gerbv_image_t &img, const gerbv_project_t &prj)
 {
-    const gerbv_aperture_type_t type = img->aperture[apertureNum]->type;
-    double *params = img->aperture[apertureNum]->parameter;
-    const std::vector<gerbv_simplified_amacro_t> &simp = img->aperture[apertureNum]->simplified;
+    const gerbv_aperture_type_t type = img.aperture[apertureNum]->type;
+    double *params = img.aperture[apertureNum]->parameter;
+    const std::vector<gerbv_simplified_amacro_t> &simp = img.aperture[apertureNum]->simplified;
     const gerbv_simplified_amacro_t *sam = simp.empty() ? nullptr : &simp.front();
     LineBuilder msg(out);
 
@@ -64,103 +67,125 @@ void apertureReport(QStringList &out, int apertureNum, double &x, double &y,
 
     switch (type) {
     case GERBV_APTYPE_CIRCLE:
-        msg("    Diameter: %g %s", su(params[0]), ustr());
+        msg("    Diameter: %g %s", su(state, params[0]), qUtf8Printable(ustr(state)));
         break;
     case GERBV_APTYPE_RECTANGLE:
     case GERBV_APTYPE_OVAL:
-        msg("    Dimensions: %gx%g %s", su(params[0]), su(params[1]), ustr());
+        msg("    Dimensions: %gx%g %s", su(state, params[0]), su(state, params[1]),
+            qUtf8Printable(ustr(state)));
         break;
     case GERBV_APTYPE_MACRO:
         switch (sam->type) {
         case GERBV_APTYPE_MACRO_CIRCLE:
-            msg("    Diameter: %g %s", su(sam->parameter[CIRCLE_DIAMETER]),
-                ustr());
+            msg("    Diameter: %g %s", su(state, sam->parameter[CIRCLE_DIAMETER]),
+                qUtf8Printable(ustr(state)));
             x += sam->parameter[CIRCLE_CENTER_X];
             y += sam->parameter[CIRCLE_CENTER_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Center: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Center: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             break;
         case GERBV_APTYPE_MACRO_OUTLINE:
             msg("    Number of points: %g",
                 sam->parameter[OUTLINE_NUMBER_OF_POINTS]);
             x += sam->parameter[OUTLINE_FIRST_X];
             y += sam->parameter[OUTLINE_FIRST_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Start: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Start: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             msg("    Rotation: %g deg",
                 sam->parameter[OUTLINE_ROTATION_IDX(sam->parameter)]);
             break;
         case GERBV_APTYPE_MACRO_POLYGON:
             msg("    Number of points: %g",
                 sam->parameter[POLYGON_NUMBER_OF_POINTS]);
-            msg("    Diameter: %g %s", su(sam->parameter[POLYGON_DIAMETER]),
-                ustr());
+            msg("    Diameter: %g %s", su(state, sam->parameter[POLYGON_DIAMETER]),
+                qUtf8Printable(ustr(state)));
             x += sam->parameter[POLYGON_CENTER_X];
             y += sam->parameter[POLYGON_CENTER_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Center: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Center: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             msg("    Rotation: %g deg", sam->parameter[POLYGON_ROTATION]);
             break;
         case GERBV_APTYPE_MACRO_MOIRE:
             msg("    Outside diameter: %g %s",
-                su(sam->parameter[MOIRE_OUTSIDE_DIAMETER]), ustr());
+                su(state, sam->parameter[MOIRE_OUTSIDE_DIAMETER]),
+                qUtf8Printable(ustr(state)));
             msg("    Ring thickness: %g %s",
-                su(sam->parameter[MOIRE_CIRCLE_THICKNESS]), ustr());
-            msg("    Gap width: %g %s", su(sam->parameter[MOIRE_GAP_WIDTH]),
-                ustr());
+                su(state, sam->parameter[MOIRE_CIRCLE_THICKNESS]),
+                qUtf8Printable(ustr(state)));
+            msg("    Gap width: %g %s", su(state, sam->parameter[MOIRE_GAP_WIDTH]),
+                qUtf8Printable(ustr(state)));
             msg("    Number of rings: %g",
                 sam->parameter[MOIRE_NUMBER_OF_CIRCLES]);
             msg("    Crosshair thickness: %g %s",
-                su(sam->parameter[MOIRE_CROSSHAIR_THICKNESS]), ustr());
+                su(state, sam->parameter[MOIRE_CROSSHAIR_THICKNESS]),
+                qUtf8Printable(ustr(state)));
             msg("    Crosshair length: %g %s",
-                su(sam->parameter[MOIRE_CROSSHAIR_LENGTH]), ustr());
+                su(state, sam->parameter[MOIRE_CROSSHAIR_LENGTH]),
+                qUtf8Printable(ustr(state)));
             x += sam->parameter[MOIRE_CENTER_X];
             y += sam->parameter[MOIRE_CENTER_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Center: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Center: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             msg("    Rotation: %g deg", sam->parameter[MOIRE_ROTATION]);
             break;
         case GERBV_APTYPE_MACRO_THERMAL:
             msg("    Outside diameter: %g %s",
-                su(sam->parameter[THERMAL_OUTSIDE_DIAMETER]), ustr());
+                su(state, sam->parameter[THERMAL_OUTSIDE_DIAMETER]),
+                qUtf8Printable(ustr(state)));
             msg("    Inside diameter: %g %s",
-                su(sam->parameter[THERMAL_INSIDE_DIAMETER]), ustr());
+                su(state, sam->parameter[THERMAL_INSIDE_DIAMETER]),
+                qUtf8Printable(ustr(state)));
             msg("    Crosshair thickness: %g %s",
-                su(sam->parameter[THERMAL_CROSSHAIR_THICKNESS]), ustr());
+                su(state, sam->parameter[THERMAL_CROSSHAIR_THICKNESS]),
+                qUtf8Printable(ustr(state)));
             x += sam->parameter[THERMAL_CENTER_X];
             y += sam->parameter[THERMAL_CENTER_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Center: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Center: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             msg("    Rotation: %g deg", sam->parameter[THERMAL_ROTATION]);
             break;
         case GERBV_APTYPE_MACRO_LINE20:
-            msg("    Width: %g %s", su(sam->parameter[LINE20_WIDTH]), ustr());
+            msg("    Width: %g %s", su(state, sam->parameter[LINE20_WIDTH]),
+                qUtf8Printable(ustr(state)));
             x += sam->parameter[LINE20_START_X];
             y += sam->parameter[LINE20_START_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Start: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Start: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             x += sam->parameter[LINE20_END_X];
             y += sam->parameter[LINE20_END_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Stop: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Stop: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             msg("    Rotation: %g deg", sam->parameter[LINE20_ROTATION]);
             break;
         case GERBV_APTYPE_MACRO_LINE21:
-            msg("    Width: %g %s", su(sam->parameter[LINE21_WIDTH]), ustr());
-            msg("    Height: %g %s", su(sam->parameter[LINE21_HEIGHT]), ustr());
+            msg("    Width: %g %s", su(state, sam->parameter[LINE21_WIDTH]),
+                qUtf8Printable(ustr(state)));
+            msg("    Height: %g %s", su(state, sam->parameter[LINE21_HEIGHT]),
+                qUtf8Printable(ustr(state)));
             x += sam->parameter[LINE21_CENTER_X];
             y += sam->parameter[LINE21_CENTER_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Center: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Center: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             msg("    Rotation: %g deg", sam->parameter[LINE21_ROTATION]);
             break;
         case GERBV_APTYPE_MACRO_LINE22:
-            msg("    Width: %g %s", su(sam->parameter[LINE22_WIDTH]), ustr());
-            msg("    Height: %g %s", su(sam->parameter[LINE22_HEIGHT]), ustr());
+            msg("    Width: %g %s", su(state, sam->parameter[LINE22_WIDTH]),
+                qUtf8Printable(ustr(state)));
+            msg("    Height: %g %s", su(state, sam->parameter[LINE22_HEIGHT]),
+                qUtf8Printable(ustr(state)));
             x += sam->parameter[LINE22_LOWER_LEFT_X];
             y += sam->parameter[LINE22_LOWER_LEFT_Y];
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Lower left: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Lower left: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             msg("    Rotation: %g deg", sam->parameter[LINE22_ROTATION]);
             break;
         default:
@@ -172,64 +197,67 @@ void apertureReport(QStringList &out, int apertureNum, double &x, double &y,
     }
 }
 
-void drillReport(QStringList &out, gerbv_image_t *img, int apertureNum)
+void drillReport(QStringList &out, const ReportState &state,
+                 const gerbv_image_t &img, int apertureNum)
 {
-    const gerbv_aperture_type_t type = img->aperture[apertureNum]->type;
-    double *params = img->aperture[apertureNum]->parameter;
+    const gerbv_aperture_type_t type = img.aperture[apertureNum]->type;
+    double *params = img.aperture[apertureNum]->parameter;
     LineBuilder msg(out);
 
     msg("    Tool used: T%d", apertureNum);
     if (type == GERBV_APTYPE_CIRCLE) {
-        msg("    Diameter: %g %s", su(params[0]), ustr());
+        msg("    Diameter: %g %s", su(state, params[0]),
+            qUtf8Printable(ustr(state)));
     }
 }
 
-void netLayerFileReport(QStringList &out, gerbv_net_t *net,
-                        gerbv_image_t *img, gerbv_project_t *prj)
+void netLayerFileReport(QStringList &out, const gerbv_net_t &net,
+                        const gerbv_image_t &img, const gerbv_project_t &prj)
 {
     LineBuilder msg(out);
-    if (!net->label.empty()) {
-        msg("    Net label: %s", net->label.c_str());
+    if (!net.label.empty()) {
+        msg("    Net label: %s", net.label.c_str());
     }
-    if (!net->layer->name.empty()) {
-        msg("    Layer name: %s", net->layer->name.c_str());
+    if (!net.layer->name.empty()) {
+        msg("    Layer name: %s", net.layer->name.c_str());
     }
-    for (int i = 0; i <= prj->last_loaded; i++) {
-        if (img == prj->file[i]->image.get()) {
-            msg("    In file: %s", prj->file[i]->name.c_str());
+    for (int i = 0; i <= prj.last_loaded; i++) {
+        if (&img == prj.file[i]->image.get()) {
+            msg("    In file: %s", prj.file[i]->name.c_str());
         }
     }
 }
 
-void apertureStateReport(QStringList &out, gerbv_net_t *net,
-                         gerbv_image_t *img, gerbv_project_t *prj)
+void apertureStateReport(QStringList &out, ReportState &state,
+                         gerbv_net_t &net, const gerbv_image_t &img,
+                         const gerbv_project_t &prj)
 {
-    const gerbv_layertype_t layerType = img->layertype;
+    const gerbv_layertype_t layerType = img.layertype;
     bool showLength = false;
-    bool apertureIsValid = net->aperture > 0;
+    bool apertureIsValid = net.aperture > 0;
     double x = 0, y = 0, len = 0;
     LineBuilder msg(out);
 
-    switch (net->aperture_state) {
+    switch (net.aperture_state) {
     case GERBV_APERTURE_STATE_OFF:
         break;
     case GERBV_APERTURE_STATE_ON:
-        switch (net->interpolation) {
+        switch (net.interpolation) {
         case GERBV_INTERPOLATION_LINEARx1:
         case GERBV_INTERPOLATION_LINEARx10:
         case GERBV_INTERPOLATION_LINEARx01:
         case GERBV_INTERPOLATION_LINEARx001:
             msg(layerType != GERBV_LAYERTYPE_DRILL ? "Object type: Line"
                                                    : "Object type: Slot (drilled)");
-            len = std::hypot(net->start_x - net->stop_x,
-                             net->start_y - net->stop_y);
+            len = std::hypot(net.start_x - net.stop_x,
+                             net.start_y - net.stop_y);
             showLength = true;
             break;
         case GERBV_INTERPOLATION_CW_CIRCULAR:
         case GERBV_INTERPOLATION_CCW_CIRCULAR:
             msg("Object type: Arc");
-            len = M_PI * net->cirseg->width
-                  * (std::fabs(net->cirseg->angle1 - net->cirseg->angle2)
+            len = M_PI * net.cirseg->width
+                  * (std::fabs(net.cirseg->angle1 - net.cirseg->angle2)
                      / 360.0);
             showLength = true;
             break;
@@ -243,42 +271,46 @@ void apertureStateReport(QStringList &out, gerbv_net_t *net,
         }
         if (apertureIsValid) {
             if (layerType != GERBV_LAYERTYPE_DRILL) {
-                apertureReport(out, net->aperture,
-                               net->start_x, net->start_y, img, prj);
+                apertureReport(out, state, net.aperture,
+                               net.start_x, net.start_y, img, prj);
             } else {
-                drillReport(out, img, net->aperture);
+                drillReport(out, state, img, net.aperture);
             }
         }
 
-        x = net->start_x;
-        y = net->start_y;
-        gerbv_transform_coord_for_image(&x, &y, img, prj);
-        msg("    Start: (%g, %g) %s", su(x), su(y), ustr());
+        x = net.start_x;
+        y = net.start_y;
+        gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+        msg("    Start: (%g, %g) %s", su(state, x), su(state, y),
+            qUtf8Printable(ustr(state)));
 
-        x = net->stop_x;
-        y = net->stop_y;
-        gerbv_transform_coord_for_image(&x, &y, img, prj);
-        msg("    Stop: (%g, %g) %s", su(x), su(y), ustr());
+        x = net.stop_x;
+        y = net.stop_y;
+        gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+        msg("    Stop: (%g, %g) %s", su(state, x), su(state, y),
+            qUtf8Printable(ustr(state)));
 
-        switch (net->interpolation) {
+        switch (net.interpolation) {
         case GERBV_INTERPOLATION_CW_CIRCULAR:
         case GERBV_INTERPOLATION_CCW_CIRCULAR:
-            x = net->cirseg->cp_x;
-            y = net->cirseg->cp_y;
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Center: (%g, %g) %s", su(x), su(y), ustr());
+            x = net.cirseg->cp_x;
+            y = net.cirseg->cp_y;
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Center: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
 
-            x = net->cirseg->width / 2;
+            x = net.cirseg->width / 2;
             y = x;
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Radius: %g %s", su(x), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Radius: %g %s", su(state, x),
+                qUtf8Printable(ustr(state)));
 
             msg("    Angle: %g deg",
-                std::fabs(net->cirseg->angle1 - net->cirseg->angle2));
-            msg("    Angles: (%g, %g) deg", net->cirseg->angle1,
-                net->cirseg->angle2);
+                std::fabs(net.cirseg->angle1 - net.cirseg->angle2));
+            msg("    Angles: (%g, %g) deg", net.cirseg->angle1,
+                net.cirseg->angle2);
             msg("    Direction: %s",
-                net->interpolation == GERBV_INTERPOLATION_CW_CIRCULAR
+                net.interpolation == GERBV_INTERPOLATION_CW_CIRCULAR
                     ? "CW"
                     : "CCW");
             break;
@@ -287,15 +319,15 @@ void apertureStateReport(QStringList &out, gerbv_net_t *net,
         }
 
         if (showLength) {
-            gerbv_aperture_t *aper = img->aperture[net->aperture].get();
+            gerbv_aperture_t *aper = img.aperture[net.aperture].get();
             if (layerType == GERBV_LAYERTYPE_DRILL && apertureIsValid
                 && aper->type == GERBV_APTYPE_CIRCLE) {
-                msg("    Slot length: %g %s", su(len + aper->parameter[0]),
-                    ustr());
+                msg("    Slot length: %g %s", su(state, len + aper->parameter[0]),
+                    qUtf8Printable(ustr(state)));
             }
-            s_lengthSum += len;
-            msg("    Length: %g (sum: %g) %s", su(len), su(s_lengthSum),
-                ustr());
+            state.lengthSum += len;
+            msg("    Length: %g (sum: %g) %s", su(state, len),
+                su(state, state.lengthSum), qUtf8Printable(ustr(state)));
         }
 
         netLayerFileReport(out, net, img, prj);
@@ -307,16 +339,17 @@ void apertureStateReport(QStringList &out, gerbv_net_t *net,
                 : "Object type: Drill");
         if (apertureIsValid) {
             if (layerType != GERBV_LAYERTYPE_DRILL) {
-                apertureReport(out, net->aperture,
-                               net->stop_x, net->stop_y, img, prj);
+                apertureReport(out, state, net.aperture,
+                               net.stop_x, net.stop_y, img, prj);
             } else {
-                drillReport(out, img, net->aperture);
+                drillReport(out, state, img, net.aperture);
             }
         }
-        x = net->stop_x;
-        y = net->stop_y;
-        gerbv_transform_coord_for_image(&x, &y, img, prj);
-        msg("    Location: (%g, %g) %s", su(x), su(y), ustr());
+        x = net.stop_x;
+        y = net.stop_y;
+        gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+        msg("    Location: (%g, %g) %s", su(state, x), su(state, y),
+            qUtf8Printable(ustr(state)));
         netLayerFileReport(out, net, img, prj);
         break;
     default:
@@ -324,15 +357,16 @@ void apertureStateReport(QStringList &out, gerbv_net_t *net,
     }
 }
 
-void pareaReport(QStringList &out, gerbv_net_t *net, gerbv_image_t *img,
-                 gerbv_project_t *prj)
+void pareaReport(QStringList &out, const ReportState &state,
+                 gerbv_net_t &net, gerbv_image_t &img,
+                 const gerbv_project_t &prj)
 {
-    if (net->interpolation != GERBV_INTERPOLATION_PAREA_START) {
+    if (net.interpolation != GERBV_INTERPOLATION_PAREA_START) {
         return;
     }
     std::vector<gerbv_net_t> *netlist = nullptr;
     size_t index = 0;
-    if (!gerbv_image_find_net(img, net, &netlist, &index)) {
+    if (!gerbv_image_find_net(&img, &net, &netlist, &index)) {
         return;
     }
     unsigned int c = 0;
@@ -345,7 +379,7 @@ void pareaReport(QStringList &out, gerbv_net_t *net, gerbv_image_t *img,
     LineBuilder msg(out);
     msg("    Number of vertices: %u", c - 1);
 
-    gerbv_interpolation_t interPrev = net->interpolation;
+    gerbv_interpolation_t interPrev = net.interpolation;
     for (size_t i = index + 1; i < netlist->size()
          && (*netlist)[i].interpolation != GERBV_INTERPOLATION_PAREA_END;
          i++) {
@@ -356,32 +390,38 @@ void pareaReport(QStringList &out, gerbv_net_t *net, gerbv_image_t *img,
             if (interPrev != n->interpolation) {
                 x = n->start_x;
                 y = n->start_y;
-                gerbv_transform_coord_for_image(&x, &y, img, prj);
-                msg("    Line from: (%g, %g) %s", su(x), su(y), ustr());
+                gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+                msg("    Line from: (%g, %g) %s", su(state, x), su(state, y),
+                    qUtf8Printable(ustr(state)));
             }
             x = n->stop_x;
             y = n->stop_y;
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("        Line to: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("        Line to: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             break;
         case GERBV_INTERPOLATION_CW_CIRCULAR:
         case GERBV_INTERPOLATION_CCW_CIRCULAR:
             x = n->start_x;
             y = n->start_y;
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("    Arc from: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("    Arc from: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             x = n->stop_x;
             y = n->stop_y;
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("        Arc to: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("        Arc to: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             x = n->cirseg->cp_x;
             y = n->cirseg->cp_y;
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("        Center: (%g, %g) %s", su(x), su(y), ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("        Center: (%g, %g) %s", su(state, x), su(state, y),
+                qUtf8Printable(ustr(state)));
             x = n->cirseg->width;
             y = n->cirseg->height;
-            gerbv_transform_coord_for_image(&x, &y, img, prj);
-            msg("        Radius: %g %s", su(x) / 2, ustr());
+            gerbv_transform_coord_for_image(&x, &y, &img, &prj);
+            msg("        Radius: %g %s", su(state, x) / 2,
+                qUtf8Printable(ustr(state)));
             msg("        Angle: %g deg",
                 std::fabs(n->cirseg->angle1 - n->cirseg->angle2));
             msg("        Angles: (%g, %g) deg", n->cirseg->angle1,
@@ -402,24 +442,25 @@ void pareaReport(QStringList &out, gerbv_net_t *net, gerbv_image_t *img,
 
 } // namespace
 
-void resetLengthSum()
+QStringList Builder::build(gerbv_net_t &net, gerbv_image_t &img,
+                           const gerbv_project_t &project, DisplayUnit unit)
 {
-    s_lengthSum = 0.0;
-}
-
-QStringList build(gerbv_net_t *net, gerbv_image_t *img,
-                  gerbv_project_t *project, DisplayUnit unit)
-{
-    s_unit = unit;
+    ReportState state {unit, m_lengthSum};
     QStringList out;
-    if (net->interpolation == GERBV_INTERPOLATION_PAREA_START) {
+    if (net.interpolation == GERBV_INTERPOLATION_PAREA_START) {
         out.append("Object type: Polygon");
-        pareaReport(out, net, img, project);
+        pareaReport(out, state, net, img, project);
         netLayerFileReport(out, net, img, project);
     } else {
-        apertureStateReport(out, net, img, project);
+        apertureStateReport(out, state, net, img, project);
     }
+    m_lengthSum = state.lengthSum;
     return out;
+}
+
+void Builder::reset()
+{
+    m_lengthSum = 0.0;
 }
 
 } // namespace objectReport

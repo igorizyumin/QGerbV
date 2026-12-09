@@ -160,19 +160,19 @@ QJsonArray attributesToJson(const gerbv_image_t *image)
     return array;
 }
 
-bool saveTo(gerbv_project_t *project, const QString &filename,
+bool saveTo(gerbv_project_t &project, const QString &filename,
             QString *error)
 {
     QJsonObject root;
     root.insert(QStringLiteral("format"), QString::fromLatin1(kFormatKey));
     root.insert(QStringLiteral("version"), kFormatVersion);
-    root.insert(QStringLiteral("renderType"), project->renderType);
-    root.insert(QStringLiteral("background"), colorToJson(project->background));
+    root.insert(QStringLiteral("renderType"), project.renderType);
+    root.insert(QStringLiteral("background"), colorToJson(project.background));
 
     const QString dir = QFileInfo(filename).absolutePath();
     QJsonArray layers;
-    for (int i = 0; i <= project->last_loaded; ++i) {
-        gerbv_fileinfo_t *file = project->file[i];
+    for (int i = 0; i <= project.last_loaded; ++i) {
+        gerbv_fileinfo_t *file = project.file[i];
         if (!file) {
             continue;
         }
@@ -234,7 +234,7 @@ bool isGerbvProject(const QString &path)
         == QLatin1String(kFormatKey);
 }
 
-bool open(gerbv_project_t *project, const QString &filename, QString *error)
+bool open(gerbv_project_t &project, const QString &filename, QString *error)
 {
     QFile handle(filename);
     if (!handle.open(QIODevice::ReadOnly)) {
@@ -265,7 +265,7 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
 
     const QJsonValue background = root.value(QStringLiteral("background"));
     if (background.isObject()) {
-        if (!colorFromJson(background, &project->background, error)) {
+        if (!colorFromJson(background, &project.background, error)) {
             return false;
         }
     }
@@ -273,7 +273,7 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
     if (renderType.isDouble()) {
         const int type = renderType.toInt();
         if (type >= 0 && type < GERBV_RENDER_TYPE_MAX) {
-            project->renderType = type;
+            project.renderType = type;
         } else {
             GERB_MESSAGE("Unknown render type %d in project file \"%s\"; "
                            "keeping the current one.",
@@ -335,9 +335,9 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
             attributes.push_back(entry);
         }
 
-        const int index = project->last_loaded + 1;
+        const int index = project.last_loaded + 1;
         const int opened =
-            project->open_image(file.toUtf8().constData(), index, false,
+            project.open_image(file.toUtf8().constData(), index, false,
                               attributes.empty() ? nullptr
                                                  : attributes.data(),
                               int(attributes.size()), true);
@@ -347,7 +347,7 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
             continue;
         }
 
-        gerbv_fileinfo_t *fileInfo = project->file[index];
+        gerbv_fileinfo_t *fileInfo = project.file[index];
         QJsonObject layerObject = layer;
         if (!colorFromJson(layerObject.value(QStringLiteral("color")),
                            &fileInfo->color, error)) {
@@ -382,23 +382,23 @@ bool open(gerbv_project_t *project, const QString &filename, QString *error)
         }
     }
 
-    project->project = filename.toStdString();
+    project.project = filename.toStdString();
     return true;
 }
 
-bool save(gerbv_project_t *project, QString *error)
+bool save(gerbv_project_t &project, QString *error)
 {
-    if (project->project.empty()) {
+    if (project.project.empty()) {
         *error = QStringLiteral("The project has no file name yet; use "
                                 "\"Save project as...\" first.");
         return false;
     }
-    return saveTo(project, QString::fromUtf8(project->project.c_str()), error);
+    return saveTo(project, QString::fromUtf8(project.project.c_str()), error);
 }
 
-bool saveAs(gerbv_project_t *project, const QString &filename, QString *error)
+bool saveAs(gerbv_project_t &project, const QString &filename, QString *error)
 {
-    project->project = filename.toStdString();
+    project.project = filename.toStdString();
     return saveTo(project, filename, error);
 }
 
