@@ -48,23 +48,25 @@
     Reading is through the member functions get()/unget()/fgets()/
     read_int()/read_double()/get_string() directly.
 
-    Note: `filename` is still a public data member because ~100 call sites
-    in gerber.cpp/drill.cpp embed `fd->filename.c_str()` directly in error
-    messages.  The buffer (`data_`) and the read cursor (`ptr`) are
-    private; the old `datalen` member is gone -- use datalen(), which just
-    returns data_.size().  External code uses rewind()/pos()/back() instead
-    of poking `fd->ptr` directly.
+    The file name is private; use name() (a borrowed const reference to
+    the string it was opened with). The buffer (`data_`) and the read
+    cursor (`ptr`) are private; the old `datalen` member is gone -- use
+    datalen(), which just returns data_.size(). External code uses
+    rewind()/pos()/back() instead of poking `fd->ptr` directly.
 */
 class gerb_file_t {
     /* File content, NUL-terminated via data()/c_str() */
     std::string data_;
     std::size_t ptr; /* Index in data_ where we are reading */
+    std::string filename_;
 
 public:
-    std::string filename; /* File name; public, see note above */
-
     gerb_file_t(std::string data, std::string filename)
-	    : data_(std::move(data)), ptr(0), filename(std::move(filename)) { }
+	    : data_(std::move(data)), ptr(0), filename_(std::move(filename)) { }
+
+    /*! The file name this cursor was opened with. Borrowed; never null
+        and never empty for files opened via gerb_fopen(). */
+    const std::string& name() const { return filename_; }
 
     int get(void);                    /* was gerb_fgetc() */
     void unget(void);                 /* was gerb_ungetc() */

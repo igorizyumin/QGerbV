@@ -180,7 +180,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    default:
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unknown M code found at line %ld in file \"%s\""),
-			line_num, fd->filename.c_str());
+			line_num, fd->name().c_str());
 	    } /* switch(parse_M_code) */
 	    break;
 	case 'X':
@@ -357,7 +357,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 				    "interpolation %s at line %ld "
 				    "in file \"%s\""),
 				cw? _("CW"): _("CCW"), cw? "G02": "G03",
-				line_num, fd->filename.c_str());
+				line_num, fd->name().c_str());
 		    }
 
 		}
@@ -381,7 +381,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			    _("End of polygon without start "
 			"at line %ld in file \"%s\""),
-			    line_num, fd->filename.c_str());
+			    line_num, fd->name().c_str());
 		}
 
 		/* close out the polygon */
@@ -497,7 +497,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 				    GERBV_MESSAGE_ERROR, -1,
 				    _("Found undefined D code D%02d "
 					"at line %ld in file \"%s\""),
-				    curr_net->aperture, line_num, fd->filename.c_str());
+				    curr_net->aperture, line_num, fd->name().c_str());
 			    stats->D_unknown++;
 			}
 		}
@@ -742,7 +742,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		    _("Found unknown character '%s' (0x%x) "
 			"at line %ld in file \"%s\""),
 		    gerbv_escape_char(read), read,
-		    line_num, fd->filename.c_str());
+		    line_num, fd->name().c_str());
 	}  /* switch((char) (read & 0xff)) */
     }
     return foundEOF;
@@ -798,7 +798,7 @@ parse_gerb(gerb_file_t &fd, const char *directoryPath)
 
     if (!foundEOF) {
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
-		_("Missing Gerber EOF code in file \"%s\""), fd.filename.c_str());
+		_("Missing Gerber EOF code in file \"%s\""), fd.name().c_str());
     }
     delete state;
     
@@ -1065,7 +1065,7 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
                                    _("Found newline while parsing "
                                      "G04 code at line %ld in file \"%s\", "
                                      "maybe you forgot a \"*\"?"),
-                                   *line_num_p, fd->filename.c_str());
+                                   *line_num_p, fd->name().c_str());
             }
 	}
 	while (c != EOF && c != '*');
@@ -1105,13 +1105,13 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1, 
 			_("Found aperture D%02d out of bounds while parsing "
 			    "G code at line %ld in file \"%s\""),
-			a, *line_num_p, fd->filename.c_str());
+			a, *line_num_p, fd->name().c_str());
 	    }
 	} else {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Found unexpected code after G54 "
 			"at line %ld in file \"%s\""),
-		    *line_num_p, fd->filename.c_str());
+		    *line_num_p, fd->name().c_str());
 /* TODO: insert error count here */
 	}
 	stats->G54++;
@@ -1149,7 +1149,7 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Encountered unknown G code G%02d "
 		    "at line %ld in file \"%s\""),
-		op_int, *line_num_p, fd->filename.c_str());
+		op_int, *line_num_p, fd->name().c_str());
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
 		_("Ignoring unknown G code G%02d"), op_int);
 	stats->G_unknown++;
@@ -1181,7 +1181,7 @@ parse_D_code(gerb_file_t *fd, gerb_state_t *state,
     case 0 : /* Invalid code */
         gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Found invalid D00 code at line %ld in file \"%s\""),
-		*line_num_p, fd->filename.c_str());
+		*line_num_p, fd->name().c_str());
         stats->D_error++;
 	break;
     case 1 : /* Exposure on */
@@ -1207,7 +1207,7 @@ parse_D_code(gerb_file_t *fd, gerb_state_t *state,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Found out of bounds aperture D%02d "
 			"at line %ld in file \"%s\""),
-		    a, *line_num_p, fd->filename.c_str());
+		    a, *line_num_p, fd->name().c_str());
 	    stats->D_error++;
 	}
 	state->changed = 0;
@@ -1240,7 +1240,7 @@ parse_M_code(gerb_file_t *fd, gerbv_image_t *image, long int *line_num_p)
     default:
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Encountered unknown M%02d code at line %ld in file \"%s\""),
-		op_int, *line_num_p, fd->filename.c_str());
+		op_int, *line_num_p, fd->name().c_str());
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_WARNING, -1,
 		_("Ignoring unknown M%02d code"), op_int);
 	stats->M_unknown++;
@@ -1270,7 +1270,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     
     if (op[0] == EOF || op[1] == EOF)
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
-		_("Unexpected EOF found in file \"%s\""), fd->filename.c_str());
+		_("Unexpected EOF found in file \"%s\""), fd->name().c_str());
 
     switch (a2i(op[0], op[1])){
 
@@ -1301,12 +1301,12 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    "is not supported at line %ld in file \"%s\" — "
 			    "inner block dropped"),
 			ap_num, state->block_aperture_num,
-			*line_num_p, fd->filename.c_str());
+			*line_num_p, fd->name().c_str());
 	    } else if ((ap_num < APERTURE_MIN) || (ap_num >= APERTURE_MAX)) {
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Aperture block D-code %d out of range "
 			    "at line %ld in file \"%s\""),
-			ap_num, *line_num_p, fd->filename.c_str());
+			ap_num, *line_num_p, fd->name().c_str());
 	    } else {
 		state->in_block = true;
 		state->block_aperture_num = ap_num;
@@ -1346,7 +1346,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	
 	if (op[0] == EOF || op[1] == EOF)
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
-		    _("Unexpected EOF found in file \"%s\""), fd->filename.c_str());
+		    _("Unexpected EOF found in file \"%s\""), fd->name().c_str());
 	
 	if (((op[0] == 'A') && (op[1] == 'Y')) ||
 	    ((op[0] == 'B') && (op[1] == 'X'))) {
@@ -1360,7 +1360,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	
 	if (op[0] == EOF || op[1] == EOF)
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
-		    _("Unexpected EOF found in file \"%s\""), fd->filename.c_str());
+		    _("Unexpected EOF found in file \"%s\""), fd->name().c_str());
 
 	if (((op[0] == 'A') && (op[1] == 'Y')) ||
 	    ((op[0] == 'B') && (op[1] == 'X'))) {
@@ -1387,7 +1387,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("EagleCad bug detected: Undefined handling of zeros "
 			"in format code at line %ld in file \"%s\""),
-		    *line_num_p, fd->filename.c_str());
+		    *line_num_p, fd->name().c_str());
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
 		    _("Defaulting to omitting leading zeros"));
 	    fd->unget();
@@ -1405,7 +1405,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Invalid coordinate type defined in format code "
 			"at line %ld in file \"%s\""),
-		    *line_num_p, fd->filename.c_str());
+		    *line_num_p, fd->name().c_str());
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
 		    _("Defaulting to absolute coordinates"));
 	    image->format->coordinate = GERBV_COORDINATE_ABSOLUTE;
@@ -1436,7 +1436,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    _("Illegal format size '%s' "
 				"at line %ld in file \"%s\""),
 			    gerbv_escape_char(op[0]),
-			    *line_num_p, fd->filename.c_str());
+			    *line_num_p, fd->name().c_str());
 		}
 		image->format->x_int = op[0] - '0';
 		op[0] = fd->get();
@@ -1445,7 +1445,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    _("Illegal format size '%s' "
 				"at line %ld in file \"%s\""),
 			    gerbv_escape_char(op[0]),
-			    *line_num_p, fd->filename.c_str());
+			    *line_num_p, fd->name().c_str());
 		}
 		image->format->x_dec = op[0] - '0';
 		break;
@@ -1456,7 +1456,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    _("Illegal format size '%s' "
 				"at line %ld in file \"%s\""),
 			    gerbv_escape_char(op[0]),
-			    *line_num_p, fd->filename.c_str());
+			    *line_num_p, fd->name().c_str());
 		}
 		image->format->y_int = op[0] - '0';
 		op[0] = fd->get();
@@ -1465,7 +1465,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			    _("Illegal format size '%s' "
 			       "at line %ld in file \"%s\""),
 			    gerbv_escape_char(op[0]),
-			    *line_num_p, fd->filename.c_str());
+			    *line_num_p, fd->name().c_str());
 		}
 		image->format->y_dec = op[0] - '0';
 		break;
@@ -1474,7 +1474,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			_("Illegal format statement '%s' "
 			   "at line %ld in file \"%s\""),
 			gerbv_escape_char(op[0]),
-			*line_num_p, fd->filename.c_str());
+			*line_num_p, fd->name().c_str());
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
 			_("Ignoring invalid format statement"));
 	    }
@@ -1510,7 +1510,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Wrong character '%s' in mirror "
 			    "at line %ld in file \"%s\""),
-			gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
+			gerbv_escape_char(op[0]), *line_num_p, fd->name().c_str());
 	    }
 	    op[0] = fd->get();
 	}
@@ -1521,7 +1521,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	
 	if (op[0] == EOF || op[1] == EOF)
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
-		    _("Unexpected EOF found in file \"%s\""), fd->filename.c_str());
+		    _("Unexpected EOF found in file \"%s\""), fd->name().c_str());
 
 	switch (a2i(op[0],op[1])) {
 	case a2i('I','N'):
@@ -1536,7 +1536,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Illegal unit '%s%s' at line %ld in file \"%s\""),
 		    gerbv_escape_char(op[0]), gerbv_escape_char(op[1]),
-		    *line_num_p, fd->filename.c_str());
+		    *line_num_p, fd->name().c_str());
 	}
 	break;
     case a2i('O','F'): /* Offset */
@@ -1554,7 +1554,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Wrong character '%s' in offset "
 			    "at line %ld in file \"%s\""),
-			gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
+			gerbv_escape_char(op[0]), *line_num_p, fd->name().c_str());
 	    }
 	    op[0] = fd->get();
 	}
@@ -1578,7 +1578,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 			gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 				_("Included file \"%s\" cannot be found "
 				    "at line %ld in file \"%s\""),
-				fullPath.c_str(), *line_num_p, fd->filename.c_str());
+				fullPath.c_str(), *line_num_p, fd->name().c_str());
 		    }
 		} else {
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1604,7 +1604,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Wrong character '%s' in image offset "
 			    "at line %ld in file \"%s\""),
-			gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
+			gerbv_escape_char(op[0]), *line_num_p, fd->name().c_str());
 	    }
 	    op[0] = fd->get();
 	}
@@ -1631,7 +1631,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	
 	if (op[0] == EOF || op[1] == EOF)
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
-		    _("Unexpected EOF found in file \"%s\""), fd->filename.c_str());
+		    _("Unexpected EOF found in file \"%s\""), fd->name().c_str());
 
 	switch (a2i(op[0],op[1])) {
 	case a2i('A','S'):
@@ -1654,7 +1654,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    _("Unknown input code (IC) '%s%s' "
 			"at line %ld in file \"%s\""),
 		    gerbv_escape_char(op[0]), gerbv_escape_char(op[1]),
-		    *line_num_p, fd->filename.c_str());
+		    *line_num_p, fd->name().c_str());
 	}
 	break;
 	
@@ -1693,7 +1693,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Wrong character '%s' in image justify "
 			    "at line %ld in file \"%s\""),
-			gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
+			gerbv_escape_char(op[0]), *line_num_p, fd->name().c_str());
 	    }
 	    op[0] = fd->get();
 	}
@@ -1708,7 +1708,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    if (op[0] == EOF) {
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unexpected EOF while reading image polarity (IP) "
-			    "in file \"%s\""), fd->filename.c_str());
+			    "in file \"%s\""), fd->name().c_str());
 	    }
 	    str[ano] = static_cast<char>(op[0]);
 	}
@@ -1722,7 +1722,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    _("Unknown polarity '%s%s%s' "
 			"at line %ld in file \"%s\""),
 		    gerbv_escape_char(str[0]), gerbv_escape_char(str[1]),
-		    gerbv_escape_char(str[2]), *line_num_p, fd->filename.c_str());
+		    gerbv_escape_char(str[2]), *line_num_p, fd->name().c_str());
 	}
 	break;
     case a2i('I','R'): /* Image Rotation */
@@ -1739,7 +1739,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Image rotation must be 0, 90, 180 or 270 "
 			"(is actually %d) at line %ld in file \"%s\""),
-		    tmp, *line_num_p, fd->filename.c_str());
+		    tmp, *line_num_p, fd->name().c_str());
 	}
 	break;
     case a2i('P','F'): /* Plotter Film */
@@ -1769,13 +1769,13 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			    _("Aperture number out of bounds %d "
 				"at line %ld in file \"%s\""),
-			    ano, *line_num_p, fd->filename.c_str());
+			    ano, *line_num_p, fd->name().c_str());
 	    }
 	} else {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Aperture number out of bounds %d "
 		       "at line %ld in file \"%s\""),
-		    ano, *line_num_p, fd->filename.c_str());
+		    ano, *line_num_p, fd->name().c_str());
 	}
 	/* Add aperture info to stats->aperture_list here */
 	
@@ -1791,7 +1791,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Failed to parse aperture macro "
 		       "at line %ld in file \"%s\""),
-		    *line_num_p, fd->filename.c_str());
+		    *line_num_p, fd->name().c_str());
 	}
 	// return, since we want to skip the later back-up loop
 	return;
@@ -1814,7 +1814,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Unknown layer polarity '%s' "
 		       "at line %ld in file \"%s\""),
-		    gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
+		    gerbv_escape_char(op[0]), *line_num_p, fd->name().c_str());
 	}
 	break;
     case a2i('L','R'): /* Load Rotation */
@@ -1845,7 +1845,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Unknown load mirroring parameter '%s' "
 		       "at line %ld in file \"%s\""),
-		    gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
+		    gerbv_escape_char(op[0]), *line_num_p, fd->name().c_str());
 	}
 	break;
     case a2i('K','O'): /* Knock Out */
@@ -1865,7 +1865,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Knockout must supply a polarity (C, D, or *) "
 			"at line %ld in file \"%s\""),
-		    *line_num_p, fd->filename.c_str());
+		    *line_num_p, fd->name().c_str());
 	}
 	state->layer->knockout.lowerLeftX = 0.0;
 	state->layer->knockout.lowerLeftY = 0.0;
@@ -1908,7 +1908,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unknown variable in knockout "
 			    "at line %ld in file \"%s\""),
-			*line_num_p, fd->filename.c_str());
+			*line_num_p, fd->name().c_str());
 	    }
 	    op[0] = fd->get();
 	}
@@ -1942,7 +1942,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Step-and-repeat parameter error "
 			   "at line %ld in file \"%s\""),
-			*line_num_p, fd->filename.c_str());
+			*line_num_p, fd->name().c_str());
 	    }
 	    
 	    /*
@@ -1968,7 +1968,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Error in layer rotation command "
 		       "at line %ld in file \"%s\""),
-		    *line_num_p, fd->filename.c_str());
+		    *line_num_p, fd->name().c_str());
 	}
 	break;
     /* Gerber X2 attribute commands (TF, TA, TO, TD) — metadata only, skip silently */
@@ -1980,14 +1980,14 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		_("Ignoring Gerber X2 attribute %%%s%s%% "
 		    "at line %ld in file \"%s\""),
 		gerbv_escape_char(op[0]), gerbv_escape_char(op[1]),
-		*line_num_p, fd->filename.c_str());
+		*line_num_p, fd->name().c_str());
 	break;
     default:
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Unknown RS-274X extension found %%%s%s%% "
 		    "at line %ld in file \"%s\""),
 		gerbv_escape_char(op[0]), gerbv_escape_char(op[1]),
-		*line_num_p, fd->filename.c_str());
+		*line_num_p, fd->name().c_str());
     }
 
     // make sure we read until the trailing * character
@@ -2332,7 +2332,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Found AD code with no following 'D' "
 		    "at line %ld in file \"%s\""),
-		*line_num_p, fd->filename.c_str());
+		*line_num_p, fd->name().c_str());
 	return -1;
     }
     
@@ -2350,7 +2350,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Invalid aperture definition at line %ld in file \"%s\", "
 		    "cannot find '*'"),
-		*line_num_p, fd->filename.c_str());
+		*line_num_p, fd->name().c_str());
 	return -1;
     }
 
@@ -2379,7 +2379,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     if (token.empty()) {
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Invalid aperture definition at line %ld in file \"%s\""),
-		*line_num_p, fd->filename.c_str());
+		*line_num_p, fd->name().c_str());
 	return -1;
     }
     if (token.length() == 1) {
@@ -2434,7 +2434,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Maximum number of allowed parameters exceeded "
 			"in aperture %d at line %ld in file \"%s\""),
-		    ano, *line_num_p, fd->filename.c_str());
+		    ano, *line_num_p, fd->name().c_str());
 	    break;
 	}
 	errno = 0;
@@ -2452,7 +2452,7 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
 		    _("Failed to read all parameters exceeded in "
 			"aperture %d at line %ld in file \"%s\""),
-		    ano, *line_num_p, fd->filename.c_str());
+		    ano, *line_num_p, fd->name().c_str());
             aperture->parameter[i] = 0.0;
         }
     }

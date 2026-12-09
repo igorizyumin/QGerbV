@@ -727,7 +727,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
     }
 
     DPRINTF("{}():  Starting parsing of drill file \"{}\"",
-		__FUNCTION__, fd.filename.c_str());
+		__FUNCTION__, fd.name().c_str());
 
     while (!parsing_done && (read = fd.get()) != EOF) {
 
@@ -741,7 +741,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 	    tmps = get_line(&fd);
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 		    _("Comment \"%s\" at line %u in file \"%s\""),
-		    tmps.c_str(), file_line, fd.filename.c_str());
+		    tmps.c_str(), file_line, fd.name().c_str());
 	    DPRINTF("    Comment with ';' \"{}\" at line {}",
 		    tmps.c_str(), file_line);
 	    break;
@@ -757,12 +757,12 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Ignoring ATC command \"%s\" "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 	    } else {
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Undefined code \"%s\" "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 	    }
 	    break;
 
@@ -789,7 +789,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unrecognised string \"%s\" in header "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 	    }
 	    break;
 
@@ -807,7 +807,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			GERBV_MESSAGE_ERROR, -1,
 			_("File in unsupported format 1 "
 			    "at line %u in file \"%s\""),
-			file_line, fd.filename.c_str());
+			file_line, fd.name().c_str());
 
 		return nullptr;
 	    }
@@ -816,7 +816,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unrecognised string \"%s\" in header "
 				    "at line %u in file \"%s\""),
-			    tmps.c_str(), file_line, fd.filename.c_str());
+			    tmps.c_str(), file_line, fd.name().c_str());
 
 	    break;
 
@@ -854,7 +854,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unexpected EOF found in file \"%s\""),
-			    fd.filename.c_str());
+			    fd.name().c_str());
 		    break;
 		}
 
@@ -899,7 +899,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unexpected EOF found in file \"%s\""),
-			    fd.filename.c_str());
+			    fd.name().c_str());
 		    break;
 		}
 
@@ -919,7 +919,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unexpected EOF found in file \"%s\""),
-			    fd.filename.c_str());
+			    fd.name().c_str());
 		    break;
 		}
 
@@ -952,7 +952,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_ERROR, -1,
 			    _("Unexpected EOF found in file \"%s\""),
-			    fd.filename.c_str());
+			    fd.name().c_str());
 		    break;
 		}
 
@@ -968,7 +968,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			GERBV_MESSAGE_ERROR, -1,
 			_("Unrecognized string \"%s\" found "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 		break;
 
 	    case DRILL_G_OVERRIDETOOLSPEED:        /* G07 */
@@ -995,7 +995,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			_("Ignoring machine-only G%02d (%s) "
 			    "at line %u in file \"%s\""),
 			static_cast<int>(g_code), _(drill_g_code_name(g_code)),
-			file_line, fd.filename.c_str());
+			file_line, fd.name().c_str());
 		break;
 
 	    default:
@@ -1004,7 +1004,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			_("Unsupported G%02d (%s) code "
 			    "at line %u in file \"%s\""),
 			static_cast<int>(g_code), drill_g_code_name(g_code),
-			file_line, fd.filename.c_str());
+			file_line, fd.name().c_str());
 		break;
 	    }
 
@@ -1027,7 +1027,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		    GERBV_MESSAGE_ERROR, -1,
 		    _("Unrecognized string \"%s\" found "
 			"at line %u in file \"%s\""),
-		    tmps.c_str(), file_line, fd.filename.c_str());
+		    tmps.c_str(), file_line, fd.name().c_str());
 
 	    break;
 
@@ -1056,11 +1056,11 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 				"but no leading/trailing zero "
 				"handling specified "
 				"at line %u in file \"%s\""),
-			    file_line, fd.filename.c_str());
+			    file_line, fd.name().c_str());
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_WARNING, -1,
 			    _("Assuming leading zeros in file \"%s\""),
-			    fd.filename.c_str());
+			    fd.name().c_str());
 		    image->format->omit_zeros = GERBV_OMIT_ZEROS_LEADING;
 		}
 		break;
@@ -1074,11 +1074,11 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			    _("M71 code found but no METRIC "
 				"specification in header "
 				"at line %u in file \"%s\""),
-			    file_line, fd.filename.c_str());
+			    file_line, fd.name().c_str());
 		    gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_WARNING, -1,
 			    _("Assuming all tool sizes are MM in file \"%s\""),
-			    fd.filename.c_str());
+			    fd.name().c_str());
 
 		    stats = &image->drill_stats;
 		    for (int tool_num = TOOL_MIN; tool_num < TOOL_MAX;
@@ -1121,7 +1121,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Canned text \"%s\" "
 			    "at line %u in drill file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 		break;
 	    case DRILL_M_MESSAGELONG :
 	    case DRILL_M_MESSAGE :
@@ -1129,7 +1129,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Message \"%s\" embedded "
 			    "at line %u in drill file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 		break;
 	    case DRILL_M_PATTERN:    /* M25 — begin pattern recording */
 		state->in_pattern = true;
@@ -1231,7 +1231,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			GERBV_MESSAGE_ERROR, -1,
 			_("Unrecognized string \"%s\" found "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 
 		break;
 
@@ -1251,7 +1251,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			_("Ignoring machine-only M%02d (%s) "
 			    "at line %u in file \"%s\""),
 			static_cast<int>(m_code), _(drill_m_code_name(m_code)),
-			file_line, fd.filename.c_str());
+			file_line, fd.name().c_str());
 		break;
 
 	    default:
@@ -1260,7 +1260,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			_("Unsupported M%02d (%s) code found "
 			    "at line %u in file \"%s\""),
 			static_cast<int>(m_code), _(drill_m_code_name(m_code)),
-			file_line, fd.filename.c_str());
+			file_line, fd.name().c_str());
 		break;
 	    } /* switch(m_code) */
 
@@ -1273,7 +1273,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Not allowed 'R' code in the header "
 			    "at line %u in file \"%s\""),
-			file_line, fd.filename.c_str());
+			file_line, fd.name().c_str());
 	    } else {
 	      double start_x, start_y;
 	      double step_x, step_y;
@@ -1341,7 +1341,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 		    _("Ignoring setting spindle speed "
 			"at line %u in drill file \"%s\""),
-		    file_line, fd.filename.c_str());
+		    file_line, fd.name().c_str());
 	    eat_line(&fd);
 	    break;
 	case 'T':
@@ -1359,7 +1359,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Undefined string \"%s\" in header "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 	    }
 	    break;
 
@@ -1452,7 +1452,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			_("Undefined code '%s' (0x%x) found in header "
 			    "at line %u in file \"%s\""),
 			gerbv_escape_char(read), read,
-			file_line, fd.filename.c_str());
+			file_line, fd.name().c_str());
 		fd.unget();
 
 		/* Unrecognised crap in the header is thrown away */
@@ -1460,19 +1460,19 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Unrecognised string \"%s\" in header "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd.filename.c_str());
+			tmps.c_str(), file_line, fd.name().c_str());
 	    } else {
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Ignoring undefined character '%s' (0x%x) "
 			    "found inside data at line %u in file \"%s\""),
-			gerbv_escape_char(read), read, file_line, fd.filename.c_str());
+			gerbv_escape_char(read), read, file_line, fd.name().c_str());
 	    }
 	}
     }
 
     if (!parsing_done) {
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
-		_("No EOF found in drill file \"%s\""), fd.filename.c_str());
+		_("No EOF found in drill file \"%s\""), fd.name().c_str());
     }
 
     DPRINTF("{}():  Populating file attributes", __FUNCTION__);
@@ -1719,7 +1719,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     	  	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Tool change stop switch found \"%s\" "
 			    "at line %u in file \"%s\""),
-			tmps.c_str(), file_line, fd->filename.c_str());
+			tmps.c_str(), file_line, fd->name().c_str());
 
 	  	return -1;
 	    }
@@ -1736,7 +1736,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_WARNING, -1,
 		    _("Junk text \"%s\" "
 			"at line %u in file \"%s\""),
-		    tmps.c_str(), file_line, fd->filename.c_str());
+		    tmps.c_str(), file_line, fd->name().c_str());
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_WARNING, -1,
 				  _("Ignoring junk text"));
 	}
@@ -1774,7 +1774,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Out of bounds drill number %d "
 		    "at line %u in file \"%s\""),
-		tool_num, file_line, fd->filename.c_str());
+		tool_num, file_line, fd->name().c_str());
 	return -1;
     }
 
@@ -1805,7 +1805,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Read a drill of diameter %g inches "
 			    "at line %u in file \"%s\""),
-			    size, file_line, fd->filename.c_str());
+			    size, file_line, fd->name().c_str());
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_WARNING, -1,
 			_("Assuming units are mils"));
 		size /= 1000.0;
@@ -1815,7 +1815,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unreasonable drill size %g found for drill %d "
 			    "at line %u in file \"%s\""),
-			    size, tool_num, file_line, fd->filename.c_str());
+			    size, tool_num, file_line, fd->name().c_str());
 	    } else {
 		if (apert != nullptr) {
 		    /* allow a redefine of a tool only if the new definition is exactly the same.
@@ -1831,7 +1831,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 				GERBV_MESSAGE_ERROR, -1,
 				_("Found redefinition of drill %d "
 				"at line %u in file \"%s\""),
-				tool_num, file_line, fd->filename.c_str());
+				tool_num, file_line, fd->name().c_str());
 		    }
 		} else {
 		    image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>(); apert = image->aperture[tool_num].get();
@@ -1874,7 +1874,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	if (EOF == temp) {
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Unexpected EOF encountered in header of "
-			"drill file \"%s\""), fd->filename.c_str());
+			"drill file \"%s\""), fd->name().c_str());
 
 	/* Restore new line character for processing */
 	if ('\n' == temp || '\r' == temp) {
@@ -1908,7 +1908,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Tool %02d used without being defined "
 			    "at line %u in file \"%s\""),
-			tool_num, file_line, fd->filename.c_str());
+			tool_num, file_line, fd->name().c_str());
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_WARNING, -1,
 			_("Setting a default size of %g\""), dia);
             }
@@ -1956,7 +1956,7 @@ drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
     ||  op[1] == EOF) {
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Unexpected EOF found while parsing M-code in file \"%s\""),
-		fd->filename.c_str());
+		fd->name().c_str());
 
 	return DRILL_M_UNKNOWN;
     }
@@ -2072,7 +2072,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
     case -1:
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Unexpected EOF found while parsing \"%s\" string "
-		    "in file \"%s\""), "METRIC", fd->filename.c_str());
+		    "in file \"%s\""), "METRIC", fd->name().c_str());
 	return 0;
 
     case 0:
@@ -2222,7 +2222,7 @@ drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 		    GERBV_MESSAGE_WARNING, -1,
 		    _("Found junk after METRIC command "
 			"at line %u in file \"%s\""),
-		    file_line, fd->filename.c_str());
+		    file_line, fd->name().c_str());
 	}
 
 	break;
@@ -2256,7 +2256,7 @@ drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
       gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
                          _("Unexpected EOF found while parsing \"%s\" string "
                            "in file \"%s\" on line %u"),
-                         "FILE_FORMAT", fd->filename.c_str(), file_line);
+                         "FILE_FORMAT", fd->name().c_str(), file_line);
       return 0;
     case 0:
       return 0;
@@ -2267,7 +2267,7 @@ drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
     gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
                        _("Expected '=' while parsing \"%s\" string "
                          "in file \"%s\" on line %u"),
-                       "FILE_FORMAT", fd->filename.c_str(), file_line);
+                       "FILE_FORMAT", fd->name().c_str(), file_line);
     return 0;
   }
   eat_whitespace(fd);
@@ -2279,7 +2279,7 @@ drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
         stats->error_list, GERBV_MESSAGE_ERROR, -1,
         _("Expected integer after '=' while parsing \"%s\" string "
           "in file \"%s\" on line %u"),
-        "FILE_FORMAT", fd->filename.c_str(), file_line);
+        "FILE_FORMAT", fd->name().c_str(), file_line);
     return 0;
   }
   eat_whitespace(fd);
@@ -2287,7 +2287,7 @@ drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
     gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
                        _("Expected ':' while parsing \"%s\" string "
                          "in file \"%s\" on line %u"),
-                       "FILE_FORMAT", fd->filename.c_str(), file_line);
+                       "FILE_FORMAT", fd->name().c_str(), file_line);
     return 0;
   }
   eat_whitespace(fd);
@@ -2298,7 +2298,7 @@ drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
         stats->error_list, GERBV_MESSAGE_ERROR, -1,
         _("Expected integer after ':' while parsing \"%s\" string "
           "in file \"%s\" on line %u"),
-        "FILE_FORMAT", fd->filename.c_str(), file_line);
+        "FILE_FORMAT", fd->name().c_str(), file_line);
     /* We've failed to read a number. */
     return 0;
   }
@@ -2330,7 +2330,7 @@ drill_parse_header_is_inch(gerb_file_t *fd, drill_state_t *state,
     case -1:
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Unexpected EOF found while parsing \"%s\" string "
-		    "in file \"%s\""), "INCH", fd->filename.c_str());
+		    "in file \"%s\""), "INCH", fd->name().c_str());
 	return 0;
 
     case 0:
@@ -2377,7 +2377,7 @@ drill_parse_header_is_inch(gerb_file_t *fd, drill_state_t *state,
 			    "INCH command "
 			    "at line %u in file \"%s\""),
 			gerbv_escape_char(c),
-			file_line, fd->filename.c_str());
+			file_line, fd->name().c_str());
 		break;
 	    }
 	} else {
@@ -2386,7 +2386,7 @@ drill_parse_header_is_inch(gerb_file_t *fd, drill_state_t *state,
 		    _("Found junk '%s' after INCH command "
 			"at line %u in file \"%s\""),
 		    gerbv_escape_char(c),
-		    file_line, fd->filename.c_str());
+		    file_line, fd->name().c_str());
 	}
     }
 
@@ -2409,7 +2409,7 @@ drill_parse_header_is_ici(gerb_file_t *fd, drill_state_t *state,
     case -1:
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Unexpected EOF found while parsing \"%s\" string "
-		    "in file \"%s\""), "ICI,ON", fd->filename.c_str());
+		    "in file \"%s\""), "ICI,ON", fd->name().c_str());
 	return 0;
 
     case 1:
@@ -2421,7 +2421,7 @@ drill_parse_header_is_ici(gerb_file_t *fd, drill_state_t *state,
     case -1:
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Unexpected EOF found while parsing \"%s\" string "
-		    "in file \"%s\""), "ICI,OFF", fd->filename.c_str());
+		    "in file \"%s\""), "ICI,OFF", fd->name().c_str());
 	return 0;
 
     case 1:
@@ -2450,7 +2450,7 @@ drill_parse_G_code(gerb_file_t *fd, gerbv_image_t *image, unsigned int file_line
     ||  op[1] == EOF) {
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Unexpected EOF found while parsing G-code in file \"%s\""),
-		fd->filename.c_str());
+		fd->name().c_str());
 	return DRILL_G_UNKNOWN;
     }
 
@@ -2593,7 +2593,7 @@ drill_parse_coordinate(gerb_file_t *fd, char firstchar,
       gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
                          _("Coordinate mode is not absolute and not incremental "
                            "at line %u in file \"%s\""),
-                         file_line, fd->filename.c_str());
+                         file_line, fd->name().c_str());
     }
 
     /* Store arc center offsets for G02/G03 */
