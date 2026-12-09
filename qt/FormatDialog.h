@@ -8,7 +8,8 @@
     \brief Dynamic "Edit file format" dialog built from the HID attribute
     list of the active layer (Excellon drill formats), ported from
     attribute.c. Unlike the GTK original (which mutated the attributes in
-    place), changes are applied only on OK. */
+    place), the dialog works on a copy and exposes the edited list only
+    after OK. */
 
 #ifndef FORMATDIALOG_H
 #define FORMATDIALOG_H
@@ -17,12 +18,29 @@
 
 #include <gerbv.h>
 
+#include <span>
+#include <vector>
+
+class QCheckBox;
+
 class FormatDialog : public QDialog
 {
     Q_OBJECT
 public:
-    FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs, const QString &title,
-                 const QString &descr, QWidget *parent = nullptr);
+    FormatDialog(std::span<const gerbv_HID_Attribute> attrs,
+                 const QString &title, const QString &descr,
+                 QWidget *parent = nullptr);
+
+    /* The attribute list with the dialog's edits applied; only
+     * meaningful after exec() returned QDialog::Accepted. */
+    std::vector<gerbv_HID_Attribute> editedAttributes() const
+    {
+        return m_attributes;
+    }
+
+private:
+    QCheckBox *m_autoDetectCheck = nullptr;
+    std::vector<gerbv_HID_Attribute> m_attributes;
 };
 
 #endif // FORMATDIALOG_H

@@ -108,11 +108,10 @@ QString relativeLayerPath(const QString &file, const QString &dir)
 QJsonArray attributesToJson(const gerbv_image_t *image)
 {
     QJsonArray array;
-    if (!image || !image->info) {
+    if (!image) {
         return array;
     }
-    for (int i = 0; i < image->info->n_attr; ++i) {
-        const gerbv_HID_Attribute &attr = image->info->attr_list[i];
+    for (const gerbv_HID_Attribute &attr : image->info.attr_list) {
         QJsonObject object;
         object.insert(QStringLiteral("name"), QString::fromUtf8(attr.name.c_str()));
         switch (attr.type) {
@@ -172,7 +171,7 @@ bool saveTo(gerbv_project_t &project, const QString &filename,
     const QString dir = QFileInfo(filename).absolutePath();
     QJsonArray layers;
     for (int i = 0; i <= project.last_loaded; ++i) {
-        gerbv_fileinfo_t *file = project.file[i];
+        gerbv_fileinfo_t *file = project.file[i].get();
         if (!file) {
             continue;
         }
@@ -347,7 +346,7 @@ bool open(gerbv_project_t &project, const QString &filename, QString *error)
             continue;
         }
 
-        gerbv_fileinfo_t *fileInfo = project.file[index];
+        gerbv_fileinfo_t *fileInfo = project.file[index].get();
         QJsonObject layerObject = layer;
         if (!colorFromJson(layerObject.value(QStringLiteral("color")),
                            &fileInfo->color, error)) {

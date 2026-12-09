@@ -847,40 +847,40 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	ctx->indent++;
 
 	/* Image justify offset */
-	if (fabs (image->info->imageJustifyOffsetActualA) > 0.0001 ||
-	    fabs (image->info->imageJustifyOffsetActualB) > 0.0001) {
+	if (fabs (image->info.imageJustifyOffsetActualA) > 0.0001 ||
+	    fabs (image->info.imageJustifyOffsetActualB) > 0.0001) {
 		svg_indent (ctx->body, ctx->indent);
 		ctx->body += "<g transform=\"translate(";
 		svg_fmt_xy (ctx->body,
-			image->info->imageJustifyOffsetActualA,
-			image->info->imageJustifyOffsetActualB);
+			image->info.imageJustifyOffsetActualA,
+			image->info.imageJustifyOffsetActualB);
 		ctx->body += ")\">\n";
 		ctx->indent++;
 	}
 
 	/* Image offset */
-	if (fabs (image->info->offsetA) > 0.0001 ||
-	    fabs (image->info->offsetB) > 0.0001) {
+	if (fabs (image->info.offsetA) > 0.0001 ||
+	    fabs (image->info.offsetB) > 0.0001) {
 		svg_indent (ctx->body, ctx->indent);
 		ctx->body += "<g transform=\"translate(";
-		svg_fmt_xy (ctx->body, image->info->offsetA, image->info->offsetB);
+		svg_fmt_xy (ctx->body, image->info.offsetA, image->info.offsetB);
 		ctx->body += ")\">\n";
 		ctx->indent++;
 	}
 
 	/* Image rotation */
-	if (fabs (image->info->imageRotation) > 0.0001) {
+	if (fabs (image->info.imageRotation) > 0.0001) {
 		svg_indent (ctx->body, ctx->indent);
 		ctx->body += "<g transform=\"rotate(";
 		svg_fmt_coord (ctx->body,
-			image->info->imageRotation * 180.0 / M_PI);
+			image->info.imageRotation * 180.0 / M_PI);
 		ctx->body += ")\">\n";
 		ctx->indent++;
 	}
 
 	/* Polarity setup */
 	invertPolarity = transform.inverted;
-	if (image->info->polarity == GERBV_POLARITY_NEGATIVE)
+	if (image->info.polarity == GERBV_POLARITY_NEGATIVE)
 		invertPolarity = !invertPolarity;
 
 	if (invertPolarity) {
@@ -904,8 +904,8 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	ctx->indent++;
 	stateGroupOpen = 1;
 
-	oldLayer = image->layers;
-	oldState = image->states;
+	oldLayer = image->layers.front().get();
+	oldState = image->states.front().get();
 
 	std::vector<gerbv_net_t> &netlist = image->netlist;
 
@@ -1494,23 +1494,23 @@ svg_render_layer (svg_writer_ctx_t *ctx, gerbv_image_t *image,
 	}
 
 	/* Close image rotation group */
-	if (fabs (image->info->imageRotation) > 0.0001) {
+	if (fabs (image->info.imageRotation) > 0.0001) {
 		ctx->indent--;
 		svg_indent (ctx->body, ctx->indent);
 		ctx->body += "</g>\n";
 	}
 
 	/* Close image offset group */
-	if (fabs (image->info->offsetA) > 0.0001 ||
-	    fabs (image->info->offsetB) > 0.0001) {
+	if (fabs (image->info.offsetA) > 0.0001 ||
+	    fabs (image->info.offsetB) > 0.0001) {
 		ctx->indent--;
 		svg_indent (ctx->body, ctx->indent);
 		ctx->body += "</g>\n";
 	}
 
 	/* Close image justify group */
-	if (fabs (image->info->imageJustifyOffsetActualA) > 0.0001 ||
-	    fabs (image->info->imageJustifyOffsetActualB) > 0.0001) {
+	if (fabs (image->info.imageJustifyOffsetActualA) > 0.0001 ||
+	    fabs (image->info.imageJustifyOffsetActualB) > 0.0001) {
 		ctx->indent--;
 		svg_indent (ctx->body, ctx->indent);
 		ctx->body += "</g>\n";
@@ -1550,7 +1550,7 @@ export_svg_render_project (gerbv_project_t *project,
 
 	/* Render each visible layer (back to front, matching Cairo path) */
 	for (int i = project->last_loaded; i >= 0; i--) {
-		gerbv_fileinfo_t *fileInfo = project->file[i];
+		gerbv_fileinfo_t *fileInfo = project->file[i].get();
 
 		if (fileInfo == nullptr || !fileInfo->isVisible)
 			continue;

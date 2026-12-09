@@ -183,7 +183,7 @@ void LayerList::reload()
     header()->blockSignals(false);
 
     for (int i = 0; i <= m_project.last_loaded; ++i) {
-        gerbv_fileinfo_t *file = m_project.file[i];
+        gerbv_fileinfo_t *file = m_project.file[i].get();
         if (!file) {
             continue;
         }
@@ -233,7 +233,7 @@ void LayerList::itemCheckChanged(const QModelIndex &index)
     if (m_updating || index.column() != 0) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project.file[index.row()];
+    gerbv_fileinfo_t *file = m_project.file[index.row()].get();
     if (!file) {
         return;
     }

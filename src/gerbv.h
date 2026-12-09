@@ -72,6 +72,8 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <cairo.h>
 #include "gerbv_log.h"
 #include <vector>
+#include <deque>
+#include <span>
 #include <memory>
 #include <array>
 #include <optional>
@@ -655,7 +657,6 @@ struct gerbv_layer {
     double rotation; /*!< the current rotation around the origin */
     gerbv_polarity_t polarity; /*!< the polarity of this layer */
     std::string name; /*!< the layer name (empty for none) */
-    struct gerbv_layer *next; /*!< the next layer group in the array */
 };
 using gerbv_layer_t = gerbv_layer;
 
@@ -669,7 +670,6 @@ struct gerbv_netstate {
     double scaleA; /*!< the scale factor in the A axis (usually this is the X axis) */
     double scaleB; /*!< the scale factor in the B axis (usually this is the Y axis) */
     double rotation; /*!< per-object rotation in radians (LR command) */
-    struct gerbv_netstate *next; /*!< the next state group in the array */
 };
 using gerbv_netstate_t = gerbv_netstate;
 
@@ -732,10 +732,10 @@ struct gerbv_image_info {
     std::string type;
 
     /* Attribute list that is used to hold all sorts of information
-     * about how the layer is to be parsed.
-    */ 
-    gerbv_HID_Attribute *attr_list;
-    int n_attr;
+     * about how the layer is to be parsed.  Value semantics: copying
+     * the struct deep-copies the list.
+     */
+    std::vector<gerbv_HID_Attribute> attr_list;
 };
 using gerbv_image_info_t = gerbv_image_info;
 
@@ -743,15 +743,19 @@ using gerbv_image_info_t = gerbv_image_info;
 struct gerbv_image {
   gerbv_layertype_t layertype; /*!< the type of layer (RS274X, drill, or pick-and-place) */
   std::array<std::unique_ptr<gerbv_aperture_t>, APERTURE_MAX> aperture; /*!< an array with all apertures used */
-  gerbv_layer_t *layers; /*!< an array of all RS274X layers used (only used in RS274X types) */
-  gerbv_netstate_t *states; /*!< an array of all RS274X states used (only used in RS274X types) */
+  /* Deques (not vectors) of the RS274X layer/state nodes: gerbv_net::layer
+     and ::state are raw borrows into these nodes, and deque growth keeps
+     existing element addresses stable.  Element 0 is the seed node the
+     parser borrows until the first layer/state command replaces it. */
+  std::deque<std::unique_ptr<gerbv_layer_t>> layers; /*!< all RS274X layers used (only used in RS274X types) */
+  std::deque<std::unique_ptr<gerbv_netstate_t>> states; /*!< all RS274X states used (only used in RS274X types) */
   std::vector<std::unique_ptr<gerbv_amacro_t>> amacro; /*!< an array of all macros used (only used in RS274X types) */
   std::unique_ptr<gerbv_format_t> format; /*!< formatting info */
-  std::unique_ptr<gerbv_image_info_t> info; /*!< miscellaneous info regarding the layer such as overall size, etc */
+  gerbv_image_info_t info; /*!< miscellaneous info regarding the layer such as overall size, etc */
   std::vector<gerbv_net_t> netlist; /*!< an array of all geometric entities in the layer */
   std::unique_ptr<gerbv_stats_t> gerbv_stats; /*!< RS-274X statistics for the layer */
   std::unique_ptr<gerbv_drill_stats_t> drill_stats;  /*!< Excellon drill statistics for the layer */
-  ~gerbv_image(); /*!< RAII: releases apertures, macros, format, info, layers, states, stats */
+  ~gerbv_image(); /*!< RAII: releases apertures, macros, format, layers, states, stats */
   void create_line_object(double startX, double startY, double endX,
 		double endY, double lineWidth, gerbv_aperture_type_t apertureType);
   void create_arc_object(double centerX, double centerY, double radius,
@@ -821,9 +825,10 @@ using gerbv_render_info_t = gerbv_render_info;
 
 struct gerbv_project {
   gerbv_color_t background; /*!< the background color used for rendering */
-  int max_files; /*!< the current number of fileinfos in the file array */
-  std::vector<gerbv_fileinfo_t *> file; /*!< the vector holding the child fileinfos */
-  int curr_index; /*!< the index of the currently active fileinfo */
+  /* Invariant: size() >= last_loaded + 1; slots [0, last_loaded] are
+     non-null (unload_layer erases; open_image may grow in pairs for PNP
+     files, leaving a null tail above last_loaded). */
+  std::vector<std::unique_ptr<gerbv_fileinfo_t>> file; /*!< the vector holding the child fileinfos */
   int last_loaded; /*!< the (number-1) of fileinfos currently in the project */
   int renderType; /*!< the type of renderer to use */
   bool check_before_delete;  /*!< true to ask before deleting objects */
@@ -833,7 +838,6 @@ struct gerbv_project {
   std::string execname;    /*!< the path plus executible name for Gerbv */
   std::string project;     /*!< the default name for the private project file */
   bool use_cairo_svg; /*!< true to use Cairo's SVG surface instead of the optimized writer */
-  ~gerbv_project(); /*!< RAII: releases child fileinfos and the file array */
   void open_layer_from_filename(std::string_view filename);
   void open_layer_from_filename_with_color(std::string_view filename, uint16_t red,
 		uint16_t green, uint16_t blue, uint16_t alpha);
@@ -916,11 +920,6 @@ void
 gerbv_destroy_project (gerbv_project_t *gerbvProject /*!< the project to destroy */
 );
 
-
-//! Free a fileinfo structure
-void
-gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo /*!< the fileinfo to free */
-);
 
 		
 
@@ -1035,11 +1034,9 @@ gerbv_stats_add_layer(gerbv_stats_t *accum_stats,
 		int this_layer
 );
 
-void
-gerbv_attribute_destroy_HID_attribute (gerbv_HID_Attribute *attributeList, int n_attr);
-
-gerbv_HID_Attribute *
-gerbv_attribute_dup (gerbv_HID_Attribute *, int);
+/*! Deep-copy an attribute list; the result owns its strings */
+std::vector<gerbv_HID_Attribute>
+gerbv_attribute_dup(std::span<const gerbv_HID_Attribute> attributeList);
 
 /*! Return found fileinfo for image, or NULL */
 gerbv_fileinfo_t *

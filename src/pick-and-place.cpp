@@ -617,10 +617,10 @@ pick_and_place_convert_pnp_data_to_image(
     image->drill_stats.reset(stats);
 
 
-    image->info->min_x = HUGE_VAL;
-    image->info->min_y = HUGE_VAL;
-    image->info->max_x = -HUGE_VAL;
-    image->info->max_y = -HUGE_VAL;
+    image->info.min_x = HUGE_VAL;
+    image->info.min_y = HUGE_VAL;
+    image->info.max_x = -HUGE_VAL;
+    image->info.max_y = -HUGE_VAL;
 
     image->aperture[0] = std::make_unique<gerbv_aperture_t>();
     assert(image->aperture[0] != nullptr);
@@ -634,8 +634,8 @@ pick_and_place_convert_pnp_data_to_image(
 	float radius,labelOffset;  
 
 	curr_net = pnp_new_net(image->netlist);
-	curr_net->layer = image->layers;
-	curr_net->state = image->states;
+	curr_net->layer = image->layers.front().get();
+	curr_net->state = image->states.front().get();
 
 	if ((partData.rotation > 89) && (partData.rotation < 91))
 		labelOffset = fabs(partData.length/2);
@@ -792,10 +792,10 @@ pick_and_place_convert_pnp_data_to_image(
 	 * update min and max numbers so the screen zoom-to-fit 
 	 *function will work
 	 */
-	image->info->min_x = MIN(image->info->min_x, (partData.mid_x - radius - 0.02));
-	image->info->min_y = MIN(image->info->min_y, (partData.mid_y - radius - 0.02));
-	image->info->max_x = MAX(image->info->max_x, (partData.mid_x + radius + 0.02));
-	image->info->max_y = MAX(image->info->max_y, (partData.mid_y + radius + 0.02));
+	image->info.min_x = MIN(image->info.min_x, (partData.mid_x - radius - 0.02));
+	image->info.min_y = MIN(image->info.min_y, (partData.mid_y - radius - 0.02));
+	image->info.max_x = MAX(image->info.max_x, (partData.mid_x + radius + 0.02));
+	image->info.max_y = MAX(image->info.max_y, (partData.mid_y + radius + 0.02));
     }
     
     gerb_transf_free(tr_rot);
@@ -862,8 +862,8 @@ pnp_init_net(gerbv_net_t *net, gerbv_image_t *image, const char *label,
 	net->aperture = 0;
 	net->aperture_state = apert_state;
 	net->interpolation = interpol;
-	net->layer = image->layers;
-	net->state = image->states;
+	net->layer = image->layers.front().get();
+	net->state = image->states.front().get();
 
 	net->label = label;
 }

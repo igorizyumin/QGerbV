@@ -230,38 +230,38 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	
 	/* check the image info struct for any non-default settings */
 	/* image offset */
-	if ((image->info->offsetA > 0.0) || (image->info->offsetB > 0.0))
-		fd << std::format("%IOA{:.6f}B{:.6f}*%\n",image->info->offsetA,image->info->offsetB);
+	if ((image->info.offsetA > 0.0) || (image->info.offsetB > 0.0))
+		fd << std::format("%IOA{:.6f}B{:.6f}*%\n",image->info.offsetA,image->info.offsetB);
 	/* image polarity */
-	if (image->info->polarity == GERBV_POLARITY_CLEAR)
+	if (image->info.polarity == GERBV_POLARITY_CLEAR)
 		fd << "%IPNEG*%\n";
 	else
 		fd << "%IPPOS*%\n";
 	/* image name */
-	if (!image->info->name.empty())
-		fd << std::format("%IN{}*%\n",image->info->name.c_str());
+	if (!image->info.name.empty())
+		fd << std::format("%IN{}*%\n",image->info.name.c_str());
 	/* plotter film */
-	if (!image->info->plotterFilm.empty())
-		fd << std::format("%PF{}*%\n",image->info->plotterFilm.c_str());
+	if (!image->info.plotterFilm.empty())
+		fd << std::format("%PF{}*%\n",image->info.plotterFilm.c_str());
 
 	/* image rotation */
-	if ((image->info->imageRotation != 0.0)
+	if ((image->info.imageRotation != 0.0)
 	     ||  (thisTransform->rotation != 0.0))
 		fd << std::format("%IR{}*%\n",
-		        static_cast<int>(round_half_up(RAD2DEG(image->info->imageRotation)))%360);
+		        static_cast<int>(round_half_up(RAD2DEG(image->info.imageRotation)))%360);
 
-	if ((image->info->imageJustifyTypeA != GERBV_JUSTIFY_NOJUSTIFY)
-	||  (image->info->imageJustifyTypeB != GERBV_JUSTIFY_NOJUSTIFY)) {
+	if ((image->info.imageJustifyTypeA != GERBV_JUSTIFY_NOJUSTIFY)
+	||  (image->info.imageJustifyTypeB != GERBV_JUSTIFY_NOJUSTIFY)) {
 		fd << "%IJA";
-		if (image->info->imageJustifyTypeA == GERBV_JUSTIFY_CENTERJUSTIFY)
+		if (image->info.imageJustifyTypeA == GERBV_JUSTIFY_CENTERJUSTIFY)
 			fd << "C";
 		else 
-			fd << std::format("{:.4f}",image->info->imageJustifyOffsetA);
+			fd << std::format("{:.4f}",image->info.imageJustifyOffsetA);
 		fd << "B";
-		if (image->info->imageJustifyTypeB == GERBV_JUSTIFY_CENTERJUSTIFY)
+		if (image->info.imageJustifyTypeB == GERBV_JUSTIFY_CENTERJUSTIFY)
 			fd << "C";
 		else 
-			fd << std::format("{:.4f}",image->info->imageJustifyOffsetB);
+			fd << std::format("{:.4f}",image->info.imageJustifyOffsetB);
 		fd << "*%\n";
 
 	}
@@ -283,8 +283,8 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, gerbv_image_t *i
 	fd << "G04 --Start main section--*\n";
 	int currentAperture = 0;
 	
-	oldLayer = image->layers;
-	oldState = image->states;
+	oldLayer = image->layers.front().get();
+	oldState = image->states.front().get();
 	for (size_t i = 0; i < image->netlist.size(); i++) {
 		gerbv_net_t *currentNet = &image->netlist[i];
 		/* check for "layer" changes (RS274X commands) */

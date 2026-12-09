@@ -299,7 +299,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		break;
 	    }
 	    curr_net = &gerbv_netlist_append (*curr_net_list, state->layer,
-		    state->state, image->layers, image->states);
+		    state->state, image->layers.front().get(), image->states.front().get());
 	    /*
 	     * Scale to given coordinate format
 	     * XXX only "omit leading zeros".
@@ -395,14 +395,14 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		&&  polygonPoints > 0) {
 		    curr_net->interpolation = GERBV_INTERPOLATION_PAREA_END;
 		    curr_net = &gerbv_netlist_append (*curr_net_list, state->layer,
-			    state->state, image->layers, image->states);
+			    state->state, image->layers.front().get(), image->states.front().get());
 		    curr_net->interpolation = GERBV_INTERPOLATION_PAREA_START;
 		    (*state->parea_start_list)[state->parea_start_index].boundingBox = boundingBox;
 		    state->parea_start_list = curr_net_list;
 		    state->parea_start_index = curr_net_list->size() - 1;
 		    polygonPoints = 0;
 		    curr_net = &gerbv_netlist_append (*curr_net_list, state->layer,
-			    state->state, image->layers, image->states);
+			    state->state, image->layers.front().get(), image->states.front().get());
 		    curr_net->start_x = static_cast<double>(state->prev_x) / x_scale;
 		    curr_net->start_y = static_cast<double>(state->prev_y) / y_scale;
 		    curr_net->stop_x = static_cast<double>(state->curr_x) / x_scale;
@@ -500,10 +500,10 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		
 		cairo_matrix_init (&currentMatrix, 1, 0, 0, 1, 0, 0);
 		/* offset image */
-		cairo_matrix_translate (&currentMatrix, image->info->offsetA, 
-					image->info->offsetB);
+		cairo_matrix_translate (&currentMatrix, image->info.offsetA, 
+					image->info.offsetB);
 		/* do image rotation */
-		cairo_matrix_rotate (&currentMatrix, image->info->imageRotation);
+		cairo_matrix_rotate (&currentMatrix, image->info.imageRotation);
 		/* it's a new layer, so recalculate the new transformation 
 		 * matrix for it */
 		/* do any rotations */
@@ -773,8 +773,8 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
     stats = image->gerbv_stats.get();
 
     /* set active layer and netstate to point to first default one created */
-    state->layer = image->layers;
-    state->state = image->states;
+    state->layer = image->layers.front().get();
+    state->state = image->states.front().get();
 
     /*
      * Start parsing
@@ -1107,12 +1107,12 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
 	stats->G55++;
 	break;
     case 70: /* Specify inches */
-	state->state = gerbv_image_return_new_netstate (state->state);
+	state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	state->state->unit = GERBV_UNIT_INCH;
 	stats->G70++;
 	break;
     case 71: /* Specify millimeters */
-	state->state = gerbv_image_return_new_netstate (state->state);
+	state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	state->state->unit = GERBV_UNIT_MM;
 	stats->G71++;
 	break;
@@ -1329,7 +1329,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     case A2I('A','S'): /* Axis Select */
 	op[0] = gerb_fgetc(fd);
 	op[1] = gerb_fgetc(fd);
-	state->state = gerbv_image_return_new_netstate (state->state);
+	state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	
 	if (op[0] == EOF || op[1] == EOF)
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1470,7 +1470,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
     case A2I('M','I'): /* Mirror Image */
 	op[0] = gerb_fgetc(fd);
-	state->state = gerbv_image_return_new_netstate (state->state);
+	state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	
 	while ((op[0] != '*')&&(op[0] != EOF)) {
             int readValue=0;
@@ -1512,11 +1512,11 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 
 	switch (A2I(op[0],op[1])) {
 	case A2I('I','N'):
-	    state->state = gerbv_image_return_new_netstate (state->state);
+	    state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	    state->state->unit = GERBV_UNIT_INCH;
 	    break;
 	case A2I('M','M'):
-	    state->state = gerbv_image_return_new_netstate (state->state);
+	    state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	    state->state->unit = GERBV_UNIT_MM;
 	    break;
 	default:
@@ -1585,10 +1585,10 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	while ((op[0] != '*')&&(op[0] != EOF)) {
 	    switch (op[0]) {
 	    case 'A' :
-		image->info->offsetA = gerb_fgetdouble(fd) / scale;
+		image->info.offsetA = gerb_fgetdouble(fd) / scale;
 		break;
 	    case 'B' :
-		image->info->offsetB = gerb_fgetdouble(fd) / scale;
+		image->info.offsetB = gerb_fgetdouble(fd) / scale;
 		break;
 	    default :
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1600,7 +1600,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('S','F'): /* Scale Factor */
-     state->state = gerbv_image_return_new_netstate (state->state);
+     state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	if (gerb_fgetc(fd) == 'A')
 	    state->state->scaleA = gerb_fgetdouble(fd);
 	else 
@@ -1625,19 +1625,19 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 
 	switch (A2I(op[0],op[1])) {
 	case A2I('A','S'):
-	    image->info->encoding = GERBV_ENCODING_ASCII;
+	    image->info.encoding = GERBV_ENCODING_ASCII;
 	    break;
 	case A2I('E','B'):
-	    image->info->encoding = GERBV_ENCODING_EBCDIC;
+	    image->info.encoding = GERBV_ENCODING_EBCDIC;
 	    break;
 	case A2I('B','C'):
-	    image->info->encoding = GERBV_ENCODING_BCD;
+	    image->info.encoding = GERBV_ENCODING_BCD;
 	    break;
 	case A2I('I','S'):
-	    image->info->encoding = GERBV_ENCODING_ISO_ASCII;
+	    image->info.encoding = GERBV_ENCODING_ISO_ASCII;
 	    break;
 	case A2I('E','I'):
-	    image->info->encoding = GERBV_ENCODING_EIA;
+	    image->info.encoding = GERBV_ENCODING_EIA;
 	    break;
 	default:
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
@@ -1651,32 +1651,32 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	/* Image parameters */
     case A2I('I','J'): /* Image Justify */
 	op[0] = gerb_fgetc(fd);
-	image->info->imageJustifyTypeA = GERBV_JUSTIFY_LOWERLEFT;
-	image->info->imageJustifyTypeB = GERBV_JUSTIFY_LOWERLEFT;
-	image->info->imageJustifyOffsetA = 0.0;
-	image->info->imageJustifyOffsetB = 0.0;
+	image->info.imageJustifyTypeA = GERBV_JUSTIFY_LOWERLEFT;
+	image->info.imageJustifyTypeB = GERBV_JUSTIFY_LOWERLEFT;
+	image->info.imageJustifyOffsetA = 0.0;
+	image->info.imageJustifyOffsetB = 0.0;
 	while ((op[0] != '*')&&(op[0] != EOF)) {
 	    switch (op[0]) {
 	    case 'A' :
 	    	op[0] = gerb_fgetc(fd);
 	    	if (op[0] == 'C') {
-		    image->info->imageJustifyTypeA = GERBV_JUSTIFY_CENTERJUSTIFY;
+		    image->info.imageJustifyTypeA = GERBV_JUSTIFY_CENTERJUSTIFY;
 	    	} else if (op[0] == 'L') {
-		    image->info->imageJustifyTypeA = GERBV_JUSTIFY_LOWERLEFT;
+		    image->info.imageJustifyTypeA = GERBV_JUSTIFY_LOWERLEFT;
 	    	} else {
 		    gerb_ungetc (fd);
-		    image->info->imageJustifyOffsetA = gerb_fgetdouble(fd) / scale;
+		    image->info.imageJustifyOffsetA = gerb_fgetdouble(fd) / scale;
 	    	}
 		break;
 	    case 'B' :
 		op[0] = gerb_fgetc(fd);
 	    	if (op[0] == 'C') {
-		    image->info->imageJustifyTypeB = GERBV_JUSTIFY_CENTERJUSTIFY;
+		    image->info.imageJustifyTypeB = GERBV_JUSTIFY_CENTERJUSTIFY;
 	    	} else if (op[0] == 'L') {
-		    image->info->imageJustifyTypeB = GERBV_JUSTIFY_LOWERLEFT;
+		    image->info.imageJustifyTypeB = GERBV_JUSTIFY_LOWERLEFT;
 	    	} else {
 		    gerb_ungetc (fd);
-		    image->info->imageJustifyOffsetB = gerb_fgetdouble(fd) / scale;
+		    image->info.imageJustifyOffsetB = gerb_fgetdouble(fd) / scale;
 	    	}
 		break;
 	    default :
@@ -1689,7 +1689,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('I','N'): /* Image Name */
-	image->info->name = gerb_fgetstring(fd, '*');
+	image->info.name = gerb_fgetstring(fd, '*');
 	break;
     case A2I('I','P'): /* Image Polarity */
 	
@@ -1704,9 +1704,9 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	
 	if (std::string_view(str, 3) == "POS")
-	    image->info->polarity = GERBV_POLARITY_POSITIVE;
+	    image->info.polarity = GERBV_POLARITY_POSITIVE;
 	else if (std::string_view(str, 3) == "NEG")
-	    image->info->polarity = GERBV_POLARITY_NEGATIVE;
+	    image->info.polarity = GERBV_POLARITY_NEGATIVE;
 	else {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Unknown polarity '%s%s%s' "
@@ -1718,13 +1718,13 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     case A2I('I','R'): /* Image Rotation */
 	tmp = gerb_fgetint(fd, nullptr) % 360;
 	if (tmp == 0)
-	    image->info->imageRotation = 0.0;
+	    image->info.imageRotation = 0.0;
 	else if (tmp == 90)
-	    image->info->imageRotation = M_PI_2;
+	    image->info.imageRotation = M_PI_2;
 	else if (tmp == 180)
-	    image->info->imageRotation = M_PI;
+	    image->info.imageRotation = M_PI;
 	else if (tmp == 270)
-	    image->info->imageRotation = M_PI + M_PI_2;
+	    image->info.imageRotation = M_PI + M_PI_2;
 	else {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Image rotation must be 0, 90, 180 or 270 "
@@ -1733,7 +1733,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('P','F'): /* Plotter Film */
-	image->info->plotterFilm = gerb_fgetstring(fd, '*');
+	image->info.plotterFilm = gerb_fgetstring(fd, '*');
 	break;
 	
 	/* Aperture parameters */
@@ -1788,11 +1788,11 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     }
 	/* Layer */
     case A2I('L','N'): /* Layer Name */
-	state->layer = gerbv_image_return_new_layer (state->layer);
+	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	state->layer->name = gerb_fgetstring(fd, '*');
 	break;
     case A2I('L','P'): /* Layer Polarity */
-	state->layer = gerbv_image_return_new_layer (state->layer);
+	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	switch (gerb_fgetc(fd)) {
 	case 'D': /* Dark Polarity (default) */
 	    state->layer->polarity = GERBV_POLARITY_DARK;
@@ -1808,16 +1808,16 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('L','R'): /* Load Rotation */
-	state->state = gerbv_image_return_new_netstate(state->state);
+	state->state = gerbv_image_return_new_netstate(image->states, state->state);
 	state->state->rotation = DEG2RAD(gerb_fgetdouble(fd));
 	break;
     case A2I('L','S'): /* Load Scaling */
-	state->state = gerbv_image_return_new_netstate(state->state);
+	state->state = gerbv_image_return_new_netstate(image->states, state->state);
 	state->state->scaleA = gerb_fgetdouble(fd);
 	state->state->scaleB = state->state->scaleA;
   break;
     case A2I('L','M'): /* Load Mirroring */
-	state->state = gerbv_image_return_new_netstate(state->state);
+	state->state = gerbv_image_return_new_netstate(image->states, state->state);
 	op[0] = gerb_fgetc(fd);
 	if (op[0] == 'N') {
 	    state->state->mirrorState = GERBV_MIRROR_STATE_NOMIRROR;
@@ -1839,7 +1839,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     case A2I('K','O'): /* Knock Out */
-        state->layer = gerbv_image_return_new_layer (state->layer);
+        state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
         gerber_update_any_running_knockout_measurements (image);
         /* reset any previous knockout measurements */
         knockoutMeasure = false;
@@ -1905,7 +1905,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
     case A2I('S','R'): /* Step and Repeat */
         /* start by generating a new layer (duplicating previous layer settings */
-        state->layer = gerbv_image_return_new_layer (state->layer);
+        state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	op[0] = gerb_fgetc(fd);
 	if (op[0] == '*') { /* Disable previous SR parameters */
 	    state->layer->stepAndRepeat.X = 1;
@@ -1950,7 +1950,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
 	/* is this an actual RS274X command??  It isn't explainined in the spec... */
     case A2I('R','O'):
-	state->layer = gerbv_image_return_new_layer (state->layer);
+	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	
 	state->layer->rotation = DEG2RAD(gerb_fgetdouble(fd));
 	op[0] = gerb_fgetc(fd);
@@ -2725,32 +2725,32 @@ gerber_calculate_final_justify_effects(gerbv_image_t *image)
 {
     double translateA = 0.0, translateB = 0.0;
     
-    if (image->info->imageJustifyTypeA != GERBV_JUSTIFY_NOJUSTIFY) {
-	if (image->info->imageJustifyTypeA == GERBV_JUSTIFY_CENTERJUSTIFY)
-	    translateA = (image->info->max_x - image->info->min_x) / 2.0;
+    if (image->info.imageJustifyTypeA != GERBV_JUSTIFY_NOJUSTIFY) {
+	if (image->info.imageJustifyTypeA == GERBV_JUSTIFY_CENTERJUSTIFY)
+	    translateA = (image->info.max_x - image->info.min_x) / 2.0;
 	else
-	    translateA = -image->info->min_x;
+	    translateA = -image->info.min_x;
     }
-    if (image->info->imageJustifyTypeB != GERBV_JUSTIFY_NOJUSTIFY) {
-	if (image->info->imageJustifyTypeB == GERBV_JUSTIFY_CENTERJUSTIFY)
-	    translateB = (image->info->max_y - image->info->min_y) / 2.0;
+    if (image->info.imageJustifyTypeB != GERBV_JUSTIFY_NOJUSTIFY) {
+	if (image->info.imageJustifyTypeB == GERBV_JUSTIFY_CENTERJUSTIFY)
+	    translateB = (image->info.max_y - image->info.min_y) / 2.0;
 	else
-	    translateB = -image->info->min_y;
+	    translateB = -image->info.min_y;
     }
 
     /* update the min/max values so the autoscale function can correctly
        centered a justified image */
-    image->info->min_x += translateA+ image->info->imageJustifyOffsetA;
-    image->info->max_x += translateA+ image->info->imageJustifyOffsetA;
-    image->info->min_y += translateB+ image->info->imageJustifyOffsetB;
-    image->info->max_y += translateB+ image->info->imageJustifyOffsetB;
+    image->info.min_x += translateA+ image->info.imageJustifyOffsetA;
+    image->info.max_x += translateA+ image->info.imageJustifyOffsetA;
+    image->info.min_y += translateB+ image->info.imageJustifyOffsetB;
+    image->info.max_y += translateB+ image->info.imageJustifyOffsetB;
  
     /* store the absolute offset for the justify so we can quickly offset
        the rendered picture during drawing */
-    image->info->imageJustifyOffsetActualA = translateA + 
-	image->info->imageJustifyOffsetA;
-    image->info->imageJustifyOffsetActualB = translateB + 
-	image->info->imageJustifyOffsetB;
+    image->info.imageJustifyOffsetActualA = translateA + 
+	image->info.imageJustifyOffsetA;
+    image->info.imageJustifyOffsetActualB = translateB + 
+	image->info.imageJustifyOffsetB;
 } /* gerber_calculate_final_justify_effects */
 
 
@@ -2759,11 +2759,11 @@ gerber_update_image_min_max (gerbv_render_size_t *boundingBox,
 		double repeat_off_X, double repeat_off_Y,
 		gerbv_image_t* image)
 {
-	image->info->min_x = MIN(image->info->min_x, boundingBox->left);
-	image->info->min_y = MIN(image->info->min_y, boundingBox->bottom);
-	image->info->max_x = MAX(image->info->max_x,
+	image->info.min_x = MIN(image->info.min_x, boundingBox->left);
+	image->info.min_y = MIN(image->info.min_y, boundingBox->bottom);
+	image->info.max_x = MAX(image->info.max_x,
 			boundingBox->right + repeat_off_X);
-	image->info->max_y = MAX(image->info->max_y,
+	image->info.max_y = MAX(image->info.max_y,
 			boundingBox->top + repeat_off_Y);
 }
 

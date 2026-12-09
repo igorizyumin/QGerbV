@@ -126,7 +126,7 @@ exportimage_render_svg_layers_from_project (gerbv_project_t *gerbvProject,
 	exportimage_append_svg_background (svgOut, gerbvProject);
 
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
-		gerbv_fileinfo_t *fileInfo = gerbvProject->file[i];
+		gerbv_fileinfo_t *fileInfo = gerbvProject->file[i].get();
 		std::string tmpSvgName;
 		std::string tmpSvgText;
 		std::string innerSvg;

@@ -37,6 +37,7 @@
 #include <errno.h>
 
 #include <filesystem>
+#include <algorithm>
 
 #ifdef HAVE_LIBGEN_H
 # include <libgen.h> /* dirname */
@@ -210,19 +211,9 @@ gerbv_create_project (void) {
 	returnProject->path = std::filesystem::current_path().string();
 	/* Will be updated to 0 when first Gerber is loaded */
 	returnProject->last_loaded = -1;
-	returnProject->max_files = 1;
 	returnProject->check_before_delete = true;
-	returnProject->file.resize(returnProject->max_files);
 
 	return returnProject;
-}
-
-/* ------------------------------------------------------------------ */
-gerbv_project_t::~gerbv_project()
-{
-	for (int i = last_loaded; i >= 0; i--) {
-		delete file[i];
-	}
 }
 
 void
@@ -234,12 +225,6 @@ gerbv_destroy_project (gerbv_project_t *gerbvProject)
 /* ------------------------------------------------------------------ */
 gerbv_fileinfo_t::~gerbv_fileinfo()
 {
-}
-
-void
-gerbv_destroy_fileinfo (gerbv_fileinfo_t *fileInfo)
-{
-	delete fileInfo;
 }
 
 /* ------------------------------------------------------------------ */
@@ -291,7 +276,7 @@ bool
 gerbv_project::save_layer_from_index(int index, std::string_view filename) 
 {
 	gerbv_project_t *const gerbvProject = this;
-	gerbv_fileinfo_t *file = gerbvProject->file[index];
+	gerbv_fileinfo_t *file = gerbvProject->file[index].get();
 	gerbv_user_transformation_t *trans = &file->transform;
 
 	switch (file->image->layertype) {
@@ -370,16 +355,12 @@ void
 gerbv_project::unload_layer(int index) 
 {
 	gerbv_project_t *const gerbvProject = this;
-    int i;
 
-    delete gerbvProject->file[index];
-
-    /* slide all later layers down to fill the empty slot */
-    for (i=index; i<(gerbvProject->last_loaded); i++) {
-	gerbvProject->file[i]=gerbvProject->file[i+1];
-    }
-    /* make sure the final spot is clear */
-    gerbvProject->file[gerbvProject->last_loaded] = nullptr;
+    /* Erase semantics: the old hand-rolled slide (delete, shift the later
+     * layers down, null the final slot, decrement last_loaded) is exactly
+     * vector::erase plus the last_loaded decrement.  Invariant kept:
+     * file.size() >= last_loaded + 1 with slots [0, last_loaded] non-null. */
+    gerbvProject->file.erase(gerbvProject->file.begin() + index);
     gerbvProject->last_loaded--;
 } /* gerbv_unload_layer */
 
@@ -405,21 +386,18 @@ void
 gerbv_project::change_layer_order(int oldPosition, int newPosition) 
 {
 	gerbv_project_t *const gerbvProject = this;
-    gerbv_fileinfo_t *temp_file;
-    int index;
-    
-    temp_file = gerbvProject->file[oldPosition];
-	
-    if (oldPosition < newPosition){
-	for (index = oldPosition; index < newPosition; index++) {
-	    gerbvProject->file[index] = gerbvProject->file[index + 1];
-	}
+    /* Move the layer at oldPosition to newPosition, shifting the layers
+     * in between by one.  std::rotate only moves the unique_ptrs, so the
+     * gerbv_fileinfo objects (and any raw borrows of them) stay put. */
+    if (oldPosition < newPosition) {
+	std::rotate(gerbvProject->file.begin() + oldPosition,
+		gerbvProject->file.begin() + oldPosition + 1,
+		gerbvProject->file.begin() + newPosition + 1);
     } else {
-	for (index = oldPosition; index > newPosition; index--) {
-	    gerbvProject->file[index] = gerbvProject->file[index - 1];
-	}
+	std::rotate(gerbvProject->file.begin() + newPosition,
+		gerbvProject->file.begin() + oldPosition,
+		gerbvProject->file.begin() + oldPosition + 1);
     }
-    gerbvProject->file[newPosition] = temp_file;
 } /* gerbv_change_layer_order */
 
 
@@ -463,7 +441,7 @@ gerbv_project::add_parsed_image(gerbv_image_t *parsed_image,
 	return 0;
     } else {
 	/* Load new file. */
-	gerbvProject->file[idx] = new gerbv_fileinfo_t();
+	gerbvProject->file[idx] = std::make_unique<gerbv_fileinfo_t>();
 	gerbvProject->file[idx]->image.reset(parsed_image);
     }
     
@@ -511,9 +489,12 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
      */
     if (reload)
 	{
-	    /* We're reloading so use the attribute list in memory */
-	    attr_list =  gerbvProject->file[idx]->image->info->attr_list;
-	    n_attr =  gerbvProject->file[idx]->image->info->n_attr;
+	    /* We're reloading so use the attribute list in memory (a raw
+	     * borrow for the parser; null when the image has none) */
+	    std::vector<gerbv_HID_Attribute> &inMemoryAttrs =
+		    gerbvProject->file[idx]->image->info.attr_list;
+	    attr_list = inMemoryAttrs.empty() ? nullptr : inMemoryAttrs.data();
+	    n_attr = static_cast<int>(inMemoryAttrs.size());
 	}
     else
 	{
@@ -525,9 +506,8 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
 	}
     /* if we don't have enough spots, then grow the file list by 2 to account for the possible 
        loading of two images for PNP files */
-    if ((idx+1) >= gerbvProject->max_files) {
-	gerbvProject->file.resize(gerbvProject->max_files + 2);
-	gerbvProject->max_files += 2;
+    if (static_cast<size_t>(idx+1) >= gerbvProject->file.size()) {
+	gerbvProject->file.resize(gerbvProject->file.size() + 2);
     }
     
     DPRINTF("In open_image, about to try opening filename = {}", filenameStr.c_str());
@@ -728,7 +708,7 @@ gerbv_project::get_boundingbox(gerbv_render_size_t *boundingbox)
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible){
 			
 			
-			info = gerbvProject->file[i]->image->info.get();
+			info = &gerbvProject->file[i]->image->info;
 			/* 
 			* Find the biggest image and use as a size reference
 			*/
@@ -872,7 +852,7 @@ gerbv_project::render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible) {
 			gerbv_render_layer_to_cairo_target_without_transforming(
-					cr, gerbvProject->file[i],
+					cr, gerbvProject->file[i].get(),
 					renderInfo, false);
 		}
 	}
@@ -897,7 +877,7 @@ gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible) {
 			cairo_push_group (cr);
 			gerbv_render_layer_to_cairo_target (cr,
-					gerbvProject->file[i], renderInfo);
+					gerbvProject->file[i].get(), renderInfo);
 			cairo_pop_group_to_source (cr);
 			cairo_paint_with_alpha (cr, static_cast<double>(
 					gerbvProject->file[i]->alpha)/UINT16_MAX);
@@ -955,32 +935,13 @@ gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, gerbv_filei
 	cairo_restore (cr);
 }
 
-void
-gerbv_attribute_destroy_HID_attribute (gerbv_HID_Attribute *attributeList, int n_attr)
+/* Make a copy of an attribute list; the struct copy deep-copies the
+ * std::string members, so the copy owns all its memory independently. */
+std::vector<gerbv_HID_Attribute>
+gerbv_attribute_dup (std::span<const gerbv_HID_Attribute> attributeList)
 {
-  /* The attribute strings have value semantics; the list itself is
-   * always allocated by gerbv_attribute_dup(). */
-  (void) n_attr;
-  delete[] attributeList;
-}
-
-
-/* allocate memory and make a copy of an attribute list */
-gerbv_HID_Attribute *
-gerbv_attribute_dup (gerbv_HID_Attribute *attributeList, int n_attr)
-{
-  gerbv_HID_Attribute *nl;
-  int i;
-
-  nl = new gerbv_HID_Attribute[n_attr];
-
-  /* deep-copy every entry: the struct copy deep-copies the std::string
-   * members, so the copy owns all its memory independently */
-  for (i = 0 ; i < n_attr ; i++) {
-    nl[i] = attributeList[i];
-  }
-
-  return nl;
+  return std::vector<gerbv_HID_Attribute>(attributeList.begin(),
+					  attributeList.end());
 }
 
 gerbv_fileinfo_t *
@@ -991,7 +952,7 @@ gerbv_get_fileinfo_for_image(const gerbv_image_t *image,
 
 	for (i = 0; i <= project->last_loaded; i++) {
 		if (project->file[i]->image.get() == image)
-			return project->file[i];
+			return project->file[i].get();
 	}
 
 	return nullptr;	

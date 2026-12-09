@@ -62,8 +62,8 @@ int main(int argc, char *argv[])
     p->open_layer_from_filename_with_color(qUtf8Printable(drill),
                                               0, 65535, 0, 65535);
 
-    gerbv_fileinfo_t *f0 = p->file[0];
-    gerbv_fileinfo_t *f1 = p->file[1];
+    gerbv_fileinfo_t *f0 = p->file[0].get();
+    gerbv_fileinfo_t *f1 = p->file[1].get();
     f0->transform.translateX = 0.0125;
     f0->transform.translateY = -0.25;
     f0->transform.rotation = 0.3;
@@ -78,15 +78,15 @@ int main(int argc, char *argv[])
     p->background.red = 10;
     p->background.green = 20;
     p->background.blue = 30;
-    for (int i = 0; i < f1->image->info->n_attr; ++i) {
-        if (f1->image->info->attr_list[i].name == "zero_suppression") {
-            f1->image->info->attr_list[i].default_val.int_value = 2;
+    for (gerbv_HID_Attribute &attr : f1->image->info.attr_list) {
+        if (attr.name == "zero_suppression") {
+            attr.default_val.int_value = 2;
         }
-        if (f1->image->info->attr_list[i].name == "autodetect") {
-            f1->image->info->attr_list[i].default_val.int_value = 0;
+        if (attr.name == "autodetect") {
+            attr.default_val.int_value = 0;
         }
-        if (f1->image->info->attr_list[i].name == "digits") {
-            f1->image->info->attr_list[i].default_val.int_value = 3;
+        if (attr.name == "digits") {
+            attr.default_val.int_value = 3;
         }
     }
     p->renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
@@ -114,8 +114,8 @@ int main(int argc, char *argv[])
     check(QString::fromUtf8(q->project) == projectFile,
           "project file name remembered");
 
-    const gerbv_fileinfo_t *g0 = q->file[0];
-    const gerbv_fileinfo_t *g1 = q->file[1];
+    const gerbv_fileinfo_t *g0 = q->file[0].get();
+    const gerbv_fileinfo_t *g1 = q->file[1].get();
     check(g0 && g1, "both layer infos present");
     if (!g0 || !g1) {
         std::printf("RESULT: FAIL (%d)\n", failures + 1);
@@ -143,15 +143,15 @@ int main(int argc, char *argv[])
     int zeroSuppression = -1;
     int digits = -1;
     int autodetect = -1;
-    for (int i = 0; i < g1->image->info->n_attr; ++i) {
-        if (g1->image->info->attr_list[i].name == "zero_suppression") {
-            zeroSuppression = g1->image->info->attr_list[i].default_val.int_value;
+    for (const gerbv_HID_Attribute &attr : g1->image->info.attr_list) {
+        if (attr.name == "zero_suppression") {
+            zeroSuppression = attr.default_val.int_value;
         }
-        if (g1->image->info->attr_list[i].name == "digits") {
-            digits = g1->image->info->attr_list[i].default_val.int_value;
+        if (attr.name == "digits") {
+            digits = attr.default_val.int_value;
         }
-        if (g1->image->info->attr_list[i].name == "autodetect") {
-            autodetect = g1->image->info->attr_list[i].default_val.int_value;
+        if (attr.name == "autodetect") {
+            autodetect = attr.default_val.int_value;
         }
     }
     check(zeroSuppression == 2, "drill attribute zero_suppression=2 survived");

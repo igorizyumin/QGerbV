@@ -51,44 +51,38 @@ gerbv_create_image(gerbv_image_t *image, const char *type)
 {
     gerbv_destroy_image(image);
     
-    /* Malloc space for image */
+    /* Allocate space for image; value-initialization keeps the same
+     * zeroed state the old g_new0() produced (parsers rely on untouched
+     * fields being zero).  The info member and the layers/states deques
+     * are set up by their own constructors. */
     if (nullptr == (image = new gerbv_image_t{})) {
 	return nullptr;
     }
-
-    /* Construct space for image->info; value-initialization keeps the
-     * same zeroed state the old g_new0() produced (parsers rely on
-     * untouched fields being zero). */
-    image->info = std::make_unique<gerbv_image_info_t>();
 
     /* Set aside position for stats struct */
     image->gerbv_stats = nullptr;
     image->drill_stats = nullptr;
 
-    image->info->min_x = HUGE_VAL;
-    image->info->min_y = HUGE_VAL;
-    image->info->max_x = -HUGE_VAL;
-    image->info->max_y = -HUGE_VAL;
+    image->info.min_x = HUGE_VAL;
+    image->info.min_y = HUGE_VAL;
+    image->info.max_x = -HUGE_VAL;
+    image->info.max_y = -HUGE_VAL;
 
     /* create our first layer and fill with non-zero default values */
-    image->layers = new gerbv_layer_t();
-    image->layers->stepAndRepeat.X = 1;
-    image->layers->stepAndRepeat.Y = 1;
-    image->layers->polarity = GERBV_POLARITY_DARK;
+    image->layers.emplace_back(std::make_unique<gerbv_layer_t>());
+    image->layers.back()->stepAndRepeat.X = 1;
+    image->layers.back()->stepAndRepeat.Y = 1;
+    image->layers.back()->polarity = GERBV_POLARITY_DARK;
     
     /* create our first netstate and fill with non-zero default values */
-    image->states = new gerbv_netstate_t{};
-    image->states->scaleA = 1;
-    image->states->scaleB = 1;
+    image->states.emplace_back(std::make_unique<gerbv_netstate_t>());
+    image->states.back()->scaleA = 1;
+    image->states.back()->scaleB = 1;
 
     if (type == nullptr)
-	image->info->type = _("unknown");
+	image->info.type = _("unknown");
     else
-	image->info->type = type;
-
-    /* the individual file parsers will have to set this. */
-    image->info->attr_list = nullptr;
-    image->info->n_attr = 0;
+	image->info.type = type;
 
     return image;
 }
@@ -102,32 +96,9 @@ gerbv_aperture_t::~gerbv_aperture()
 
 gerbv_image_t::~gerbv_image()
 {
-    gerbv_image_t *const image = this;
-    gerbv_layer_t *layer;
-    gerbv_netstate_t *state;
-
-    if(image==nullptr)
-        return;
-        
-    /*
-     * Free format
-     */
-    if (image->info) {
-	gerbv_attribute_destroy_HID_attribute (image->info->attr_list, image->info->n_attr);
-    }
-    
-    for (layer = image->layers; layer != nullptr; ) {
-    	gerbv_layer_t *tempLayer = layer;
-    	
-    	layer = layer->next;
-    	delete tempLayer;
-    }
-    for (state = image->states; state != nullptr; ) {
-    	gerbv_netstate_t *tempState = state;
-    	
-    	state = state->next;
-    	delete tempState;
-    }
+    /* Every member owns itself: apertures, macros, format and the stats
+     * structs are unique_ptrs, layers/states are deques of unique_ptrs,
+     * and netlist/info are value types. */
 }
 
 void
@@ -156,7 +127,6 @@ gerbv_image_verify(gerbv_image_t const* image)
     bool in_parea = false;
 
     if (image->format == nullptr)  error |= GERB_IMAGE_MISSING_FORMAT;
-    if (image->info == nullptr)    error |= GERB_IMAGE_MISSING_INFO;
 
     /* Check if any net actually requires an aperture (i.e., draws or
      * flashes outside a polygon area fill).  G36/G37 polygon fills
@@ -256,59 +226,44 @@ gerbv_image_dump(gerbv_image_t const* image)
 
 
 gerbv_layer_t *
-gerbv_image_return_new_layer (gerbv_layer_t *previousLayer)
+gerbv_image_return_new_layer (
+		std::deque<std::unique_ptr<gerbv_layer_t>> &layers,
+		gerbv_layer_t *previousLayer)
 {
-    gerbv_layer_t *newLayer = new gerbv_layer_t(*previousLayer);
-
-    previousLayer->next = newLayer;
+    /* The new layer inherits the previous layer's settings (RS274X layer
+     * commands modify a fresh layer seeded from the current one), then is
+     * appended to the deque.  previousLayer is always the current tail;
+     * deque growth keeps existing node addresses stable for net borrows. */
+    layers.emplace_back(std::make_unique<gerbv_layer_t>(*previousLayer));
+    gerbv_layer_t &newLayer = *layers.back();
     /* clear this boolean so we only draw the knockout once */
-    newLayer->knockout.firstInstance = false;
-    newLayer->name.clear();
-    newLayer->next = nullptr;
+    newLayer.knockout.firstInstance = false;
+    newLayer.name.clear();
     
-    return newLayer;
+    return &newLayer;
 } /* gerbv_image_return_new_layer */
 
 
 gerbv_netstate_t *
-gerbv_image_return_new_netstate (gerbv_netstate_t *previousState)
+gerbv_image_return_new_netstate (
+		std::deque<std::unique_ptr<gerbv_netstate_t>> &states,
+		gerbv_netstate_t *previousState)
 {
-    gerbv_netstate_t *newState = new gerbv_netstate_t{};
-    
-    *newState = *previousState;
-    previousState->next = newState;
+    states.emplace_back(std::make_unique<gerbv_netstate_t>(*previousState));
+    gerbv_netstate_t &newState = *states.back();
     /* `rotation` (LR), `mirrorState` (LM), `unit` (MO), and `axisSelect`
      * (AS) all persist across netstate boundaries per the Gerber X2
      * spec — they're set by the corresponding RS274X command and stay
-     * active until the next explicit command. The struct copy above
+     * active until the next explicit command. The copy-construction above
      * propagates them correctly; do NOT reset them here.
      *
      * scaleA/scaleB (LS) carry a pre-existing reset that has the same
      * spec-violating behaviour. Left alone to keep this PR scoped to
      * the LR fix Stefan flagged — a separate change should remove the
      * scale reset too. */
-    newState->next = nullptr;
     
-    return newState;
+    return &newState;
 } /* gerbv_image_return_new_netstate */
-
-gerbv_layer_t *
-gerbv_image_duplicate_layer (gerbv_layer_t *oldLayer) {
-    gerbv_layer_t *newLayer = new gerbv_layer_t(*oldLayer);
-
-    newLayer->next = nullptr;
-    return newLayer;
-}
-
-static gerbv_netstate_t *
-gerbv_image_duplicate_state (gerbv_netstate_t *oldState)
-{
-	gerbv_netstate_t *newState = new gerbv_netstate_t;
-
-	*newState = *oldState;
-	newState->next = nullptr;
-	return newState;
-}
 
 static gerbv_aperture_t *
 gerbv_image_duplicate_aperture (gerbv_aperture_t *oldAperture)
@@ -326,17 +281,21 @@ gerbv_image_duplicate_aperture (gerbv_aperture_t *oldAperture)
 
 static void
 gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
-		gerbv_image_t *destImage, gerbv_layer_t *lastLayer,
-		gerbv_netstate_t *lastState,
+		gerbv_image_t *destImage,
 		gerbv_user_transformation_t *trans,
 		const std::vector<gerb_translation_entry_t> &translationTable)
 {
-	/* NOTE: destImage already contains apertures and data,
-	 * latest data is: lastLayer, lastState. */
+	/* NOTE: destImage already contains apertures and data; the
+	 * duplicated layer/state nodes are appended to its deques. */
 
 	gerbv_net_t *newNet;
 	gerbv_layer_t *srcLayer = nullptr;
 	gerbv_netstate_t *srcState = nullptr;
+	/* Current tail of the destination deques — what the old linked-chain
+	 * code started from (the seed node for duplicate_image, the last node
+	 * for copy_image). */
+	gerbv_layer_t *lastLayer = destImage->layers.back().get();
+	gerbv_netstate_t *lastState = destImage->states.back().get();
 	gerbv_aperture_type_t aper_type;
 	gerbv_aperture_t *aper;
 	int *trans_apers = nullptr; /* Transformed apertures */
@@ -388,18 +347,18 @@ gerbv_image_copy_all_nets (gerbv_image_t *sourceImage,
 		 * consecutive nets share the same layer. */
 		if (currentNet.layer != srcLayer) {
 			srcLayer = currentNet.layer;
-			lastLayer->next =
-				gerbv_image_duplicate_layer (currentNet.layer);
-			lastLayer = lastLayer->next;
+			destImage->layers.push_back(std::make_unique<
+				gerbv_layer_t>(*currentNet.layer));
+			lastLayer = destImage->layers.back().get();
 		}
 
 		/* Check for any new states and duplicate them if needed.
 		 * Same source-pointer tracking as layers above. */
 		if (currentNet.state != srcState) {
 			srcState = currentNet.state;
-			lastState->next =
-				gerbv_image_duplicate_state (currentNet.state);
-			lastState = lastState->next;
+			destImage->states.push_back(std::make_unique<
+				gerbv_netstate_t>(*currentNet.state));
+			lastState = destImage->states.back().get();
 		}
 
 		/* Create and copy the actual net over.  The struct copy
@@ -818,17 +777,15 @@ gerbv_image_find_unused_aperture_number (int startIndex, gerbv_image_t *image){
 gerbv_image_t *
 gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
     gerbv_image_t *const sourceImage = this;
-    gerbv_image_t *newImage = gerbv_create_image(nullptr, sourceImage->info->type.c_str());
+    gerbv_image_t *newImage = gerbv_create_image(nullptr, sourceImage->info.type.c_str());
     int i;
     int lastUsedApertureNumber = APERTURE_MIN - 1;
     std::vector<gerb_translation_entry_t> apertureNumberTable;
     
     newImage->layertype = sourceImage->layertype;
 
-    /* copy information layer over */
-    *(newImage->info) = *(sourceImage->info);
-    newImage->info->attr_list = gerbv_attribute_dup (sourceImage->info->attr_list,
-    		 sourceImage->info->n_attr);
+    /* copy information layer over (the vector attr_list deep-copies) */
+    newImage->info = sourceImage->info;
     
     /* copy apertures over, compressing all the numbers down for a cleaner output, and
        moving and apertures less than 10 up to the correct range */
@@ -847,7 +804,7 @@ gerbv_image::duplicate_image (gerbv_user_transformation_t *transform) {
     
     /* step through all nets and create new layers and states on the fly, since
        we really don't have any other way to figure out where states and layers are used */
-    gerbv_image_copy_all_nets (sourceImage, newImage, newImage->layers, newImage->states, transform, apertureNumberTable);
+    gerbv_image_copy_all_nets (sourceImage, newImage, transform, apertureNumberTable);
     return newImage;
 }
 
@@ -882,15 +839,8 @@ gerbv_image::copy_image (gerbv_user_transformation_t *transform, gerbv_image_t *
 	  }
 	}
     }
-    /* find the last layer and state in the linked chains */
-    gerbv_netstate_t *lastState;
-    gerbv_layer_t *lastLayer;
-    
-    for (lastState = destinationImage->states; lastState->next; lastState=lastState->next){}
-    for (lastLayer = destinationImage->layers; lastLayer->next; lastLayer=lastLayer->next){}
-    
     /* and then copy them all to the destination image, using the aperture translation table we just built */
-    gerbv_image_copy_all_nets (sourceImage, destinationImage, lastLayer, lastState, transform, apertureNumberTable);
+    gerbv_image_copy_all_nets (sourceImage, destinationImage, transform, apertureNumberTable);
 }
 
 void
@@ -932,12 +882,12 @@ gerbv_image::create_rectangle_object (double coordinateX,
 	
 	/* create the polygon start node */
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_PAREA_START;
 	
 	/* go to start point (we need this to create correct RS274X export code) */
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_LINEARx1;
 	currentNet->aperture_state = GERBV_APERTURE_STATE_OFF;
 	currentNet->start_x = coordinateX;
@@ -947,7 +897,7 @@ gerbv_image::create_rectangle_object (double coordinateX,
 	
 	/* draw the 4 corners */
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_LINEARx1;
 	currentNet->aperture_state = GERBV_APERTURE_STATE_ON;
 	currentNet->start_x = coordinateX;
@@ -959,7 +909,7 @@ gerbv_image::create_rectangle_object (double coordinateX,
 	gerber_update_image_min_max (&currentNet->boundingBox, 0, 0, image);
 		
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_LINEARx1;
 	currentNet->aperture_state = GERBV_APERTURE_STATE_ON;
 	currentNet->stop_x = coordinateX + width;
@@ -969,7 +919,7 @@ gerbv_image::create_rectangle_object (double coordinateX,
 	gerber_update_image_min_max (&currentNet->boundingBox, 0, 0, image);
 	
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_LINEARx1;
 	currentNet->aperture_state = GERBV_APERTURE_STATE_ON;
 	currentNet->stop_x = coordinateX;
@@ -979,7 +929,7 @@ gerbv_image::create_rectangle_object (double coordinateX,
 	gerber_update_image_min_max (&currentNet->boundingBox, 0, 0, image);
 	
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_LINEARx1;
 	currentNet->aperture_state = GERBV_APERTURE_STATE_ON;
 	currentNet->stop_x = coordinateX;
@@ -990,7 +940,7 @@ gerbv_image::create_rectangle_object (double coordinateX,
 	
 	/* create the polygon end node */
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_PAREA_END;
 	
 	return;
@@ -1038,7 +988,7 @@ gerbv_image::create_arc_object (double centerX, double centerY,
 	
 	/* draw the arc */
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_CCW_CIRCULAR;
 	currentNet->aperture_state = GERBV_APERTURE_STATE_ON;
 	currentNet->aperture = apertureIndex;
@@ -1078,7 +1028,7 @@ gerbv_image::create_line_object (double startX, double startY,
 	
 	/* draw the line */
 	currentNet = &gerbv_netlist_append (image->netlist, nullptr, nullptr,
-			image->layers, image->states);
+			image->layers.front().get(), image->states.front().get());
 	currentNet->interpolation = GERBV_INTERPOLATION_LINEARx1;
 	
 	/* if the start and end coordinates are the same, use a "flash" aperture state */

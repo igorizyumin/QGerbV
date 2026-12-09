@@ -20,10 +20,10 @@
 
 #include <memory>
 
-FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
+FormatDialog::FormatDialog(std::span<const gerbv_HID_Attribute> attrs,
                            const QString &title, const QString &descr,
                            QWidget *parent)
-    : QDialog(parent)
+    : QDialog(parent), m_attributes(attrs.begin(), attrs.end())
 {
     setWindowTitle(title);
 
@@ -36,6 +36,7 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
 
     // Local mirrors of the attribute values; written back on accept.
     // QVector is implicitly shared, so capturing by value is safe.
+    const int nAttrs = static_cast<int>(attrs.size());
     auto intValues = std::make_shared<QVector<int>>(nAttrs);
     auto realValues = std::make_shared<QVector<double>>(nAttrs);
     auto stringValues = std::make_shared<QVector<QString>>(nAttrs);
@@ -99,6 +100,9 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
                     [j, intValues](bool on) { (*intValues)[j] = on ? 1 : 0; });
             widget = check;
             isCheck = true;
+            if (hasAutoDetect && j == 0) {
+                m_autoDetectCheck = check;
+            }
             break;
         }
         case HID_Enum: {
@@ -143,20 +147,16 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
 
     // The GTK original disables every other widget while the magic
     // "autodetect" check (first attribute) is on.
-    if (hasAutoDetect && !dependents.isEmpty()) {
-        QCheckBox *autoCheck = qobject_cast<QCheckBox *>(
-            findChildren<QCheckBox *>().value(0));
-        if (autoCheck) {
-            const bool initiallyChecked = autoCheck->isChecked();
-            connect(autoCheck, &QCheckBox::toggled, this,
-                    [dependents](bool on) {
-                        for (QWidget *widget : dependents) {
-                            widget->setEnabled(!on);
-                        }
-                    });
-            for (QWidget *widget : dependents) {
-                widget->setEnabled(!initiallyChecked);
-            }
+    if (hasAutoDetect && m_autoDetectCheck && !dependents.isEmpty()) {
+        const bool initiallyChecked = m_autoDetectCheck->isChecked();
+        connect(m_autoDetectCheck, &QCheckBox::toggled, this,
+                [dependents](bool on) {
+                    for (QWidget *widget : dependents) {
+                        widget->setEnabled(!on);
+                    }
+                });
+        for (QWidget *widget : dependents) {
+            widget->setEnabled(!initiallyChecked);
         }
     }
 
@@ -164,20 +164,20 @@ FormatDialog::FormatDialog(gerbv_HID_Attribute *attrs, int nAttrs,
         new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
                              this);
     connect(buttons, &QDialogButtonBox::accepted, this,
-            [this, attrs, nAttrs, intValues, realValues, stringValues] {
+            [this, nAttrs, intValues, realValues, stringValues] {
                 for (int j = 0; j < nAttrs; ++j) {
-                    switch (attrs[j].type) {
+                    switch (m_attributes[j].type) {
                     case HID_Integer:
                     case HID_Boolean:
                     case HID_Enum:
-                        attrs[j].default_val.int_value = (*intValues)[j];
+                        m_attributes[j].default_val.int_value = (*intValues)[j];
                         break;
                     case HID_Real:
-                        attrs[j].default_val.real_value = (*realValues)[j];
+                        m_attributes[j].default_val.real_value = (*realValues)[j];
                         break;
                     case HID_String:
                     case HID_Path:
-                        attrs[j].default_val.str_value =
+                        m_attributes[j].default_val.str_value =
                             (*stringValues)[j].toStdString();
                         break;
                     default:

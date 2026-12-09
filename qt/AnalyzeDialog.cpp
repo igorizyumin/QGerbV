@@ -97,8 +97,8 @@ void fillGeneralErrors(QTableWidget *table,
 
 QString boundingSize(const gerbv_image_t &image, DisplayUnit unit)
 {
-    const double w = std::fabs(image.info->max_x - image.info->min_x);
-    const double h = std::fabs(image.info->max_y - image.info->min_y);
+    const double w = std::fabs(image.info.max_x - image.info.min_x);
+    const double h = std::fabs(image.info.max_y - image.info.min_y);
     return QStringLiteral("%1 x %2 %3")
         .arg(toDisplay(w, unit), 0, 'g', 6)
         .arg(toDisplay(h, unit), 0, 'g', 6)
@@ -132,7 +132,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
 
         auto *general = makeTable({tr("Layer"), tr("Type"), tr("Description")});
         for (int i = 0; i <= project->last_loaded; ++i) {
-            gerbv_fileinfo_t *file = project->file[i];
+            gerbv_fileinfo_t *file = project->file[i].get();
             if (!file || !file->isVisible || !file->image
                 || file->image->layertype != GERBV_LAYERTYPE_RS274X) {
                 continue;
@@ -275,7 +275,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
 
     auto *general = makeTable({tr("Layer"), tr("Type"), tr("Description")});
     for (int i = 0; i <= project->last_loaded; ++i) {
-        gerbv_fileinfo_t *file = project->file[i];
+        gerbv_fileinfo_t *file = project->file[i].get();
         if (!file || !file->isVisible || !file->image
             || file->image->layertype != GERBV_LAYERTYPE_DRILL) {
             continue;

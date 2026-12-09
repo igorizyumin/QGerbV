@@ -132,14 +132,14 @@ gerbv_export_geda_pcb_file_from_image(std::string_view file_name,
 	fd << "# Generated with gerbv\n\n";
 	fd << "FileVersion[20091103]\n";
 
-	dx_p = (img->info->max_x - img->info->min_x) - img->info->min_x;
-	dy_m = 2*(img->info->max_y - img->info->min_y) + img->info->min_y;
+	dx_p = (img->info.max_x - img->info.min_x) - img->info.min_x;
+	dy_m = 2*(img->info.max_y - img->info.min_y) + img->info.min_y;
 
 	/* Make board size is 3 times more than Gerber size */
 	fd << std::format("PCB[\"{}\" {:.2f}mil {:.2f}mil]\n",
-			img->info->name.c_str(),
-			3*COORD2MILS(img->info->max_x - img->info->min_x),
-			3*COORD2MILS(img->info->max_y - img->info->min_y));
+			img->info.name.c_str(),
+			3*COORD2MILS(img->info.max_x - img->info.min_x),
+			3*COORD2MILS(img->info.max_y - img->info.min_y));
 
 	fd << "Grid[1000.000000 0.0000 0.0000 0]\n";
 

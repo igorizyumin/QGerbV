@@ -1199,19 +1199,19 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 	}
 
 	/* do initial justify */
-	cairo_translate (cairoTarget, image->info->imageJustifyOffsetActualA,
-		 image->info->imageJustifyOffsetActualB);
+	cairo_translate (cairoTarget, image->info.imageJustifyOffsetActualA,
+		 image->info.imageJustifyOffsetActualB);
 
 	/* set the fill rule so aperture holes are cleared correctly */
 	cairo_set_fill_rule (cairoTarget, CAIRO_FILL_RULE_EVEN_ODD);
 	/* offset image */
-	cairo_translate (cairoTarget, image->info->offsetA, image->info->offsetB);
+	cairo_translate (cairoTarget, image->info.offsetA, image->info.offsetB);
 	/* do image rotation */
-	cairo_rotate (cairoTarget, image->info->imageRotation);
+	cairo_rotate (cairoTarget, image->info.imageRotation);
 
 	/* load in polarity operators depending on the image polarity */
 	invertPolarity = transform.inverted;
-	if (image->info->polarity == GERBV_POLARITY_NEGATIVE)
+	if (image->info.polarity == GERBV_POLARITY_NEGATIVE)
 		invertPolarity = !invertPolarity;
 	if (drawMode == DRAW_SELECTIONS)
 		invertPolarity = false;
@@ -1234,8 +1234,8 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
 	cairo_save (cairoTarget);
 
 	/* store the current layer and netstate so we know when they change */
-	oldLayer = image->layers;
-	oldState = image->states;
+	oldLayer = image->layers.front().get();
+	oldState = image->states.front().get();
 
 	const char *pnp_net_label_str_prev = nullptr;
 

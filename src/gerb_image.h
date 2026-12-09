@@ -61,10 +61,14 @@ gerb_verify_error_t gerbv_image_verify(gerbv_image_t const* image);
 void gerbv_image_dump(gerbv_image_t const* image);
 
 gerbv_layer_t *
-gerbv_image_return_new_layer (gerbv_layer_t *previousLayer);
+gerbv_image_return_new_layer (
+		std::deque<std::unique_ptr<gerbv_layer_t>> &layers,
+		gerbv_layer_t *previousLayer);
 
 gerbv_netstate_t *
-gerbv_image_return_new_netstate (gerbv_netstate_t *previousState);
+gerbv_image_return_new_netstate (
+		std::deque<std::unique_ptr<gerbv_netstate_t>> &states,
+		gerbv_netstate_t *previousState);
 
 
 

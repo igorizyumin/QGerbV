@@ -117,7 +117,7 @@ QString suggestedExportName(const gerbv_project_t &project,
     int count = 0;
     QString name;
     for (int i = 0; i <= project.last_loaded; ++i) {
-        gerbv_fileinfo_t *file = project.file[i];
+        gerbv_fileinfo_t *file = project.file[i].get();
         if (file && file->isVisible) {
             if (count == 0) {
                 name = QString::fromUtf8(file->name.c_str());
@@ -862,7 +862,7 @@ void MainWindow::openFiles(const QStringList &filenames)
     for (const QString &filename : filenames) {
         const QByteArray path = filename.toUtf8();
         for (int i = 0; i <= m_project->last_loaded; ++i) {
-            gerbv_fileinfo_t *file = m_project->file[i];
+            gerbv_fileinfo_t *file = m_project->file[i].get();
             if (file && !file->fullPathname.empty()
                 && file->fullPathname == path.constData()) {
                 existing.append(i);
@@ -874,7 +874,7 @@ void MainWindow::openFiles(const QStringList &filenames)
 
     ReloadChoice choice;
     if (!existing.isEmpty()) {
-        gerbv_fileinfo_t *firstFile = m_project->file[existing.first()];
+        gerbv_fileinfo_t *firstFile = m_project->file[existing.first()].get();
         const QString directory = firstFile->fullPathname.empty()
                 ? QString()
                 : QFileInfo(QString::fromUtf8(firstFile->fullPathname.c_str())).path();
@@ -949,7 +949,7 @@ void MainWindow::saveLayer()
     if (index < 0 || index > m_project->last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index];
+    gerbv_fileinfo_t *file = m_project->file[index].get();
     if (file->fullPathname.empty()) {
         return;
     }
@@ -966,7 +966,7 @@ void MainWindow::saveLayerAs()
     if (index < 0 || index > m_project->last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index];
+    gerbv_fileinfo_t *file = m_project->file[index].get();
     const QString suggested =
         QString::fromUtf8(file->name.c_str())
         + QStringLiteral(".gbr");
@@ -1098,7 +1098,7 @@ void MainWindow::exportGeometry(gerbvExport::Type type, bool merge)
 void MainWindow::exportGeometryForLayer(gerbvExport::Type type, int index,
                                         const QString &filename)
 {
-    gerbv_fileinfo_t *file = m_project->file[index];
+    gerbv_fileinfo_t *file = m_project->file[index].get();
     if (!file || !file->image) {
         return;
     }
@@ -1134,7 +1134,7 @@ void MainWindow::exportGedaPcb()
     if (index < 0 || index > m_project->last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index];
+    gerbv_fileinfo_t *file = m_project->file[index].get();
     if (!file || !file->image) {
         return;
     }
@@ -1158,7 +1158,7 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
                                          : GERBV_LAYERTYPE_RS274X;
     gerbv_image_t *merged = nullptr;
     for (int i = 0; i <= m_project->last_loaded; ++i) {
-        gerbv_fileinfo_t *file = m_project->file[i];
+        gerbv_fileinfo_t *file = m_project->file[i].get();
         if (!file || !file->isVisible || !file->image
             || file->image->layertype != wanted) {
             continue;
@@ -1255,17 +1255,17 @@ void MainWindow::editFileFormat()
     if (index < 0 || index > m_project->last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index];
-    gerbv_image_info_t *info = file && file->image ? file->image->info.get() : nullptr;
-    if (!info || !info->attr_list || info->n_attr == 0) {
+    gerbv_fileinfo_t *file = m_project->file[index].get();
+    if (!file || !file->image || file->image->info.attr_list.empty()) {
         QMessageBox::warning(
             this, tr("Gerbv Alert"),
             tr("Format editing is currently only supported for Excellon "
                "drill file formats."));
         return;
     }
-    const QString type = info->type.empty() ? tr("Unknown type")
-                                           : QString::fromUtf8(info->type.c_str());
+    gerbv_image_info_t &info = file->image->info;
+    const QString type = info.type.empty() ? tr("Unknown type")
+                                           : QString::fromUtf8(info.type.c_str());
     if (file->layer_dirty) {
         const auto answer = QMessageBox::question(
             this, tr("This layer has changed!"),
@@ -1276,11 +1276,14 @@ void MainWindow::editFileFormat()
             return;
         }
     }
-    FormatDialog dialog(info->attr_list, info->n_attr,
-                        tr("Edit file format"), type, this);
+    FormatDialog dialog(info.attr_list, tr("Edit file format"), type, this);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
+    /* Apply the edits to the image, then reload the layer from disk so
+     * the new format settings take effect (revert_file re-parses with
+     * the image's own attribute list). */
+    info.attr_list = dialog.editedAttributes();
     m_project->revert_file(index);
     m_view->refresh();
     refreshLayers();
@@ -1308,7 +1311,7 @@ void MainWindow::layerColorRequested(int index)
     if (index < 0 || index > m_project->last_loaded) {
         return;
     }
-    gerbv_fileinfo_t *file = m_project->file[index];
+    gerbv_fileinfo_t *file = m_project->file[index].get();
     QColorDialog dialog(this);
     dialog.setOption(QColorDialog::ShowAlphaChannel);
     dialog.setOption(QColorDialog::DontUseNativeDialog);

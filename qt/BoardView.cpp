@@ -159,7 +159,7 @@ void BoardView::rebuildSelectionOverlay()
         m_selectionOverlay.bits(), CAIRO_FORMAT_ARGB32, width, height,
         m_selectionOverlay.bytesPerLine());
     for (int i = m_project.last_loaded; i >= 0; --i) {
-        gerbv_fileinfo_t *file = m_project.file[i];
+        gerbv_fileinfo_t *file = m_project.file[i].get();
         if (!file
             || (!m_project.show_invisible_selection && !file->isVisible)) {
             continue;
@@ -372,7 +372,7 @@ int BoardView::deleteSelectedObjects()
         gerbv_fileinfo_t *file = nullptr;
         for (int f = 0; f <= m_project.last_loaded; ++f) {
             if (m_project.file[f] && m_project.file[f]->image.get() == item.image) {
-                file = m_project.file[f];
+                file = m_project.file[f].get();
                 break;
             }
         }
@@ -413,7 +413,7 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
         clearSelection();
         return;
     }
-    gerbv_fileinfo_t *file = m_project.file[m_activeLayer];
+    gerbv_fileinfo_t *file = m_project.file[m_activeLayer].get();
     if (!file || !file->image || !file->isVisible) {
         clearSelection();
         return;

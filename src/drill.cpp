@@ -292,8 +292,8 @@ drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state)
     image->netlist.emplace_back();
 
     gerbv_net_t *curr_net = &image->netlist.back();
-    curr_net->layer = image->layers;
-    curr_net->state = image->states;
+    curr_net->layer = image->layers.front().get();
+    curr_net->state = image->states.front().get();
     curr_net->start_x = state->curr_x;
     curr_net->start_y = state->curr_y;
     /* KLUDGE. This function isn't allowed to return anything
@@ -326,7 +326,7 @@ drill_add_drill_hole (gerbv_image_t *image, drill_state_t *state)
     bbox->bottom = curr_net->start_y - r;
     bbox->top    = curr_net->start_y + r;
 
-    drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
+    drill_update_image_info_min_max_from_bbox(&image->info, bbox);
 
     return curr_net;
 }
@@ -347,8 +347,8 @@ drill_add_route_segment(gerbv_image_t *image, drill_state_t *state,
     image->netlist.emplace_back();
 
     gerbv_net_t *curr_net = &image->netlist.back();
-    curr_net->layer = image->layers;
-    curr_net->state = image->states;
+    curr_net->layer = image->layers.front().get();
+    curr_net->state = image->states.front().get();
 
     start_x = prev_x;
     start_y = prev_y;
@@ -387,7 +387,7 @@ drill_add_route_segment(gerbv_image_t *image, drill_state_t *state,
     bbox->bottom = MIN(start_y, stop_y) - r;
     bbox->top    = MAX(start_y, stop_y) + r;
 
-    drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
+    drill_update_image_info_min_max_from_bbox(&image->info, bbox);
 
     return curr_net;
 }
@@ -409,8 +409,8 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
     image->netlist.emplace_back();
 
     gerbv_net_t *curr_net = &image->netlist.back();
-    curr_net->layer = image->layers;
-    curr_net->state = image->states;
+    curr_net->layer = image->layers.front().get();
+    curr_net->state = image->states.front().get();
 
     start_x = prev_x;
     start_y = prev_y;
@@ -549,7 +549,7 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
 	bbox->top    = MAX(bbox->top,    y + r);
     }
 
-    drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
+    drill_update_image_info_min_max_from_bbox(&image->info, bbox);
 
     return curr_net;
 }
@@ -572,8 +572,8 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
     image->netlist.emplace_back();
 
     gerbv_net_t *curr_net = &image->netlist.back();
-    curr_net->layer = image->layers;
-    curr_net->state = image->states;
+    curr_net->layer = image->layers.front().get();
+    curr_net->state = image->states.front().get();
 
     sx = start_x;
     sy = start_y;
@@ -632,7 +632,7 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
     bbox->bottom = cy - r - tool_r;
     bbox->top    = cy + r + tool_r;
 
-    drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
+    drill_update_image_info_min_max_from_bbox(&image->info, bbox);
 
     return curr_net;
 }
@@ -667,22 +667,21 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
     }
 
     if (reload && attr_list != nullptr) {
-      /* FIXME there should probably just be a function to copy an
-	 attribute list including using strdup as needed */
-
-	image->info->n_attr = n_attr;
-	image->info->attr_list = gerbv_attribute_dup(attr_list, n_attr);
+	/* Copy the caller's attribute list over the defaults. */
+	image->info.attr_list = gerbv_attribute_dup(
+		std::span<const gerbv_HID_Attribute>(attr_list,
+			static_cast<size_t>(n_attr)));
 
     } else {
 	/* Copy in the default attribute list for drill files.  We make a
 	 * copy here because we will allow per-layer editing of the
 	 * attributes.
 	 */
-	image->info->n_attr = sizeof (drill_attribute_list) / sizeof (drill_attribute_list[0]);
-	image->info->attr_list = gerbv_attribute_dup (drill_attribute_list, image->info->n_attr);
+	image->info.attr_list = gerbv_attribute_dup (drill_attribute_list);
 
 	/* now merge any project attributes */
-	drill_attribute_merge (image->info->attr_list, image->info->n_attr,
+	drill_attribute_merge (image->info.attr_list.data(),
+			static_cast<int>(image->info.attr_list.size()),
 			 attr_list, n_attr);
     }
     
@@ -706,7 +705,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
     image->format->omit_zeros = GERBV_OMIT_ZEROS_UNSPECIFIED;
 
-    hid_attrs = image->info->attr_list;
+    hid_attrs = image->info.attr_list.data();
 
     if (!hid_attrs[HA_auto].default_val.int_value) {
 	state->autod = 0;
@@ -890,7 +889,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 		bbox->bottom = MIN(bbox->bottom, curr_net->stop_y - r);
 		bbox->top    = MAX(bbox->top,    curr_net->stop_y + r);
 
-		drill_update_image_info_min_max_from_bbox(image->info.get(), bbox);
+		drill_update_image_info_min_max_from_bbox(&image->info, bbox);
 
 		curr_net->aperture_state = GERBV_APERTURE_STATE_ON;
 
@@ -1485,7 +1484,7 @@ parse_drillfile(gerb_file_t *fd, gerbv_HID_Attribute *attr_list, int n_attr, int
 
     DPRINTF("{}():  Populating file attributes", __FUNCTION__);
 
-    hid_attrs = image->info->attr_list;
+    hid_attrs = image->info.attr_list.data();
 
     switch (state->unit) {
     case GERBV_UNIT_MM:
