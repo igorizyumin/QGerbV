@@ -28,8 +28,9 @@
 
 #ifndef DRILL_STATS_H
 #define DRILL_STATS_H
+#include "gerbv.h"
 
-
+#include <vector>
 
 /* ===================  Prototypes ================ */
 

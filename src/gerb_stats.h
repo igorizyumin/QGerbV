@@ -28,8 +28,9 @@
 
 #ifndef gerb_stats_H
 #define gerb_stats_H
+#include "gerbv.h"
 
-
+#include <vector>
 
 /* ===================  Prototypes ================ */
 void gerbv_stats_printf(std::vector<gerbv_error_list_t> &list,
@@ -39,9 +40,43 @@ void gerbv_stats_printf(std::vector<gerbv_error_list_t> &list,
 void gerbv_stats_add_error(std::vector<gerbv_error_list_t> &error_list_in,
                            int layer, const char *error_text,
                            gerbv_message_type_t type);
-#define gerbv_escape_char(c) \
-	((char*)(int[]){gerbv_escape_char_return_int((c))})
-int gerbv_escape_char_return_int(char c);
+/*! Escape a special ASCII character ('\n', '\0', ...) as the two-character
+    text "\\0", "\\a", ...; any other character passes through as itself.
+    The result lives in per-character static storage, so several calls in
+    one printf stay independent (the old compound-literal macro gave each
+    call its own temporary). */
+inline char *gerbv_escape_char(char c)
+{
+	static char table[256][3];
+	static const bool built = [] {
+		for (int i = 0; i < 256; ++i) {
+			char special;
+			switch (static_cast<char>(i)) {
+			case '\0': special = '0'; break;
+			case '\a': special = 'a'; break;
+			case '\b': special = 'b'; break;
+			case '\f': special = 'f'; break;
+			case '\n': special = 'n'; break;
+			case '\r': special = 'r'; break;
+			case '\t': special = 't'; break;
+			case '\v': special = 'v'; break;
+			case '\\': special = '\\'; break;
+			case '"':  special = '"'; break;
+			default:   special = '\0'; break;
+			}
+			if (special != '\0') {
+				table[i][0] = '\\';
+				table[i][1] = special;
+			} else {
+				table[i][0] = static_cast<char>(i);
+			}
+			table[i][2] = '\0';
+		}
+		return true;
+	}();
+	(void)built;
+	return table[static_cast<unsigned char>(c)];
+}
 
 void gerbv_stats_add_aperture(std::vector<gerbv_aperture_list_t> &aperture_list_in,
 			     int layer, int number, gerbv_aperture_type_t type,

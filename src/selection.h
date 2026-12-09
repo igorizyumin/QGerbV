@@ -30,6 +30,8 @@
 
 #include "gerbv.h"
 
+#include <cstddef>
+#include <vector>
 
 enum selection_action {
 	SELECTION_REPLACE = 0,

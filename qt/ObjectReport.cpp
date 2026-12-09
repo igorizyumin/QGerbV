@@ -13,6 +13,9 @@
 #include <QString>
 
 #include <cmath>
+#include <numbers>
+using enum gerbv_layertype_t;
+
 
 namespace objectReport {
 namespace {
@@ -255,7 +258,7 @@ void apertureStateReport(QStringList &out, ReportState &state,
         case GERBV_INTERPOLATION_CW_CIRCULAR:
         case GERBV_INTERPOLATION_CCW_CIRCULAR:
             msg("Object type: Arc");
-            len = M_PI * net.cirseg->width
+            len = std::numbers::pi * net.cirseg->width
                   * (std::fabs(net.cirseg->angle1 - net.cirseg->angle2)
                      / 360.0);
             showLength = true;

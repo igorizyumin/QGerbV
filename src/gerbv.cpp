@@ -64,6 +64,10 @@
 
 #include "pick-and-place.h"
 #include "gerb_stats.h"
+using enum draw_mode;
+using enum gerbv_layertype_t;
+using enum gerbv_render_types_t;
+
 
 /* Directory portion of a path; a bare file name yields "." (matching the
  * old g_path_get_dirname() behaviour). */
@@ -703,14 +707,14 @@ gerbv_project::get_boundingbox(gerbv_render_size_t *boundingbox)
 			cairo_matrix_transform_point (&fullMatrix, &maxX, &maxY);
 			/* compare to both min and max, since a mirror transform may have made the "max"
 			    number smaller than the "min" */
-			x1 = MIN(x1, minX);
-			x1 = MIN(x1, maxX);
-			y1 = MIN(y1, minY);
-			y1 = MIN(y1, maxY);
-			x2 = MAX(x2, minX);
-			x2 = MAX(x2, maxX);
-			y2 = MAX(y2, minY);
-			y2 = MAX(y2, maxY);
+			x1 = std::min(x1, minX);
+			x1 = std::min(x1, maxX);
+			y1 = std::min(y1, minY);
+			y1 = std::min(y1, maxY);
+			x2 = std::max(x2, minX);
+			x2 = std::max(x2, maxX);
+			y2 = std::max(y2, minY);
+			y2 = std::max(y2, maxY);
 		}
 	}
 	boundingbox->left    = x1;
@@ -753,10 +757,10 @@ gerbv_project::zoom_to_fit_display(gerbv_render_info_t &renderInfo)
 	/*
 	* Take the scale that fits both directions with some extra checks
 	*/
-	renderInfo.scaleFactorX = MIN(x_scale, y_scale);
-	renderInfo.scaleFactorX = MIN(static_cast<double>(GERBV_SCALE_MAX),
+	renderInfo.scaleFactorX = std::min(x_scale, y_scale);
+	renderInfo.scaleFactorX = std::min(static_cast<double>(GERBV_SCALE_MAX),
 			renderInfo.scaleFactorX);
-	renderInfo.scaleFactorX = MAX(static_cast<double>(GERBV_SCALE_MIN),
+	renderInfo.scaleFactorX = std::max(static_cast<double>(GERBV_SCALE_MIN),
 			renderInfo.scaleFactorX);
 	renderInfo.scaleFactorY = renderInfo.scaleFactorX;
 	renderInfo.lowerLeftX = ((bb.left + bb.right) / 2.0) -
@@ -890,7 +894,7 @@ gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv
 	cairo_save (cr);
 	
 	draw_image_to_cairo_target (cr, fileInfo.image.get(),
-		1.0/MAX(renderInfo.scaleFactorX, renderInfo.scaleFactorY), DRAW_IMAGE, layerIndex, nullptr,
+		1.0/std::max(renderInfo.scaleFactorX, renderInfo.scaleFactorY), DRAW_IMAGE, layerIndex, nullptr,
 		renderInfo, true, fileInfo.transform, pixelOutput);
 	cairo_restore (cr);
 }

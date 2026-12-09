@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -365,7 +366,7 @@ int main(int argc, char *argv[])
     if (parser.isSet(rotateOption) || parser.isSet(mirrorOption)) {
         const double rotation = parser.isSet(rotateOption)
                                     ? parser.value(rotateOption).toDouble()
-                                          * M_PI / 180.0
+                                          * std::numbers::pi / 180.0
                                     : 0.0;
         const bool mirrorX = parser.isSet(mirrorOption)
                              && parser.value(mirrorOption) == QLatin1String("x");

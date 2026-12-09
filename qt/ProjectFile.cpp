@@ -271,7 +271,7 @@ bool open(gerbv_project_t &project, const QString &filename, QString *error)
     const QJsonValue renderType = root.value(QStringLiteral("renderType"));
     if (renderType.isDouble()) {
         const int type = renderType.toInt();
-        if (type >= 0 && type < GERBV_RENDER_TYPE_MAX) {
+        if (type >= 0 && type < static_cast<int>(gerbv_render_types_t::GERBV_RENDER_TYPE_MAX)) {
             project.renderType = type;
         } else {
             GERB_MESSAGE("Unknown render type %d in project file \"%s\"; "

@@ -12,8 +12,11 @@
 
 
 /* DEBUG printing.  #define DEBUG 1 in config.h to use this fcn.
-   DEBUG comes from the generated config.h, which gerbv.h includes
-   before this header. */
+   DEBUG comes from the generated config.h; default it to 0 here so this
+   header stays self-contained when used without config.h. */
+#ifndef DEBUG
+# define DEBUG 0
+#endif
 #define DPRINTF(...) do { if (DEBUG) std::println(__VA_ARGS__); } while (0)
 
 enum gerbv_log_level {

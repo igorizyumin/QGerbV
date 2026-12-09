@@ -8,7 +8,7 @@
 add_library(gerbv-lib OBJECT)
 target_sources(gerbv-lib PRIVATE
                 amacro.cpp amacro.h
-                csv.cpp csv.h csv_defines.h
+                csv.cpp csv.h
                 draw.cpp draw.h
                 drill.cpp drill.h
                 drill_stats.cpp drill_stats.h

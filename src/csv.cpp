@@ -51,7 +51,6 @@
 #include "common.h"
 #include "gerbv.h"
 #include "csv.h"
-#include "csv_defines.h"
 #define ST_START     1
 #define ST_COLLECT   2
 #define ST_TAILSPACE 3
@@ -62,13 +61,6 @@
 struct sinput {
 	FILE *in;
 	const char *src;
-	size_t sn;
-	size_t count;
-};
-
-
-struct winput {
-	const wchar_t *src;
 	size_t sn;
 	size_t count;
 };
@@ -99,21 +91,6 @@ snextch(struct sinput *in)
 	return ch;
 }/* snextch */
 
-
-static int
-wnextch(struct winput *in)
-{
-	int ch;
-
-	if (in->sn == 0) {
-		return 0;
-	}
-	ch = *(in->src)++;
-	in->sn--;
-	in->count++;
-
-	return ch;
-}/* wnextch */
 
 static int
 csv_parse_str(struct sinput *in, char *buf, size_t bn, char *row[], int rn, int sep, int flags)
@@ -235,136 +212,6 @@ csv_parse_str(struct sinput *in, char *buf, size_t bn, char *row[], int rn, int 
 	}
 	return in->count;
 }/* csv_parse_str */
-
-
-static int
-csv_parse_wcs(struct winput *in, wchar_t *buf, size_t bn, wchar_t *row[], int rn, wint_t sep, int flags)
-{
-	int trim, quotes, state, r, j, t, inquotes;
-	wint_t ch;
-
-	trim = flags & CSV_TRIM;
-	quotes = flags & CSV_QUOTES;
-	state = ST_START;
-	inquotes = 0;
-	ch = r = j = t = 0;
-
-	memset(row, 0, sizeof(wchar_t *) * rn);
-
-	while (rn && bn && (ch = wnextch(in)) > 0) {
-		switch (state) {
-			case ST_START:
-				if (ch != L'\n' && ch != sep && iswspace(ch)) {
-					if (!trim) {
-						buf[j++] = ch; bn--;
-						t = j;
-					}
-					break;
-				} else if (quotes && ch == L'"') {
-					j = t = 0;
-					state = ST_COLLECT;
-					inquotes = 1;
-					break;
-				}
-				state = ST_COLLECT;
-				[[fallthrough]];
-			case ST_COLLECT:
-				if (inquotes) {
-					if (ch == L'"') {
-						state = ST_END_QUOTE;
-						break;
-					}
-				} else if (ch == sep || ch == L'\n') {
-					row[r++] = buf; rn--;
-					buf[t] = L'\0'; bn--;
-					buf += t + 1;
-					j = t = 0;
-					state = ST_START;
-					inquotes = 0;
-					if (ch == L'\n') {
-						rn = 0;
-					}
-					break;
-				} else if (quotes && ch == L'"') {
-					errno = EILSEQ;
-					GERB_MESSAGE(_("%d: unexpected quote in element"), errno);
-					return -1;
-				}
-				buf[j++] = ch; bn--;
-				if (!trim || iswspace(ch) == 0) {
-					t = j;
-				}
-				break;
-			case ST_TAILSPACE:
-			case ST_END_QUOTE:
-				if (ch == sep || ch == L'\n') {
-					row[r++] = buf; rn--;
-					buf[j] = L'\0'; bn--;
-					buf += j + 1;
-					j = t =  0;
-					state = ST_START;
-					inquotes = 0;
-					if (ch == L'\n') {
-						rn = 0;
-					}
-					break;
-				} else if (quotes && ch == L'"' && state != ST_TAILSPACE) {
-					buf[j++] = L'"'; bn--;		 /* nope, just an escaped quote */
-					t = j;
-					state = ST_COLLECT;
-					break;
-				} else if (iswspace(ch)) {
-					state = ST_TAILSPACE;
-					break;
-				}
-				errno = EILSEQ;
-				GERB_MESSAGE(_("%d: bad end quote in element "), errno);
-				return -1;
-		}
-	}
-	if (ch <= 0) {
-		/* treat EOF as EOL, so the last record is accepted even when
-		   \n is not present. Some users parse strings, not lines */
-		if(state == ST_TAILSPACE || state == ST_END_QUOTE
-			|| (state == ST_COLLECT && ! inquotes)) {
-			row[r++] = buf; rn--;
-			buf[j] = L'\0'; bn--;
-			buf += j + 1;
-			inquotes = 0;
-			rn = 0;
-		} else {
-	//		AMSG("");
-			return -1;
-		}
-	}
-	if (bn == 0) {
-		errno = E2BIG;
-	GERB_MESSAGE("%d", errno);
-		return -1;
-	}
-	if (rn) {
-		if (inquotes) {
-			errno = EILSEQ;
-		GERB_MESSAGE("%d", errno);
-			return -1;
-		}
-		row[r] = buf;
-		buf[t] = L'\0';
-	}
-
-	return in->count;
-}/*csv_row_parse_wcs*/
-
-
-int
-csv_row_parse_wcs(const wchar_t *src, size_t sn, wchar_t *buf, size_t bn, wchar_t *row[], int rn, int sep, int trim)
-{
-	struct winput input;
-	input.src = src;
-	input.sn = sn;
-	input.count = 0;
-	return csv_parse_wcs(&input, buf, bn, row, rn, (wint_t)sep, trim);
-}/*csv_row_parse_wcs*/
 
 
 int

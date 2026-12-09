@@ -71,6 +71,8 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <cstdint>
 #include <cairo.h>
 #include "gerbv_log.h"
+#include <numbers>
+#include <string>
 #include <vector>
 #include <deque>
 #include <span>
@@ -80,21 +82,13 @@ For help with using the standalone Gerbv software, please refer to the man page
 #include <variant>
 #include <string_view>
 
-struct _cairo;
-
-#ifndef M_PI
-# define M_PI		3.14159265358979323846	/* pi */
-#endif
-#ifndef M_PI_2
-# define M_PI_2		1.57079632679489661923	/* pi/2 */
-#endif
-#ifndef M_1_PI
-# define M_1_PI		0.31830988618379067154	/* 1/pi */
-#endif
+/* 1/pi, replacing the old M_1_PI macro; std::numbers::pi covers the
+   former M_PI and M_PI_2 macros. */
+inline constexpr double kInvPi = 0.31830988618379067154;
 
 
-#define APERTURE_MIN 10
-#define APERTURE_MAX 9999
+inline constexpr int APERTURE_MIN = 10;
+inline constexpr int APERTURE_MAX = 9999;
 
 /*
  * Maximum number of aperture parameters is set by the outline aperture macro.
@@ -102,31 +96,27 @@ struct _cairo;
  * and y plus outline shape code, exposure, # of vertices, and duplication of
  * start/end point gives
  */
-#define APERTURE_PARAMETERS_MAX 10006
-#define GERBV_SCALE_MIN 10
-#define GERBV_SCALE_MAX 40000
-#define MAX_ERRMSGLEN 25
-#define MAX_COORDLEN 28
-#define MAX_DISTLEN 180
-#define MAX_STATUSMSGLEN (MAX_ERRMSGLEN+MAX_COORDLEN+MAX_DISTLEN)
+inline constexpr int APERTURE_PARAMETERS_MAX = 10006;
+inline constexpr int GERBV_SCALE_MIN = 10;
+inline constexpr int GERBV_SCALE_MAX = 40000;
 
 /*
  * Files only have a limited precision in their data, so when interpreting
  * layer rotations or linear size that have been read from a project file, we
  * have to tolerate a certain amount of error.
  */
-#define GERBV_PRECISION_ANGLE_RAD	1e-6
-#define GERBV_PRECISION_LINEAR_INCH	1e-6
+inline constexpr double GERBV_PRECISION_ANGLE_RAD = 1e-6;
+inline constexpr double GERBV_PRECISION_LINEAR_INCH = 1e-6;
 
-/* Macros to convert between unscaled gerber coordinates and other units */
+/* Functions to convert between unscaled gerber coordinates and other units */
 /* XXX NOTE: Currently unscaled units are assumed as inch, this is not
    XXX necessarily true for all files */
-#define COORD2INS(c) (c)
-#define COORD2MILS(c) ((c)*1000.0)
-#define COORD2MMS(c) ((c)*25.4)
+inline constexpr double COORD2INS(double c) { return c; }
+inline constexpr double COORD2MILS(double c) { return c * 1000.0; }
+inline constexpr double COORD2MMS(double c) { return c * 25.4; }
 
-#define DEG2RAD(d) ((d)*M_PI/180.0)
-#define RAD2DEG(r) ((r)*180.0*M_1_PI)
+inline constexpr double DEG2RAD(double d) { return d * std::numbers::pi / 180.0; }
+inline constexpr double RAD2DEG(double r) { return r * 180.0 * kInvPi; }
 
 
 #define GERB_FATAL_ERROR(...)  gerbv_log_write(GERBV_LOG_ERROR, __VA_ARGS__)
@@ -288,14 +278,14 @@ enum gerbv_polarity_t {GERBV_POLARITY_POSITIVE, /*!< draw "positive", using the 
 };
 
 /*! The decimal point parsing style used */
-enum gerbv_omit_zeros_t {GERBV_OMIT_ZEROS_LEADING, /*!< omit extra zeros before the decimal point */
+enum class gerbv_omit_zeros_t : int {GERBV_OMIT_ZEROS_LEADING, /*!< omit extra zeros before the decimal point */
 		GERBV_OMIT_ZEROS_TRAILING, /*!< omit extra zeros after the decimal point */
 		GERBV_OMIT_ZEROS_EXPLICIT, /*!< explicitly specify how many decimal places are used */
 		GERBV_OMIT_ZEROS_UNSPECIFIED /*!< use the default parsing style */
 };
 
 /*! The coordinate system used */
-enum gerbv_coordinate_t {GERBV_COORDINATE_ABSOLUTE, /*!< all coordinates are absolute from a common origin */
+enum class gerbv_coordinate_t : int {GERBV_COORDINATE_ABSOLUTE, /*!< all coordinates are absolute from a common origin */
 		GERBV_COORDINATE_INCREMENTAL /*!< all coordinates are relative to the previous coordinate */
 };
 
@@ -313,12 +303,9 @@ enum gerbv_interpolation_t {GERBV_INTERPOLATION_LINEARx1, /*!< draw a line */
 		GERBV_INTERPOLATION_DELETED /*!< the net has been deleted by the user, and will not be drawn */
 };
 
-/* For backward compatibility */
-enum {GERBV_INTERPOLATION_x10 = GERBV_INTERPOLATION_LINEARx10};
-
 const char *gerbv_interpolation_name(gerbv_interpolation_t interp);
 
-enum gerbv_encoding_t {GERBV_ENCODING_NONE,
+enum class gerbv_encoding_t : int {GERBV_ENCODING_NONE,
 		GERBV_ENCODING_ASCII,
 		GERBV_ENCODING_EBCDIC,
 		GERBV_ENCODING_BCD,
@@ -327,39 +314,39 @@ enum gerbv_encoding_t {GERBV_ENCODING_NONE,
 };
 
 /*! The different layer types used */
-enum gerbv_layertype_t {
+enum class gerbv_layertype_t : int {
 		GERBV_LAYERTYPE_RS274X, /*!< the file is a RS274X file */
 		GERBV_LAYERTYPE_DRILL, /*!< the file is an Excellon drill file */
 		GERBV_LAYERTYPE_PICKANDPLACE_TOP, /*!< the file is a CSV pick and place file, top side */
 		GERBV_LAYERTYPE_PICKANDPLACE_BOT, /*!< the file is a CSV pick and place file, bottom side */
 };
 
-enum gerbv_knockout_type_t {GERBV_KNOCKOUT_TYPE_NOKNOCKOUT,
+enum class gerbv_knockout_type_t : int {GERBV_KNOCKOUT_TYPE_NOKNOCKOUT,
 		GERBV_KNOCKOUT_TYPE_FIXEDKNOCK,
 		GERBV_KNOCKOUT_TYPE_BORDER
 };
 
-enum gerbv_mirror_state_t {GERBV_MIRROR_STATE_NOMIRROR,
+enum class gerbv_mirror_state_t : int {GERBV_MIRROR_STATE_NOMIRROR,
 		GERBV_MIRROR_STATE_FLIPA,
 		GERBV_MIRROR_STATE_FLIPB,
 		GERBV_MIRROR_STATE_FLIPAB
 };
 
-enum gerbv_axis_select_t {GERBV_AXIS_SELECT_NOSELECT,
+enum class gerbv_axis_select_t : int {GERBV_AXIS_SELECT_NOSELECT,
 		GERBV_AXIS_SELECT_SWAPAB
 };
 
-enum gerbv_image_justify_type_t {GERBV_JUSTIFY_NOJUSTIFY,
+enum class gerbv_image_justify_type_t : int {GERBV_JUSTIFY_NOJUSTIFY,
 		GERBV_JUSTIFY_LOWERLEFT,
 		GERBV_JUSTIFY_CENTERJUSTIFY
 };
 
 /*! The different selection modes available */
-enum gerbv_selection_t {	GERBV_SELECTION_POINT_CLICK = 1, /*!< the user clicked on a single point */
+enum class gerbv_selection_t : int {	GERBV_SELECTION_POINT_CLICK = 1, /*!< the user clicked on a single point */
 		GERBV_SELECTION_DRAG_BOX /*!< the user dragged a box to encompass one or more objects */
 };
 
-enum draw_mode {
+enum class draw_mode : int {
 	DRAW_IMAGE = 0,
 	DRAW_SELECTIONS,
 	FIND_SELECTIONS,
@@ -367,7 +354,7 @@ enum draw_mode {
 };
 
 /*! The different rendering modes available to libgerbv */
-enum gerbv_render_types_t {GERBV_RENDER_TYPE_CAIRO_NORMAL, /*!< use the cairo library */
+enum class gerbv_render_types_t : int {GERBV_RENDER_TYPE_CAIRO_NORMAL, /*!< use the cairo library */
 		GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY, /*!< use the cairo library with the smoothest edges */
 		GERBV_RENDER_TYPE_MAX /*!< End-of-enum indicator */
 };
@@ -439,7 +426,8 @@ using gerbv_net_t = gerbv_net;
 
 struct gerbv_aperture {
     gerbv_aperture_type_t type;
-    gerbv_amacro_t *amacro;
+    gerbv_amacro_t *amacro; /*!< borrowed: owned by gerbv_image::amacro
+	(may be null; set at aperture-add time) */
     std::vector<gerbv_simplified_amacro_t> simplified;
     double parameter[APERTURE_PARAMETERS_MAX];
     int nuf_parameters;
@@ -1065,28 +1053,5 @@ gerbv_transform_coord(double *x, double *y,
 /*! Rotate coordinate x and y buy angle in radians */
 void
 gerbv_rotate_coord(double *x, double *y, double rad);
-
-/* Standard C inline functions for MIN/MAX - works with any C99+ compiler */
-#undef MIN
-#undef MAX
-
-static inline int min_int(int x, int y) { return x < y ? x : y; }
-static inline int max_int(int x, int y) { return x > y ? x : y; }
-static inline double min_double(double x, double y) { return x < y ? x : y; }
-static inline double max_double(double x, double y) { return x > y ? x : y; }
-
-/* Generic macros using C11 _Generic for type-safe selection */
-#define MIN(x, y) _Generic((x), \
-    int: min_int, \
-    double: min_double, \
-    default: min_double \
-)((x), (y))
-
-#define MAX(x, y) _Generic((x), \
-    int: max_int, \
-    double: max_double, \
-    default: max_double \
-)((x), (y))
-
 
 #endif /* __GERBV_H__ */

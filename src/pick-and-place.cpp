@@ -32,11 +32,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string_view>
+#include <algorithm>
 
 #include "gerber.h"
 #include "common.h"
 #include "csv.h"
 #include "pick-and-place.h"
+using enum gerbv_layertype_t;
+
 
 static gerbv_net_t *pnp_new_net(std::vector<gerbv_net_t> &netlist); 
 static void pnp_reset_bbox (gerbv_net_t *net);
@@ -735,7 +738,7 @@ pick_and_place_convert_pnp_data_to_image(
 	    }
 
 	    /* calculate a rough radius for the min/max screen calcs later */
-	    radius = MAX(partData.length/2, partData.width/2);
+	    radius = std::max(partData.length/2, partData.width/2);
 	} else {
 	    double tmp_x,tmp_y;
 
@@ -779,10 +782,10 @@ pick_and_place_convert_pnp_data_to_image(
 	 * update min and max numbers so the screen zoom-to-fit 
 	 *function will work
 	 */
-	image->info.min_x = MIN(image->info.min_x, (partData.mid_x - radius - 0.02));
-	image->info.min_y = MIN(image->info.min_y, (partData.mid_y - radius - 0.02));
-	image->info.max_x = MAX(image->info.max_x, (partData.mid_x + radius + 0.02));
-	image->info.max_y = MAX(image->info.max_y, (partData.mid_y + radius + 0.02));
+	image->info.min_x = std::min(image->info.min_x, (partData.mid_x - radius - 0.02));
+	image->info.min_y = std::min(image->info.min_y, (partData.mid_y - radius - 0.02));
+	image->info.max_x = std::max(image->info.max_x, (partData.mid_x + radius + 0.02));
+	image->info.max_y = std::max(image->info.max_y, (partData.mid_y + radius + 0.02));
     }
     
     gerb_transf_free(tr_rot);

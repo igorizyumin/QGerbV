@@ -32,6 +32,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string_view>
+#include <algorithm>
+#include <numbers>
 #include <limits.h>
 #include <math.h>  /* pow() */
 #include <cfloat>  /* DBL_EPSILON */
@@ -45,10 +47,24 @@
 #include "gerber.h"
 #include "gerb_stats.h"
 #include "amacro.h"
+using enum gerbv_axis_select_t;
+using enum gerbv_coordinate_t;
+using enum gerbv_encoding_t;
+using enum gerbv_image_justify_type_t;
+using enum gerbv_knockout_type_t;
+using enum gerbv_mirror_state_t;
+using enum gerbv_omit_zeros_t;
+using enum gerbv_layertype_t;
+
 
 #undef AMACRO_DEBUG
 
-#define A2I(a,b) (((a & 0xff) << 8) + (b & 0xff))
+/* Two-character code assembler (the old A2I macro): case labels need a
+   compile-time constant, so this is a constexpr function. */
+constexpr int a2i(char a, char b)
+{
+    return ((a & 0xff) << 8) + (b & 0xff);
+}
 
 /* Local function prototypes */
 static void parse_G_code(gerb_file_t *fd, gerb_state_t *state, 
@@ -536,7 +552,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		    /* we do this by rotating 270 (counterclockwise, then 
 		     *  mirroring the Y axis 
 		     */
-		    cairo_matrix_rotate (&currentMatrix, M_PI + M_PI_2);
+		    cairo_matrix_rotate (&currentMatrix, std::numbers::pi + (std::numbers::pi/2));
 		    cairo_matrix_scale (&currentMatrix, 1, -1);
 		}
 		/* if it's a macro, step through all the primitive components
@@ -1256,9 +1272,9 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Unexpected EOF found in file \"%s\""), fd->filename.c_str());
 
-    switch (A2I(op[0], op[1])){
+    switch (a2i(op[0], op[1])){
 
-    case A2I('A','B'): /* Aperture Block */
+    case a2i('A','B'): /* Aperture Block */
 	op[0] = fd->get();
 	if (op[0] == 'D') {
 	    /* %ABD<code>*% — open block definition */
@@ -1323,7 +1339,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	/*
 	 * Directive parameters
 	 */
-    case A2I('A','S'): /* Axis Select */
+    case a2i('A','S'): /* Axis Select */
 	op[0] = fd->get();
 	op[1] = fd->get();
 	state->state = gerbv_image_return_new_netstate (image->states, state->state);
@@ -1354,7 +1370,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
 
-    case A2I('F','S'): /* Format Statement */
+    case a2i('F','S'): /* Format Statement */
 	image->format = std::make_unique<gerbv_format_t>();
 	
 	switch (fd->get()) {
@@ -1465,7 +1481,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    op[0] = fd->get();
 	}
 	break;
-    case A2I('M','I'): /* Mirror Image */
+    case a2i('M','I'): /* Mirror Image */
 	op[0] = fd->get();
 	state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	
@@ -1499,7 +1515,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    op[0] = fd->get();
 	}
 	break;  
-    case A2I('M','O'): /* Mode of Units */
+    case a2i('M','O'): /* Mode of Units */
 	op[0] = fd->get();
 	op[1] = fd->get();
 	
@@ -1507,12 +1523,12 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Unexpected EOF found in file \"%s\""), fd->filename.c_str());
 
-	switch (A2I(op[0],op[1])) {
-	case A2I('I','N'):
+	switch (a2i(op[0],op[1])) {
+	case a2i('I','N'):
 	    state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	    state->state->unit = GERBV_UNIT_INCH;
 	    break;
-	case A2I('M','M'):
+	case a2i('M','M'):
 	    state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	    state->state->unit = GERBV_UNIT_MM;
 	    break;
@@ -1523,7 +1539,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    *line_num_p, fd->filename.c_str());
 	}
 	break;
-    case A2I('O','F'): /* Offset */
+    case a2i('O','F'): /* Offset */
 	op[0] = fd->get();
 	
 	while ((op[0] != '*')&&(op[0] != EOF)) {
@@ -1543,7 +1559,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    op[0] = fd->get();
 	}
 	break;
-    case A2I('I','F'): /* Include file */
+    case a2i('I','F'): /* Include file */
 	{
 	    std::string includeFilename = fd->get_string('*');
 	    
@@ -1573,7 +1589,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    }
 	}
 	break;
-    case A2I('I','O'): /* Image offset */
+    case a2i('I','O'): /* Image offset */
 	op[0] = fd->get();
 	
 	while ((op[0] != '*')&&(op[0] != EOF)) {
@@ -1593,7 +1609,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    op[0] = fd->get();
 	}
 	break;
-    case A2I('S','F'): /* Scale Factor */
+    case a2i('S','F'): /* Scale Factor */
      state->state = gerbv_image_return_new_netstate (image->states, state->state);
 	if (fd->get() == 'A')
 	    state->state->scaleA = fd->read_double();
@@ -1604,7 +1620,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	else 
 	    fd->unget();
 	break;
-    case A2I('I','C'): /* Input Code */
+    case a2i('I','C'): /* Input Code */
 	/* Thanks to Stephen Adam for providing this information. As he writes:
 	 *      btw, here's a logic puzzle for you.  If you need to
 	 * read the gerber file to see how it's encoded, then
@@ -1617,20 +1633,20 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Unexpected EOF found in file \"%s\""), fd->filename.c_str());
 
-	switch (A2I(op[0],op[1])) {
-	case A2I('A','S'):
+	switch (a2i(op[0],op[1])) {
+	case a2i('A','S'):
 	    image->info.encoding = GERBV_ENCODING_ASCII;
 	    break;
-	case A2I('E','B'):
+	case a2i('E','B'):
 	    image->info.encoding = GERBV_ENCODING_EBCDIC;
 	    break;
-	case A2I('B','C'):
+	case a2i('B','C'):
 	    image->info.encoding = GERBV_ENCODING_BCD;
 	    break;
-	case A2I('I','S'):
+	case a2i('I','S'):
 	    image->info.encoding = GERBV_ENCODING_ISO_ASCII;
 	    break;
-	case A2I('E','I'):
+	case a2i('E','I'):
 	    image->info.encoding = GERBV_ENCODING_EIA;
 	    break;
 	default:
@@ -1643,7 +1659,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
 	
 	/* Image parameters */
-    case A2I('I','J'): /* Image Justify */
+    case a2i('I','J'): /* Image Justify */
 	op[0] = fd->get();
 	image->info.imageJustifyTypeA = GERBV_JUSTIFY_LOWERLEFT;
 	image->info.imageJustifyTypeB = GERBV_JUSTIFY_LOWERLEFT;
@@ -1682,10 +1698,10 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    op[0] = fd->get();
 	}
 	break;
-    case A2I('I','N'): /* Image Name */
+    case a2i('I','N'): /* Image Name */
 	image->info.name = fd->get_string('*');
 	break;
-    case A2I('I','P'): /* Image Polarity */
+    case a2i('I','P'): /* Image Polarity */
 	
 	for (ano = 0; ano < 3; ano++) {
 	    op[0] = fd->get();
@@ -1709,16 +1725,16 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    gerbv_escape_char(str[2]), *line_num_p, fd->filename.c_str());
 	}
 	break;
-    case A2I('I','R'): /* Image Rotation */
+    case a2i('I','R'): /* Image Rotation */
 	tmp = fd->read_int(nullptr) % 360;
 	if (tmp == 0)
 	    image->info.imageRotation = 0.0;
 	else if (tmp == 90)
-	    image->info.imageRotation = M_PI_2;
+	    image->info.imageRotation = (std::numbers::pi/2);
 	else if (tmp == 180)
-	    image->info.imageRotation = M_PI;
+	    image->info.imageRotation = std::numbers::pi;
 	else if (tmp == 270)
-	    image->info.imageRotation = M_PI + M_PI_2;
+	    image->info.imageRotation = std::numbers::pi + (std::numbers::pi/2);
 	else {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Image rotation must be 0, 90, 180 or 270 "
@@ -1726,12 +1742,12 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    tmp, *line_num_p, fd->filename.c_str());
 	}
 	break;
-    case A2I('P','F'): /* Plotter Film */
+    case a2i('P','F'): /* Plotter Film */
 	image->info.plotterFilm = fd->get_string('*');
 	break;
 	
 	/* Aperture parameters */
-    case A2I('A','D'): /* Aperture Description */
+    case a2i('A','D'): /* Aperture Description */
 	a = (gerbv_aperture_t *) new gerbv_aperture_t{};
 
 	ano = parse_aperture_definition(fd, a, image, scale, line_num_p);
@@ -1764,7 +1780,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	/* Add aperture info to stats->aperture_list here */
 	
 	break;
-    case A2I('A','M'): { /* Aperture Macro */
+    case a2i('A','M'): { /* Aperture Macro */
 	std::unique_ptr<gerbv_amacro_t> am(parse_aperture_macro(fd));
 	if (am) {
 #ifdef AMACRO_DEBUG
@@ -1781,11 +1797,11 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	return;
     }
 	/* Layer */
-    case A2I('L','N'): /* Layer Name */
+    case a2i('L','N'): /* Layer Name */
 	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	state->layer->name = fd->get_string('*');
 	break;
-    case A2I('L','P'): /* Layer Polarity */
+    case a2i('L','P'): /* Layer Polarity */
 	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	switch (fd->get()) {
 	case 'D': /* Dark Polarity (default) */
@@ -1801,16 +1817,16 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
 	}
 	break;
-    case A2I('L','R'): /* Load Rotation */
+    case a2i('L','R'): /* Load Rotation */
 	state->state = gerbv_image_return_new_netstate(image->states, state->state);
 	state->state->rotation = DEG2RAD(fd->read_double());
 	break;
-    case A2I('L','S'): /* Load Scaling */
+    case a2i('L','S'): /* Load Scaling */
 	state->state = gerbv_image_return_new_netstate(image->states, state->state);
 	state->state->scaleA = fd->read_double();
 	state->state->scaleB = state->state->scaleA;
   break;
-    case A2I('L','M'): /* Load Mirroring */
+    case a2i('L','M'): /* Load Mirroring */
 	state->state = gerbv_image_return_new_netstate(image->states, state->state);
 	op[0] = fd->get();
 	if (op[0] == 'N') {
@@ -1832,7 +1848,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		    gerbv_escape_char(op[0]), *line_num_p, fd->filename.c_str());
 	}
 	break;
-    case A2I('K','O'): /* Knock Out */
+    case a2i('K','O'): /* Knock Out */
         state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
         gerber_update_any_running_knockout_measurements (image);
         /* reset any previous knockout measurements */
@@ -1897,7 +1913,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    op[0] = fd->get();
 	}
 	break;
-    case A2I('S','R'): /* Step and Repeat */
+    case a2i('S','R'): /* Step and Repeat */
         /* start by generating a new layer (duplicating previous layer settings */
         state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	op[0] = fd->get();
@@ -1943,7 +1959,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
 	/* is this an actual RS274X command??  It isn't explainined in the spec... */
-    case A2I('R','O'):
+    case a2i('R','O'):
 	state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
 	
 	state->layer->rotation = DEG2RAD(fd->read_double());
@@ -1956,10 +1972,10 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	}
 	break;
     /* Gerber X2 attribute commands (TF, TA, TO, TD) — metadata only, skip silently */
-    case A2I('T','F'): /* File Attribute */
-    case A2I('T','A'): /* Aperture Attribute */
-    case A2I('T','O'): /* Object Attribute */
-    case A2I('T','D'): /* Delete Attribute */
+    case a2i('T','F'): /* File Attribute */
+    case a2i('T','A'): /* Aperture Attribute */
+    case a2i('T','O'): /* Object Attribute */
+    case a2i('T','D'): /* Delete Attribute */
 	gerbv_stats_printf(error_list, GERBV_MESSAGE_NOTE, -1,
 		_("Ignoring Gerber X2 attribute %%%s%s%% "
 		    "at line %ld in file \"%s\""),
@@ -2634,12 +2650,12 @@ calc_cirseg_mq(struct gerbv_net *net, int cw,
      * Make sure it's always positive angles
      */
     if (alfa < 0.0) {
-	alfa += M_PI + M_PI;
-	beta += M_PI + M_PI;
+	alfa += std::numbers::pi + std::numbers::pi;
+	beta += std::numbers::pi + std::numbers::pi;
     }
 
     if (beta < 0.0)
-	beta += M_PI + M_PI;
+	beta += std::numbers::pi + std::numbers::pi;
 
     /*
      * This is a sanity check for angles after the nature of atan2.
@@ -2650,10 +2666,10 @@ calc_cirseg_mq(struct gerbv_net *net, int cw,
      */
     if (cw) {
 	if (alfa - beta < DBL_EPSILON)
-	    beta -= M_PI + M_PI;
+	    beta -= std::numbers::pi + std::numbers::pi;
     } else {
 	if (beta - alfa < DBL_EPSILON)
-	    beta += M_PI + M_PI;
+	    beta += std::numbers::pi + std::numbers::pi;
     }
 
     net->cirseg->angle1 = RAD2DEG(alfa);
@@ -2672,8 +2688,8 @@ calc_cirseg_bbox(const gerbv_cirseg_t *cirseg,
 	apert_size_x /= 2;
 	apert_size_y /= 2;
 
-	ang1 = DEG2RAD(MIN(cirseg->angle1, cirseg->angle2));
-	ang2 = DEG2RAD(MAX(cirseg->angle1, cirseg->angle2));
+	ang1 = DEG2RAD(std::min(cirseg->angle1, cirseg->angle2));
+	ang2 = DEG2RAD(std::max(cirseg->angle1, cirseg->angle2));
 
 	/* Start arc point */
 	x = cirseg->cp_x + cirseg->width*cos(ang1)/2;
@@ -2683,9 +2699,9 @@ calc_cirseg_bbox(const gerbv_cirseg_t *cirseg,
 				apert_size_y, apert_size_y);
 
 	/* Middle arc points at each 90-degree axis crossing */
-	for (step_pi_2 = (floor(ang1/M_PI_2) + 1)*M_PI_2;
-				step_pi_2 < MIN(ang2, ang1 + 2*M_PI);
-				step_pi_2 += M_PI_2) {
+	for (step_pi_2 = (floor(ang1/(std::numbers::pi/2)) + 1)*(std::numbers::pi/2);
+				step_pi_2 < std::min(ang2, ang1 + 2*std::numbers::pi);
+				step_pi_2 += (std::numbers::pi/2)) {
 		x = cirseg->cp_x + cirseg->width*cos(step_pi_2)/2;
 		y = cirseg->cp_y + cirseg->width*sin(step_pi_2)/2;
 		gerber_update_min_and_max(bbox, x, y,
@@ -2753,11 +2769,11 @@ gerber_update_image_min_max (gerbv_render_size_t *boundingBox,
 		double repeat_off_X, double repeat_off_Y,
 		gerbv_image_t* image)
 {
-	image->info.min_x = MIN(image->info.min_x, boundingBox->left);
-	image->info.min_y = MIN(image->info.min_y, boundingBox->bottom);
-	image->info.max_x = MAX(image->info.max_x,
+	image->info.min_x = std::min(image->info.min_x, boundingBox->left);
+	image->info.min_y = std::min(image->info.min_y, boundingBox->bottom);
+	image->info.max_x = std::max(image->info.max_x,
 			boundingBox->right + repeat_off_X);
-	image->info.max_y = MAX(image->info.max_y,
+	image->info.max_y = std::max(image->info.max_y,
 			boundingBox->top + repeat_off_Y);
 }
 
@@ -2780,14 +2796,14 @@ gerber_update_min_and_max(gerbv_render_size_t *boundingBox,
     /* check both points against the min/max, since depending on the rotation,
        mirroring, etc, either point could possibly be a min or max */
 
-    boundingBox->left =   MIN(boundingBox->left,   ourX1);
-    boundingBox->left =   MIN(boundingBox->left,   ourX2);
-    boundingBox->right =  MAX(boundingBox->right,  ourX1);
-    boundingBox->right =  MAX(boundingBox->right,  ourX2);
-    boundingBox->bottom = MIN(boundingBox->bottom, ourY1);
-    boundingBox->bottom = MIN(boundingBox->bottom, ourY2);
-    boundingBox->top =    MAX(boundingBox->top,    ourY1);
-    boundingBox->top =    MAX(boundingBox->top,    ourY2);
+    boundingBox->left =   std::min(boundingBox->left,   ourX1);
+    boundingBox->left =   std::min(boundingBox->left,   ourX2);
+    boundingBox->right =  std::max(boundingBox->right,  ourX1);
+    boundingBox->right =  std::max(boundingBox->right,  ourX2);
+    boundingBox->bottom = std::min(boundingBox->bottom, ourY1);
+    boundingBox->bottom = std::min(boundingBox->bottom, ourY2);
+    boundingBox->top =    std::max(boundingBox->top,    ourY1);
+    boundingBox->top =    std::max(boundingBox->top,    ourY2);
 } /* gerber_update_min_and_max */
 
 static bool

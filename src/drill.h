@@ -46,7 +46,7 @@ std::unique_ptr<gerbv_image_t> parse_drillfile(gerb_file_t &fd,
 bool drill_file_p(gerb_file_t *fd, bool *returnFoundBinary);
 
 /* NOTE: keep drill_g_code_t in actual G code order. */
-enum drill_g_code_t {
+enum class drill_g_code_t : int {
 	DRILL_G_UNKNOWN = -1,
 
 	DRILL_G_ROUT = 0, /* Route mode */
@@ -93,7 +93,7 @@ enum drill_g_code_t {
 };
 
 /* NOTE: keep drill_m_code_t in actual M code order. */
-enum drill_m_code_t {
+enum class drill_m_code_t : int {
 	DRILL_M_UNKNOWN = -1,
 
 	DRILL_M_END = 0,

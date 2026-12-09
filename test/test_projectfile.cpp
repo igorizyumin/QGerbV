@@ -16,6 +16,8 @@
 #include "ProjectFile.h"
 #include "gerbv.h"
 
+using enum gerbv_render_types_t;
+
 static int failures = 0;
 
 static void check(bool ok, const char *what)
@@ -89,7 +91,7 @@ int main(int argc, char *argv[])
             attr.default_val.int_value = 3;
         }
     }
-    p->renderType = GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY;
+    p->renderType = static_cast<int>(GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY);
 
     const QString projectFile = tmp.filePath(QStringLiteral("round.gvp"));
     QString error;
@@ -109,7 +111,7 @@ int main(int argc, char *argv[])
     check(q->background.red == 10 && q->background.green == 20
               && q->background.blue == 30,
           "background color");
-    check(q->renderType == GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY,
+    check(q->renderType == static_cast<int>(GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY),
           "renderType");
     check(QString::fromUtf8(q->project) == projectFile,
           "project file name remembered");

@@ -30,6 +30,8 @@
 #include <math.h>  /* ceil(), atan2() */
 #include <cfloat>  /* DBL_MIN */
 #include <span>
+#include <algorithm>
+#include <numbers>
 
 #ifdef HAVE_STRING_H
 # include <string.h>
@@ -39,6 +41,12 @@
 #include "draw.h"
 #include "common.h"
 #include "selection.h"
+using enum draw_mode;
+using enum gerbv_layertype_t;
+using enum gerbv_mirror_state_t;
+using enum gerbv_axis_select_t;
+using enum gerbv_selection_t;
+
 
 static bool draw_do_vector_export_fix(cairo_t *cairoTarget,
 		double *bg_red, double *bg_green, double *bg_blue);
@@ -188,10 +196,10 @@ draw_check_if_object_is_in_selected_area (cairo_t *cairoTarget,
 	case GERBV_SELECTION_DRAG_BOX:
 		/* we can't assume the "lowerleft" corner is actually in the lower left,
 		   since the cairo transformation matrix may be mirrored,etc */
-		minX = MIN(corner1X,corner2X);
-		maxX = MAX(corner1X,corner2X);
-		minY = MIN(corner1Y,corner2Y);
-		maxY = MAX(corner1Y,corner2Y);
+		minX = std::min(corner1X,corner2X);
+		maxX = std::max(corner1X,corner2X);
+		minY = std::min(corner1Y,corner2Y);
+		maxY = std::max(corner1Y,corner2Y);
 
 		if (isStroke)
 			cairo_stroke_extents (cairoTarget, &x1, &y1, &x2, &y2);
@@ -244,7 +252,7 @@ draw_stroke (cairo_t *cairoTarget, enum draw_mode drawMode,
 static void
 gerbv_draw_circle(cairo_t *cairoTarget, double diameter)
 {
-	cairo_arc (cairoTarget, 0.0, 0.0, diameter/2.0, 0, 2.0*M_PI);
+	cairo_arc (cairoTarget, 0.0, 0.0, diameter/2.0, 0, 2.0*std::numbers::pi);
 
 	return;
 }
@@ -284,19 +292,19 @@ gerbv_draw_oblong(cairo_t *cairoTarget, double width, double height)
 	if (width < height) {
 		circleDiameter = width;
 		strokeDistance = (height - width)/2.0;
-		cairo_arc (cairoTarget, 0.0, strokeDistance, circleDiameter/2.0, 0, -M_PI);
+		cairo_arc (cairoTarget, 0.0, strokeDistance, circleDiameter/2.0, 0, -std::numbers::pi);
 		cairo_line_to (cairoTarget, -circleDiameter/2.0, -strokeDistance);
-		cairo_arc (cairoTarget, 0.0, -strokeDistance, circleDiameter/2.0, -M_PI, 0);
+		cairo_arc (cairoTarget, 0.0, -strokeDistance, circleDiameter/2.0, -std::numbers::pi, 0);
 		cairo_line_to (cairoTarget, circleDiameter/2.0, strokeDistance);
 	} else {
 		circleDiameter = height;
 		strokeDistance = (width - height)/2.0;
 		cairo_arc (cairoTarget, -strokeDistance, 0.0,
-				circleDiameter/2.0, M_PI_2, -M_PI_2);
+				circleDiameter/2.0, (std::numbers::pi/2), -(std::numbers::pi/2));
 		cairo_line_to (cairoTarget, strokeDistance,
 				-circleDiameter/2.0);
 		cairo_arc (cairoTarget, strokeDistance, 0.0,
-				circleDiameter/2.0, -M_PI_2, M_PI_2);
+				circleDiameter/2.0, -(std::numbers::pi/2), (std::numbers::pi/2));
 		cairo_line_to (cairoTarget, -strokeDistance,
 				circleDiameter/2.0);
 	}
@@ -324,7 +332,7 @@ gerbv_draw_polygon(cairo_t *cairoTarget, double outsideDiameter,
 
 	/* skip first point, since we've moved there already */
 	for (i = 1; i < numberOfSidesInteger; i++){
-	    double angle = (static_cast<double>(i))*M_PI*2.0 / numberOfSidesInteger;
+	    double angle = (static_cast<double>(i))*std::numbers::pi*2.0 / numberOfSidesInteger;
 	    cairo_line_to (cairoTarget, cos(angle) * outsideDiameter / 2.0,
 		       sin(angle) * outsideDiameter / 2.0);
 	}
@@ -604,11 +612,11 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 			startAngle1 = asin (
 				ls.parameter[THERMAL_CROSSHAIR_THICKNESS]/
 				ls.parameter[THERMAL_INSIDE_DIAMETER]);
-			endAngle1 = M_PI_2 - startAngle1;
+			endAngle1 = (std::numbers::pi/2) - startAngle1;
 			endAngle2 = asin (
 				ls.parameter[THERMAL_CROSSHAIR_THICKNESS]/
 				ls.parameter[THERMAL_OUTSIDE_DIAMETER]);
-			startAngle2 = M_PI_2 - endAngle2;
+			startAngle2 = (std::numbers::pi/2) - endAngle2;
 
 			if (doVectorExportFix
 			&& CAIRO_OPERATOR_CLEAR ==
@@ -638,7 +646,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 				draw_fill (cairoTarget,
 						drawMode, selectionInfo,
 						target);
-				cairo_rotate (cairoTarget, M_PI_2);
+				cairo_rotate (cairoTarget, (std::numbers::pi/2));
 			}
 
 			break;
@@ -648,7 +656,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 					clearOperator, darkOperator,
 					ls.parameter[LINE20_EXPOSURE]);
 			cairo_set_line_width (cairoTarget,
-					MAX(ls.parameter[LINE20_LINE_WIDTH],
+					std::max(ls.parameter[LINE20_LINE_WIDTH],
 						pixelWidth));
 			cairo_set_line_cap (cairoTarget, CAIRO_LINE_CAP_BUTT);
 			cairo_rotate (cairoTarget, DEG2RAD(
@@ -691,13 +699,13 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 					ls.parameter[LINE21_CENTER_X],
 					ls.parameter[LINE21_CENTER_Y]);
 			cairo_rectangle (cairoTarget,
-					-MAX(ls.parameter[LINE21_WIDTH]/2.0,
+					-std::max(ls.parameter[LINE21_WIDTH]/2.0,
 						pixelWidth),
-					-MAX(ls.parameter[LINE21_HEIGHT]/2.0,
+					-std::max(ls.parameter[LINE21_HEIGHT]/2.0,
 						pixelWidth),
-					MAX(ls.parameter[LINE21_WIDTH],
+					std::max(ls.parameter[LINE21_WIDTH],
 						pixelWidth),
-					MAX(ls.parameter[LINE21_HEIGHT],
+					std::max(ls.parameter[LINE21_HEIGHT],
 						pixelWidth));
 			if (doVectorExportFix
 			&& CAIRO_OPERATOR_CLEAR ==
@@ -730,9 +738,9 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 					ls.parameter[LINE22_LOWER_LEFT_X],
 					ls.parameter[LINE22_LOWER_LEFT_Y]);
 			cairo_rectangle (cairoTarget, 0, 0,
-					MAX(ls.parameter[LINE22_WIDTH],
+					std::max(ls.parameter[LINE22_WIDTH],
 						pixelWidth),
-					MAX(ls.parameter[LINE22_HEIGHT],
+					std::max(ls.parameter[LINE22_HEIGHT],
 						pixelWidth));
 
 			if (doVectorExportFix
@@ -813,7 +821,7 @@ draw_apply_netstate_transformation (cairo_t *cairoTarget, gerbv_netstate_t *stat
 	if (state->axisSelect == GERBV_AXIS_SELECT_SWAPAB) {
 		/* we do this by rotating 270 (counterclockwise, then mirroring
 		   the Y axis */
-		cairo_rotate (cairoTarget, M_PI + M_PI_2);
+		cairo_rotate (cairoTarget, std::numbers::pi + (std::numbers::pi/2));
 		cairo_scale (cairoTarget, 1, -1);
 	}
 }
@@ -926,11 +934,11 @@ draw_calc_pnp_mark_coords(const std::vector<gerbv_net_t> &netlist,
 		/* Search top left corner */
 		if (net->boundingBox.top != HUGE_VAL) {
 			/* Bounding box not calculated */
-			x = MIN(x, net->boundingBox.left);
-			y = MAX(y, net->boundingBox.top);
+			x = std::min(x, net->boundingBox.left);
+			y = std::max(y, net->boundingBox.top);
 		} else {
-			x = MIN(x, net->stop_x);
-			y = MAX(y, net->stop_y + 0.01/2);
+			x = std::min(x, net->stop_x);
+			y = std::max(y, net->stop_y + 0.01/2);
 						/* 0.01 default line width */
 		}
 	}
@@ -1111,7 +1119,7 @@ draw_render_block_nets (cairo_t *cairoTarget, const gerbv_image_t *image,
 					break;
 				case GERBV_APTYPE_BLOCK:
 					/* Parser rejects nested AB today (gerber.c
-					 * A2I('A','B') open handler), so this branch
+					 * a2i('A','B') open handler), so this branch
 					 * is unreachable from real input. Kept for
 					 * forward-compat with a future stacked parser. */
 					draw_render_block_nets (cairoTarget, image,

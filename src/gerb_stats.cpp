@@ -35,6 +35,7 @@
 
 #include "common.h"
 #include "gerb_stats.h"
+using enum gerbv_layertype_t;
 
 
 /* ------------------------------------------------------- */
@@ -146,57 +147,6 @@ gerbv_stats_printf(std::vector<gerbv_error_list_t> &list, gerbv_message_type_t t
     va_end(args);
 
     gerbv_stats_add_error(list, layer, str.c_str(), type);
-}
-
-/** Escape special ASCII char ('\n', '\0'). Return C string with escaped
- * special char or original char in integer. Use gerbv_escape_char(char) macro
- * instead of this function.
- */
-/* ------------------------------------------------------- */
-int
-gerbv_escape_char_return_int(char c)
-{
-	int i = 0;
-	char *ec = (char *)&i;
-
-	ec[0] = '\\';
-
-	switch (c) {
-	case '\0':
-		ec[1] = '0';
-		break;
-	case '\a':
-		ec[1] = 'a';
-		break;
-	case '\b':
-		ec[1] = 'b';
-		break;
-	case '\f':
-		ec[1] = 'f';
-		break;
-	case '\n':
-		ec[1] = 'n';
-		break;
-	case '\r':
-		ec[1] = 'r';
-		break;
-	case '\t':
-		ec[1] = 't';
-		break;
-	case '\v':
-		ec[1] = 'v';
-		break;
-	case '\\':
-		ec[1] = '\\';
-		break;
-	case '"':
-		ec[1] = '"';
-		break;
-	default:
-		ec[0] = c;
-	}
-
-	return i;
 }
 
 /* ------------------------------------------------------- */

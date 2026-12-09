@@ -35,6 +35,7 @@
 #include <cairo-ps.h>
 #include <cairo-svg.h>
 #include <cairo-pdf.h>
+#include "gerbv.h"
 
 /*
  * Render a gerber image onto a cairo target (all primitives, with the
@@ -48,7 +49,7 @@
  */
 int
 draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
-		double pixelWidth, enum draw_mode drawMode, int layerIndex,
+		double pixelWidth, draw_mode drawMode, int layerIndex,
 		gerbv_selection_info_t *selectionInfo,
 		const gerbv_render_info_t &renderInfo, bool allowOptimization,
 		gerbv_user_transformation_t transform, bool pixelOutput);

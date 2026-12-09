@@ -30,7 +30,11 @@
 #define GERBER_H
 
 #include "gerb_file.h"
+#include "gerbv.h"
 
+#include <cstddef>
+#include <memory>
+#include <vector>
 
 struct gerb_state {
     int curr_x;

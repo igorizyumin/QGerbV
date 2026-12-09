@@ -43,6 +43,8 @@
 #include <fstream>
 #include <unistd.h>
 #include <vector>
+using enum gerbv_render_types_t;
+
 
 /* Small RAII guards: destroy the cairo context/surface when the enclosing
  * scope exits, including on early-return error paths. */

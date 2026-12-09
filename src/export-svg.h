@@ -29,6 +29,8 @@
 
 #include "gerbv.h"
 
+#include <string>
+
 #define SVG_MAX_STYLES 256
 #define SVG_COORD_PRECISION 3
 

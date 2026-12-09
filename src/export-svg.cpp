@@ -31,12 +31,16 @@
 
 #include <math.h>
 #include <algorithm>
+#include <numbers>
 #include <cstdint>
 #include <format>
 #include <string.h>
 #include <float.h>
 #include <fstream>
 #include <span>
+using enum gerbv_axis_select_t;
+using enum gerbv_mirror_state_t;
+
 
 /* ------------------------------------------------------------------ */
 /*  Coordinate formatting                                              */
@@ -325,7 +329,7 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 
 			for (int i = 0; i < nsides; i++) {
 				double angle = DEG2RAD(rot) +
-					(static_cast<double>(i)) * 2.0 * M_PI / nsides;
+					(static_cast<double>(i)) * 2.0 * std::numbers::pi / nsides;
 				double px = cx + cos (angle) * dia / 2.0;
 				double py = cy + sin (angle) * dia / 2.0;
 
@@ -421,9 +425,9 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			double rot = ls.parameter[THERMAL_ROTATION];
 
 			double startAngle1 = asin (crossThick / innerDia);
-			double endAngle1 = M_PI_2 - startAngle1;
+			double endAngle1 = (std::numbers::pi/2) - startAngle1;
 			double endAngle2 = asin (crossThick / outerDia);
-			double startAngle2 = M_PI_2 - endAngle2;
+			double startAngle2 = (std::numbers::pi/2) - endAngle2;
 
 			svg_indent (ctx->body, ctx->indent);
 			ctx->body +=
@@ -443,7 +447,7 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			double ro = outerDia / 2.0;
 
 			for (int q = 0; q < 4; q++) {
-				double qrot = q * M_PI_2;
+				double qrot = q * (std::numbers::pi/2);
 				/* Inner arc start */
 				double ix1 = ri * cos (startAngle1 + qrot);
 				double iy1 = ri * sin (startAngle1 + qrot);
@@ -829,7 +833,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, const gerbv_image_t *image,
 		if (fabs (transform.rotation) > 0.0001) {
 			userTransform += "rotate(";
 			svg_fmt_coord (userTransform,
-				transform.rotation * 180.0 / M_PI);
+				transform.rotation * 180.0 / std::numbers::pi);
 			userTransform += ") ";
 		}
 
@@ -873,7 +877,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, const gerbv_image_t *image,
 		svg_indent (ctx->body, ctx->indent);
 		ctx->body += "<g transform=\"rotate(";
 		svg_fmt_coord (ctx->body,
-			image->info.imageRotation * 180.0 / M_PI);
+			image->info.imageRotation * 180.0 / std::numbers::pi);
 		ctx->body += ")\">\n";
 		ctx->indent++;
 	}
@@ -933,7 +937,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, const gerbv_image_t *image,
 				ctx->body +=
 					"<g transform=\"rotate(";
 				svg_fmt_coord (ctx->body,
-					net->layer->rotation * 180.0 / M_PI);
+					net->layer->rotation * 180.0 / std::numbers::pi);
 				ctx->body += ")\">\n";
 			} else {
 				ctx->body += "<g>\n";
@@ -1408,7 +1412,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, const gerbv_image_t *image,
 
 						for (int i = 0; i < n; i++) {
 							double angle = rot +
-								(static_cast<double>(i)) * 2.0 * M_PI / n;
+								(static_cast<double>(i)) * 2.0 * std::numbers::pi / n;
 							double px = x2 + cos (angle) * p[0] / 2.0;
 							double py = y2 + sin (angle) * p[0] / 2.0;
 

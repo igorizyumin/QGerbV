@@ -40,6 +40,8 @@
 #include <string.h>
 #endif
 #include <string_view>
+#include <algorithm>
+#include <numbers>
 
 #include <format>
 #include <iostream>
@@ -60,6 +62,11 @@
 #include "drill.h"
 #include "drill_stats.h"
 #include "gerber.h"
+using enum drill_g_code_t;
+using enum drill_m_code_t;
+using enum gerbv_layertype_t;
+using enum gerbv_omit_zeros_t;
+
 
 constexpr int DRILL_READ_DOUBLE_SIZE = 32;
 
@@ -220,7 +227,7 @@ enum {
 #endif
 };
 
-static gerbv_HID_Attribute drill_attribute_list[] = {
+static const gerbv_HID_Attribute drill_attribute_list[] = {
     /* This should be first */
   {N_("autodetect"), N_("Try to autodetect the file format"),
    HID_Boolean, 0, 0, {1, {}, 0}, {}, 0},
@@ -271,10 +278,10 @@ static void
 drill_update_image_info_min_max_from_bbox(gerbv_image_info_t *info,
 		const gerbv_render_size_t *bbox)
 {
-    info->min_x = MIN(info->min_x, bbox->left);
-    info->min_y = MIN(info->min_y, bbox->bottom);
-    info->max_x = MAX(info->max_x, bbox->right);
-    info->max_y = MAX(info->max_y, bbox->top);
+    info->min_x = std::min(info->min_x, bbox->left);
+    info->min_y = std::min(info->min_y, bbox->bottom);
+    info->max_x = std::max(info->max_x, bbox->right);
+    info->max_y = std::max(info->max_y, bbox->top);
 }
 
 /*
@@ -383,10 +390,10 @@ drill_add_route_segment(gerbv_image_t *image, drill_state_t *state,
     r = image->aperture[state->current_tool]->parameter[0] / 2;
 
     /* Set boundingBox covering both endpoints + tool radius */
-    bbox->left   = MIN(start_x, stop_x) - r;
-    bbox->right  = MAX(start_x, stop_x) + r;
-    bbox->bottom = MIN(start_y, stop_y) - r;
-    bbox->top    = MAX(start_y, stop_y) + r;
+    bbox->left   = std::min(start_x, stop_x) - r;
+    bbox->right  = std::max(start_x, stop_x) + r;
+    bbox->bottom = std::min(start_y, stop_y) - r;
+    bbox->top    = std::max(start_y, stop_y) + r;
 
     drill_update_image_info_min_max_from_bbox(&image->info, bbox);
 
@@ -510,9 +517,9 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
     {
 	double ang1, ang2, step_pi_2, x, y;
 
-	ang1 = DEG2RAD(MIN(curr_net->cirseg->angle1,
+	ang1 = DEG2RAD(std::min(curr_net->cirseg->angle1,
 			   curr_net->cirseg->angle2));
-	ang2 = DEG2RAD(MAX(curr_net->cirseg->angle1,
+	ang2 = DEG2RAD(std::max(curr_net->cirseg->angle1,
 			   curr_net->cirseg->angle2));
 
 	/* Start arc point */
@@ -526,17 +533,17 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
 	bbox->top    = y + r;
 
 	/* Middle arc points at each 90-degree axis crossing */
-	for (step_pi_2 = (floor(ang1 / M_PI_2) + 1) * M_PI_2;
-	     step_pi_2 < MIN(ang2, ang1 + 2 * M_PI);
-	     step_pi_2 += M_PI_2) {
+	for (step_pi_2 = (floor(ang1 / (std::numbers::pi/2)) + 1) * (std::numbers::pi/2);
+	     step_pi_2 < std::min(ang2, ang1 + 2 * std::numbers::pi);
+	     step_pi_2 += (std::numbers::pi/2)) {
 	    x = curr_net->cirseg->cp_x +
 		curr_net->cirseg->width * cos(step_pi_2) / 2;
 	    y = curr_net->cirseg->cp_y +
 		curr_net->cirseg->width * sin(step_pi_2) / 2;
-	    bbox->left   = MIN(bbox->left,   x - r);
-	    bbox->right  = MAX(bbox->right,  x + r);
-	    bbox->bottom = MIN(bbox->bottom, y - r);
-	    bbox->top    = MAX(bbox->top,    y + r);
+	    bbox->left   = std::min(bbox->left,   x - r);
+	    bbox->right  = std::max(bbox->right,  x + r);
+	    bbox->bottom = std::min(bbox->bottom, y - r);
+	    bbox->top    = std::max(bbox->top,    y + r);
 	}
 
 	/* Stop arc point */
@@ -544,10 +551,10 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
 	    curr_net->cirseg->width * cos(ang2) / 2;
 	y = curr_net->cirseg->cp_y +
 	    curr_net->cirseg->width * sin(ang2) / 2;
-	bbox->left   = MIN(bbox->left,   x - r);
-	bbox->right  = MAX(bbox->right,  x + r);
-	bbox->bottom = MIN(bbox->bottom, y - r);
-	bbox->top    = MAX(bbox->top,    y + r);
+	bbox->left   = std::min(bbox->left,   x - r);
+	bbox->right  = std::max(bbox->right,  x + r);
+	bbox->bottom = std::min(bbox->bottom, y - r);
+	bbox->top    = std::max(bbox->top,    y + r);
     }
 
     drill_update_image_info_min_max_from_bbox(&image->info, bbox);
@@ -870,10 +877,10 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		r = image->aperture[state->current_tool]->parameter[0]/2;
 
 		/* Update boundingBox with drilled slot stop_x,y coords */
-		bbox->left   = MIN(bbox->left,   curr_net->stop_x - r);
-		bbox->right  = MAX(bbox->right,  curr_net->stop_x + r);
-		bbox->bottom = MIN(bbox->bottom, curr_net->stop_y - r);
-		bbox->top    = MAX(bbox->top,    curr_net->stop_y + r);
+		bbox->left   = std::min(bbox->left,   curr_net->stop_x - r);
+		bbox->right  = std::max(bbox->right,  curr_net->stop_x + r);
+		bbox->bottom = std::min(bbox->bottom, curr_net->stop_y - r);
+		bbox->top    = std::max(bbox->top,    curr_net->stop_y + r);
 
 		drill_update_image_info_min_max_from_bbox(&image->info, bbox);
 
@@ -987,7 +994,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			GERBV_MESSAGE_NOTE, -1,
 			_("Ignoring machine-only G%02d (%s) "
 			    "at line %u in file \"%s\""),
-			g_code, _(drill_g_code_name(g_code)),
+			static_cast<int>(g_code), _(drill_g_code_name(g_code)),
 			file_line, fd.filename.c_str());
 		break;
 
@@ -996,7 +1003,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unsupported G%02d (%s) code "
 			    "at line %u in file \"%s\""),
-			g_code, drill_g_code_name(g_code),
+			static_cast<int>(g_code), drill_g_code_name(g_code),
 			file_line, fd.filename.c_str());
 		break;
 	    }
@@ -1025,7 +1032,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 	    break;
 
 	case 'M': {
-	    int m_code;
+	    drill_m_code_t m_code;
 
 	    switch (m_code = drill_parse_M_code(&fd, state, image.get(), file_line)) {
 	    case DRILL_M_HEADER :
@@ -1243,7 +1250,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			GERBV_MESSAGE_NOTE, -1,
 			_("Ignoring machine-only M%02d (%s) "
 			    "at line %u in file \"%s\""),
-			m_code, _(drill_m_code_name(static_cast<drill_m_code_t>(m_code))),
+			static_cast<int>(m_code), _(drill_m_code_name(m_code)),
 			file_line, fd.filename.c_str());
 		break;
 
@@ -1252,7 +1259,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 			_("Unsupported M%02d (%s) code found "
 			    "at line %u in file \"%s\""),
-			m_code, _(drill_m_code_name(static_cast<drill_m_code_t>(m_code))),
+			static_cast<int>(m_code), _(drill_m_code_name(m_code)),
 			file_line, fd.filename.c_str());
 		break;
 	    } /* switch(m_code) */
@@ -1957,7 +1964,7 @@ drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
     DPRINTF("  Compare M-code \"{}\" at line {}", op, file_line);
 
     switch (m_code = static_cast<drill_m_code_t>(atoi(op))) {
-    case 0:
+    case DRILL_M_END:
 	/* atoi() return 0 in case of error, recheck string */
 	if (std::string_view(op, 2) != "00") {
 	    m_code = DRILL_M_UNKNOWN;
@@ -1967,65 +1974,65 @@ drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
 	}
 	stats->M00++;
 	break;
-    case 1:
+    case DRILL_M_PATTERNEND:
 	stats->M01++;
 	break;
-    case 2:
+    case DRILL_M_REPEATPATTERNOFFSET:
 	stats->M02++;
 	break;
-    case 14: break;  /* M14 - Z-axis route position with depth control */
-    case 15: break;  /* M15 - Z-axis route position (tool down) */
-    case 16: break;  /* M16 - Retract with clamping */
-    case 17: break;  /* M17 - Retract without clamping */
-    case 18:
+    case DRILL_M_ZAXISROUTEPOSITIONDEPTHCTRL: break;  /* M14 - Z-axis route position with depth control */
+    case DRILL_M_ZAXISROUTEPOSITION: break;  /* M15 - Z-axis route position (tool down) */
+    case DRILL_M_RETRACTCLAMPING: break;  /* M16 - Retract with clamping */
+    case DRILL_M_RETRACTNOCLAMPING: break;  /* M17 - Retract without clamping */
+    case DRILL_M_TOOLTIPCHECK:
 	stats->M18++;
 	break;
-    case 25:
+    case DRILL_M_PATTERN:
 	stats->M25++;
 	break;
-    case 30:
+    case DRILL_M_ENDREWIND:
 	stats->M30++;
 	break;
-    case 45:
+    case DRILL_M_MESSAGELONG:
 	stats->M45++;
 	break;
-    case 47:
+    case DRILL_M_MESSAGE:
 	stats->M47++;
 	break;
-    case 48:
+    case DRILL_M_HEADER:
 	stats->M48++;
 	break;
-    case 70:
+    case DRILL_M_SWAPAXIS:
 	stats->M70++;
 	break;
-    case 71:
+    case DRILL_M_METRIC:
 	stats->M71++;
 	eat_line(fd);
 	break;
-    case 72:
+    case DRILL_M_IMPERIAL:
 	stats->M72++;
 	eat_line(fd);
 	break;
-    case 80:
+    case DRILL_M_MIRRORX:
 	stats->M80++;
 	break;
-    case 90:
+    case DRILL_M_MIRRORY:
 	stats->M90++;
 	break;
-    case 95:
+    case DRILL_M_HEADEREND:
 	stats->M95++;
 	break;
-    case 97:
+    case DRILL_M_CANNEDTEXTX:
 	stats->M97++;
 	break;
-    case 98:
+    case DRILL_M_CANNEDTEXTY:
 	stats->M98++;
 	break;
 
-    case 6:
-    case 8: case 9:
-    case 50: case 51: case 52:
-    case 60: case 61: case 62: case 63:
+    case DRILL_M_STOPOPTIONAL:
+    case DRILL_M_SANDREND: case DRILL_M_STOPINSPECTION:
+    case DRILL_M_VISANDRPATTERN: case DRILL_M_VISANDRPATTERNREWIND: case DRILL_M_VISANDRPATTERNOFFSETCOUNTERCTRL:
+    case DRILL_M_REFSCALING: case DRILL_M_REFSCALINGEND: case DRILL_M_PECKDRILLING: case DRILL_M_PECKDRILLINGEND:
 	stats->M_machine_only++;
 	break;
 
@@ -2450,7 +2457,7 @@ drill_parse_G_code(gerb_file_t *fd, gerbv_image_t *image, unsigned int file_line
     DPRINTF("  Compare G-code \"{}\" at line {}", op, file_line);
 
     switch (g_code = static_cast<drill_g_code_t>(atoi(op))) {
-    case 0:
+    case DRILL_G_ROUT:
 	/* atoi() return 0 in case of error, recheck string */
 	if (std::string_view(op, 2) != "00") {
 	    g_code = DRILL_G_UNKNOWN;
@@ -2460,45 +2467,45 @@ drill_parse_G_code(gerb_file_t *fd, gerbv_image_t *image, unsigned int file_line
 	}
 	stats->G00++;
 	break;
-    case 1:
+    case DRILL_G_LINEARMOVE:
 	stats->G01++;
 	break;
-    case 2:
+    case DRILL_G_CWMOVE:
 	stats->G02++;
 	break;
-    case 3:
+    case DRILL_G_CCWMOVE:
 	stats->G03++;
 	break;
-    case 5:
+    case DRILL_G_DRILL:
 	stats->G05++;
 	break;
-    case 32:
+    case DRILL_G_ROUTCIRCLE:
 	stats->G32++;
 	break;
-    case 33:
+    case DRILL_G_ROUTCIRCLECCW:
 	stats->G33++;
 	break;
-    case 85:
+    case DRILL_G_SLOT:
 	stats->G85++;
 	break;
-    case 87:
+    case DRILL_G_ROUTSLOT:
 	stats->G87++;
 	break;
-    case 90:
+    case DRILL_G_ABSOLUTE:
 	stats->G90++;
 	break;
-    case 91:
+    case DRILL_G_INCREMENTAL:
 	stats->G91++;
 	break;
-    case 93:
+    case DRILL_G_ZEROSET:
 	stats->G93++;
 	break;
 
-    case 7:
-    case 34: case 35: case 36: case 37: case 38: case 39:
-    case 40: case 41: case 42:
-    case 45: case 46: case 47: case 48:
-    case 81: case 82: case 83: case 84:
+    case DRILL_G_OVERRIDETOOLSPEED:
+    case DRILL_G_VISTOOL: case DRILL_G_VISSINGLEPOINTOFFSET: case DRILL_G_VISMULTIPOINTTRANS: case DRILL_G_VISCANCEL: case DRILL_G_VISCORRHOLEDRILL: case DRILL_G_VISAUTOCALIBRATION:
+    case DRILL_G_CUTTERCOMPOFF: case DRILL_G_CUTTERCOMPLEFT: case DRILL_G_CUTTERCOMPRIGHT:
+    case DRILL_G_VISSINGLEPOINTOFFSETREL: case DRILL_G_VISMULTIPOINTTRANSREL: case DRILL_G_VISCANCELREL: case DRILL_G_VISCORRHOLEDRILLREL:
+    case DRILL_G_PACKDIP2: case DRILL_G_PACKDIP: case DRILL_G_PACK8PINL: case DRILL_G_CIRLE:
 	stats->G_machine_only++;
 	break;
 

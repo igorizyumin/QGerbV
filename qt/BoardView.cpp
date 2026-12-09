@@ -27,6 +27,10 @@
 #include <cmath>
 #include <iostream>
 #include <print>
+using enum draw_mode;
+using enum gerbv_render_types_t;
+using enum gerbv_selection_t;
+
 
 namespace {
 /// Zoom step per wheel notch / Zoom In-Out action, matching the old

@@ -21,6 +21,8 @@
 
 #include <cmath>
 #include <cstdlib>
+using enum gerbv_layertype_t;
+
 
 namespace {
 

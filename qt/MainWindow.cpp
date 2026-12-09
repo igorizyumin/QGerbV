@@ -60,6 +60,8 @@
 
 #include <ctime>
 #include <functional>
+using enum gerbv_layertype_t;
+using enum gerbv_render_types_t;
 
 namespace {
 
@@ -216,7 +218,7 @@ void MainWindow::applyProjectRenderType()
 {
     m_view->setRenderType(m_project.renderType);
     m_renderCombo->setCurrentIndex(
-        m_project.renderType == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1);
+        static_cast<gerbv_render_types_t>(m_project.renderType) == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1);
 }
 
 MainWindow::~MainWindow() = default;
@@ -1378,8 +1380,8 @@ void MainWindow::unitComboChanged(int index)
 
 void MainWindow::renderComboChanged(int index)
 {
-    m_view->setRenderType(index == 0 ? GERBV_RENDER_TYPE_CAIRO_NORMAL
-                                     : GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY);
+    m_view->setRenderType(static_cast<int>(index == 0 ? GERBV_RENDER_TYPE_CAIRO_NORMAL
+                                     : GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY));
     if (m_renderGroup && m_renderGroup->actions().value(index)) {
         m_renderGroup->actions()[index]->setChecked(true);
     }

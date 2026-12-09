@@ -36,6 +36,8 @@
 #include <fstream>
 
 #include "common.h"
+using enum gerbv_image_justify_type_t;
+
 
 void
 export_rs274x_write_macro (std::ostream &fd, gerbv_aperture_t *currentAperture,

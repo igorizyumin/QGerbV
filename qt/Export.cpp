@@ -14,6 +14,8 @@
 
 #include <iostream>
 #include <print>
+using enum gerbv_render_types_t;
+
 
 namespace gerbvExport {
 namespace {

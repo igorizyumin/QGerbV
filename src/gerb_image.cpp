@@ -35,11 +35,14 @@
 #include <math.h>
 #include <format>
 #include <print>
+#include <numbers>
 
 #include "common.h"
 #include "gerb_image.h"
 #include "gerber.h"
 #include "amacro.h"
+using enum gerbv_layertype_t;
+
 
 struct gerb_translation_entry_t {
     int oldAperture;
@@ -419,7 +422,7 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 		case GERBV_APTYPE_RECTANGLE:
 		case GERBV_APTYPE_OVAL:
 			if (trans->scaleX == 1.0 && trans->scaleY == 1.0
-			&&  fabs(fabs(trans->rotation) - M_PI)
+			&&  fabs(fabs(trans->rotation) - std::numbers::pi)
 						< GERBV_PRECISION_ANGLE_RAD)
 				break;
 
@@ -428,9 +431,9 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 			aper->parameter[0] *= trans->scaleX;
 			aper->parameter[1] *= trans->scaleY;
 
-			if (fabs(fabs(trans->rotation) - M_PI_2)
+			if (fabs(fabs(trans->rotation) - (std::numbers::pi/2))
 						< GERBV_PRECISION_ANGLE_RAD
-			||  fabs(fabs(trans->rotation) - (M_PI+M_PI_2))
+			||  fabs(fabs(trans->rotation) - (std::numbers::pi+(std::numbers::pi/2)))
 						< GERBV_PRECISION_ANGLE_RAD) {
 				double t = aper->parameter[0];
 				aper->parameter[0] = aper->parameter[1];
