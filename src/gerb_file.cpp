@@ -180,7 +180,7 @@ gerb_file_t::get_string(char term)
 gerb_file_t *
 gerb_fopen(char const * filename)
 {
-    DPRINTF("---> Entering gerb_fopen, filename = %s\n", filename);
+    DPRINTF("---> Entering gerb_fopen, filename = {}", filename);
 
     std::ifstream in(filename, std::ios::binary);
     if (!in) {
@@ -196,7 +196,7 @@ gerb_fopen(char const * filename)
         return nullptr;
     }
     gerb_file_t *fd = new gerb_file_t(std::move(data), filename);
-    DPRINTF("<--- Leaving gerb_fopen\n");
+    DPRINTF("<--- Leaving gerb_fopen");
     return fd;
 } /* gerb_fopen */
 
@@ -263,7 +263,7 @@ gerb_find_file(char const * filename, char **paths)
 #endif
 
     for (i = 0; paths[i] != nullptr; i++) {
-        DPRINTF("%s():  Try paths[%d] = \"%s\"\n", __FUNCTION__, i, paths[i]);
+        DPRINTF("{}():  Try paths[{}] = \"{}\"", __FUNCTION__, i, paths[i]);
 
 	std::string curr_path;
 	bool have_curr_path = false;
@@ -285,7 +285,7 @@ gerb_find_file(char const * filename, char **paths)
 	    std::string env_name(paths[i] + 1, len);
 
 	    const char *env_value = getenv(env_name.c_str());
-            DPRINTF("%s():  Trying \"%s\" = \"%s\" from the environment\n",
+            DPRINTF("{}():  Trying \"{}\" = \"{}\" from the environment",
                 __FUNCTION__, env_name.c_str(),
                 env_value == nullptr ? "(null)" : env_value);
 
@@ -305,7 +305,7 @@ gerb_find_file(char const * filename, char **paths)
 	   */
 	  complete_path = (std::filesystem::path(curr_path) / filename).string();
 
-	  DPRINTF("%s():  Tring to access \"%s\"\n", __FUNCTION__,
+	  DPRINTF("{}():  Tring to access \"{}\"", __FUNCTION__,
 		  complete_path.c_str());
 
 	  if (access(complete_path.c_str(), R_OK) != -1)
@@ -318,7 +318,7 @@ gerb_find_file(char const * filename, char **paths)
     if (complete_path.empty())
       errno = ENOENT;
 
-    DPRINTF("%s():  returning complete_path = \"%s\"\n", __FUNCTION__,
+    DPRINTF("{}():  returning complete_path = \"{}\"", __FUNCTION__,
 	    complete_path.empty() ? "(null)" : complete_path.c_str());
 
     return complete_path;

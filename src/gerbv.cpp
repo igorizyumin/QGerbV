@@ -250,7 +250,7 @@ gerbv_project::open_layer_from_filename(std::string_view filename)
 	gerbv_project_t *const gerbvProject = this;
   int idx_loaded;
   const std::string filenameStr(filename);
-  DPRINTF("Opening filename = %s\n", filenameStr.c_str());
+  DPRINTF("Opening filename = {}", filenameStr.c_str());
   
   if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, nullptr, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
@@ -259,7 +259,7 @@ gerbv_project::open_layer_from_filename(std::string_view filename)
   } else {
     idx_loaded = gerbvProject->last_loaded;
     gerbvProject->file[idx_loaded]->layer_dirty = false;
-    DPRINTF("     Successfully opened file!\n");	
+    DPRINTF("     Successfully opened file!");	
   }
 } /* gerbv_open_layer_from_filename */
 
@@ -271,7 +271,7 @@ gerbv_project::open_layer_from_filename_with_color(std::string_view filename,
 	gerbv_project_t *const gerbvProject = this;
   int idx_loaded;
   const std::string filenameStr(filename);
-  DPRINTF("Opening filename = %s\n", filenameStr.c_str());
+  DPRINTF("Opening filename = {}", filenameStr.c_str());
   
   if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, nullptr, 0, true) == -1) {
     GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
@@ -283,7 +283,7 @@ gerbv_project::open_layer_from_filename_with_color(std::string_view filename,
     gerbv_color_t colorTemplate = {red, green, blue};
     gerbvProject->file[idx_loaded]->color = colorTemplate;
     gerbvProject->file[idx_loaded]->alpha = alpha;
-    DPRINTF("     Successfully opened file!\n");	
+    DPRINTF("     Successfully opened file!");	
   }
 } /* gerbv_open_layer_from_filename_with_color */  
     
@@ -432,7 +432,7 @@ gerbv_project::add_parsed_image(gerbv_image_t *parsed_image,
     gerb_verify_error_t error = GERB_IMAGE_OK;
     int r, g, b; 
     
-    DPRINTF("In open_image, now error check file....\n");
+    DPRINTF("In open_image, now error check file....");
     error = gerbv_image_verify(parsed_image);
 
     if (error) {
@@ -531,7 +531,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
 	gerbvProject->max_files += 2;
     }
     
-    DPRINTF("In open_image, about to try opening filename = %s\n", filenameStr.c_str());
+    DPRINTF("In open_image, about to try opening filename = {}", filenameStr.c_str());
     
     fd = gerb_fopen(filenameStr.c_str());
     if (fd == nullptr) {
@@ -540,7 +540,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
 	return -1;
     }
 
-    DPRINTF("In open_image, successfully opened file.  Now check its type....\n");
+    DPRINTF("In open_image, successfully opened file.  Now check its type....");
     /* Here's where we decide what file type we have */
     /* Note: if the file has some invalid characters in it but still appears to
        be a valid file, we check with the user if he wants to continue (only
@@ -548,7 +548,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
        ahead and try to load it anyways) */
 
     if (gerber_is_rs274x_p(fd, &foundBinary)) {
-	DPRINTF("Found RS-274X file\n");
+	DPRINTF("Found RS-274X file");
 	if (!foundBinary || forceLoadFile) {
 		/* figure out the directory path in case parse_gerb needs to
 		 * load any include files */
@@ -556,12 +556,12 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
 		parsed_image = parse_gerb(fd, currentLoadDirectory.c_str());
 	}
     } else if(drill_file_p(fd, &foundBinary)) {
-	DPRINTF("Found drill file\n");
+	DPRINTF("Found drill file");
 	if (!foundBinary || forceLoadFile)
 	    parsed_image = parse_drillfile(fd, attr_list, n_attr, reload);
 	
     } else if (pick_and_place_check_file_type(fd, &foundBinary)) {
-	DPRINTF("Found pick-n-place file\n");
+	DPRINTF("Found pick-n-place file");
 	if (!foundBinary || forceLoadFile) {
 		if (!reload) {
 			pick_and_place_parse_file_to_images(fd, &parsed_image, &parsed_image2);
@@ -593,7 +593,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
     } else if (gerber_is_rs274d_p(fd)) {
 	std::string str = gerbv_format(_("Most likely found a RS-274D file "
 			"\"%s\" ... trying to open anyways\n"), filenameStr.c_str());
-	DPRINTF("%s", str.c_str());
+	DPRINTF("{}", str.c_str());
 	GERB_COMPILE_WARNING("%s", str.c_str());
 
 	if (!foundBinary || forceLoadFile) {
@@ -1035,7 +1035,7 @@ gerbv_transform_coord_for_image(double *x, double *y,
 		gerbv_get_fileinfo_for_image(image, project);
 
 	if (fileinfo == nullptr) {
-		DPRINTF("%s(): NULL fileinfo\n", __func__);
+		DPRINTF("{}(): NULL fileinfo", __func__);
 		return -1;
 	}
 

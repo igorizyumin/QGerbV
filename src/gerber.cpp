@@ -144,15 +144,15 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
             scale = 1.0;
 	switch (static_cast<char>(read & 0xff)) {
 	case 'G':
-	    DPRINTF("... Found G code at line %ld\n", line_num);
+	    DPRINTF("... Found G code at line {}", line_num);
 	    parse_G_code(fd, state, image, &line_num);
 	    break;
 	case 'D':
-	    DPRINTF("... Found D code at line %ld\n", line_num);
+	    DPRINTF("... Found D code at line {}", line_num);
 	    parse_D_code(fd, state, image, &line_num);
 	    break;
 	case 'M':
-	    DPRINTF("... Found M code at line %ld\n", line_num);
+	    DPRINTF("... Found M code at line {}", line_num);
 
 	    switch(parse_M_code(fd, image, &line_num)) {
 	    case 1 :
@@ -173,7 +173,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		    add_trailing_zeros_if_omitted(&coord,
 			    image->format->x_int + image->format->x_dec - len,
 			    image->format.get());
-	    DPRINTF("... Found X code %d at line %ld\n", coord, line_num);
+	    DPRINTF("... Found X code {} at line {}", coord, line_num);
 	    if (image->format
 	    &&  image->format->coordinate==GERBV_COORDINATE_INCREMENTAL)
 	        state->curr_x += coord;
@@ -190,7 +190,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		    add_trailing_zeros_if_omitted(&coord,
 			    image->format->y_int + image->format->y_dec - len,
 			    image->format.get());
-	    DPRINTF("... Found Y code %d at line %ld\n", coord, line_num);
+	    DPRINTF("... Found Y code {} at line {}", coord, line_num);
 	    if (image->format
 	    &&  image->format->coordinate==GERBV_COORDINATE_INCREMENTAL)
 	        state->curr_y += coord;
@@ -207,7 +207,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		    add_trailing_zeros_if_omitted(&coord,
 			    image->format->x_int + image->format->x_dec - len,
 			    image->format.get());
-	    DPRINTF("... Found I code %d at line %ld\n", coord, line_num);
+	    DPRINTF("... Found I code {} at line {}", coord, line_num);
 	    state->delta_cp_x = coord;
 	    state->changed = 1;
 	    break;
@@ -219,13 +219,13 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 		    add_trailing_zeros_if_omitted(&coord,
 			    image->format->y_int + image->format->y_dec - len,
 			    image->format.get());
-	    DPRINTF("... Found J code %d at line %ld\n", coord, line_num);
+	    DPRINTF("... Found J code {} at line {}", coord, line_num);
 	    state->delta_cp_y = coord;
 	    state->changed = 1;
 	    break;
 
 	case '%':
-	    DPRINTF("... Found %% code at line %ld\n", line_num);
+	    DPRINTF("... Found % code at line {}", line_num);
 	    while (1) {
 	    	parse_rs274x(levelOfRecursion, fd, image, state, curr_net_list,
 				stats, directoryPath, &line_num);
@@ -284,7 +284,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 	    }
 	    break;
 	case '*':  
-	    DPRINTF("... Found * code at line %ld\n", line_num);
+	    DPRINTF("... Found * code at line {}", line_num);
 	    stats->star++;
 	    if (state->changed == 0) break;
 	    state->changed = 0;
@@ -470,7 +470,7 @@ gerber_parse_file_segment (int levelOfRecursion, gerbv_image_t *image,
 
 		/* Update stats with current aperture number if not in polygon */
 		if (!state->in_parea_fill) {
-			DPRINTF("     In %s(), adding 1 to D_list ...\n",
+			DPRINTF("     In {}, adding 1 to D_list ...",
 					__func__);
 			int retcode = gerbv_stats_increment_D_list_count(
 				stats->D_code_list, curr_net->aperture,
@@ -779,7 +779,7 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
     /*
      * Start parsing
      */
-    DPRINTF("In %s(), starting to parse file...\n", __func__);
+    DPRINTF("In {}, starting to parse file...", __func__);
     foundEOF = gerber_parse_file_segment (1, image, state, &image->netlist,
 					  stats, fd, directoryPath);
 
@@ -789,7 +789,7 @@ parse_gerb(gerb_file_t *fd, const char *directoryPath)
     }
     delete state;
     
-    DPRINTF("               ... done parsing Gerber file\n");
+    DPRINTF("               ... done parsing Gerber file");
     gerber_update_any_running_knockout_measurements (image);
     gerber_calculate_final_justify_effects(image);
 
@@ -848,10 +848,12 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
     std::string line;
     std::size_t pos;
 
-    DPRINTF("%s(%p, %p)\n", __func__, fd, returnFoundBinary);
+    DPRINTF("{}({}, {})", __func__,
+	    static_cast<const void *>(fd),
+	    static_cast<const void *>(returnFoundBinary));
     fd->rewind();
     while (read_sniff_line(fd, line)) {
-	DPRINTF("buf = \"%s\"\n", line.c_str());
+	DPRINTF("buf = \"{}\"", line.c_str());
 
 	/* First look through the file for indications of its type by
 	 * checking that file is not binary (non-printing chars and white
@@ -861,53 +863,53 @@ gerber_is_rs274x_p(gerb_file_t *fd, bool *returnFoundBinary)
 	    if (!isprint(static_cast<int>(c)) && (c != '\r') &&
 		(c != '\n') && (c != '\t')) {
 		found_binary = true;
-		DPRINTF("found_binary (%d)\n", c);
+		DPRINTF("found_binary ({})", static_cast<int>(c));
 	    }
 	}
 	if (line.find("%ADD") != std::string::npos) {
 	    found_ADD = true;
-	    DPRINTF("found_ADD\n");
+	    DPRINTF("found_ADD");
 	}
 	if (line.find("%FS") != std::string::npos ||
 	    line.find("%MO") != std::string::npos ||
 	    line.find("%LP") != std::string::npos ||
 	    line.find("%AM") != std::string::npos) {
 	    found_percent_cmd = true;
-	    DPRINTF("found_percent_cmd\n");
+	    DPRINTF("found_percent_cmd");
 	}
 	if (line.find("D00") != std::string::npos || line.find("D0") != std::string::npos) {
 	    found_D0 = true;
-	    DPRINTF("found_D0\n");
+	    DPRINTF("found_D0");
 	}
 	if (line.find("D02") != std::string::npos || line.find("D2") != std::string::npos) {
 	    found_D2 = true;
-	    DPRINTF("found_D2\n");
+	    DPRINTF("found_D2");
 	}
 	if (line.find("M00") != std::string::npos || line.find("M0") != std::string::npos) {
 	    found_M0 = true;
-	    DPRINTF("found_M0\n");
+	    DPRINTF("found_M0");
 	}
 	if (line.find("M02") != std::string::npos || line.find("M2") != std::string::npos) {
 	    found_M2 = true;
-	    DPRINTF("found_M2\n");
+	    DPRINTF("found_M2");
 	}
 	if (line.find("*") != std::string::npos) {
 	    found_star = true;
-	    DPRINTF("found_star\n");
+	    DPRINTF("found_star");
 	}
 	/* look for X<number> or Y<number> */
 	pos = line.find('X');
 	if (pos != std::string::npos) {
 	    if (isdigit(static_cast<int>(line[pos + 1]))) { /* grab char after X */
 		found_X = true;
-		DPRINTF("found_X\n");
+		DPRINTF("found_X");
 	    }
 	}
 	pos = line.find('Y');
 	if (pos != std::string::npos) {
 	    if (isdigit(static_cast<int>(line[pos + 1]))) { /* grab char after Y */
 		found_Y = true;
-		DPRINTF("found_Y\n");
+		DPRINTF("found_Y");
 	    }
 	}
     }
@@ -1021,7 +1023,7 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
     op_int=gerb_fgetint(fd, nullptr);
 
     /* Emphasize text with new line '\n' in the beginning */
-    DPRINTF("\n     Found G%02d at line %ld (%s)\n",
+    DPRINTF("\n     Found G{:02} at line {} ({})",
 		    op_int, *line_num_p, gerber_g_code_name(op_int));
     
     switch(op_int) {
@@ -1160,7 +1162,7 @@ parse_D_code(gerb_file_t *fd, gerb_state_t *state,
     std::vector<gerbv_error_list_t> &error_list = stats->error_list;
 
     a = gerb_fgetint(fd, nullptr);
-    DPRINTF("     Found D%02d code at line %ld\n", a, *line_num_p);
+    DPRINTF("     Found D{:02} code at line {}", a, *line_num_p);
 
     switch(a) {
     case 0 : /* Invalid code */
@@ -1745,7 +1747,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	else if ((ano >= 0) && (ano <= APERTURE_MAX)) {
 	    a->unit = state->state->unit;
 	    image->aperture[ano].reset(a);
-	    DPRINTF("     In %s(), adding new aperture to aperture list ...\n",
+	    DPRINTF("     In {}, adding new aperture to aperture list ...",
 			    __func__);
 	    gerbv_stats_add_aperture(stats->aperture_list,
 				    -1, ano, 
@@ -2109,7 +2111,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	     */
 	    switch(std::get<int>(ip.data)) {
 	    case 1:
-		DPRINTF("  Aperture macro circle [1] (");
+		if (DEBUG) std::print("  Aperture macro circle [1] (");
 		type = GERBV_APTYPE_MACRO_CIRCLE;
 		nuf_parameters = 5;
 		break;
@@ -2117,7 +2119,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		break;
 	    case 4 :
 		{
-		DPRINTF("  Aperture macro outline [4] (");
+		if (DEBUG) std::print("  Aperture macro outline [4] (");
 		type = GERBV_APTYPE_MACRO_OUTLINE;
 		/*
 		 * Number of parameters are:
@@ -2143,33 +2145,33 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		}
 		break;
 	    case 5 :
-		DPRINTF("  Aperture macro polygon [5] (");
+		if (DEBUG) std::print("  Aperture macro polygon [5] (");
 		type = GERBV_APTYPE_MACRO_POLYGON;
 		nuf_parameters = 6;
 		break;
 	    case 6 :
-		DPRINTF("  Aperture macro moire [6] (");
+		if (DEBUG) std::print("  Aperture macro moire [6] (");
 		type = GERBV_APTYPE_MACRO_MOIRE;
 		nuf_parameters = 9;
 		break;
 	    case 7 :
-		DPRINTF("  Aperture macro thermal [7] (");
+		if (DEBUG) std::print("  Aperture macro thermal [7] (");
 		type = GERBV_APTYPE_MACRO_THERMAL;
 		nuf_parameters = 6;
 		break;
 	    case 2  :
 	    case 20 :
-		DPRINTF("  Aperture macro line 20/2 (");
+		if (DEBUG) std::print("  Aperture macro line 20/2 (");
 		type = GERBV_APTYPE_MACRO_LINE20;
 		nuf_parameters = 7;
 		break;
 	    case 21 :
-		DPRINTF("  Aperture macro line 21 (");
+		if (DEBUG) std::print("  Aperture macro line 21 (");
 		type = GERBV_APTYPE_MACRO_LINE21;
 		nuf_parameters = 6;
 		break;
 	    case 22 :
-		DPRINTF("  Aperture macro line 22 (");
+		if (DEBUG) std::print("  Aperture macro line 22 (");
 		type = GERBV_APTYPE_MACRO_LINE22;
 		nuf_parameters = 6;
 		break;
@@ -2276,10 +2278,10 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 
 #ifdef DEBUG
 		for (i = 0; i < nuf_parameters; i++) {
-		    DPRINTF("%f, ", s.stack[i]);
+		    if (DEBUG) std::print("{:.6f}, ", s.stack[i]);
 		}
 #endif /* DEBUG */
-		DPRINTF(")\n");
+		DPRINTF(")");
 	    }
 
 	    /* 
@@ -2450,10 +2452,10 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
     gerb_ungetc(fd);
 
     if (aperture->type == GERBV_APTYPE_MACRO) {
-	DPRINTF("Simplifying aperture %d using aperture macro \"%s\"\n", ano,
+	DPRINTF("Simplifying aperture {} using aperture macro \"{}\"", ano,
 		aperture->amacro->name.c_str());
 	simplify_aperture_macro(aperture, scale);
-	DPRINTF("Done simplifying\n");
+	DPRINTF("Done simplifying");
     }
     
     

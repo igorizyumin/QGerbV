@@ -64,7 +64,7 @@ gerbv_stats_t::add_layer(gerbv_stats_t *input_stats,
 		     int this_layer) {
     gerbv_stats_t *const accum_stats = this;
     
-    DPRINTF("---> Entering gerbv_stats_add_layer ... \n");
+    DPRINTF("---> Entering gerbv_stats_add_layer ... ");
 
     accum_stats->layer_count++;
     accum_stats->G0 += input_stats->G0;
@@ -92,11 +92,11 @@ gerbv_stats_t::add_layer(gerbv_stats_t *input_stats,
     accum_stats->D3 += input_stats->D3;
     /* Create list of user-defined D codes from aperture list */
     for (const auto &D_code : input_stats->D_code_list) {
-	  DPRINTF("     .... In gerbv_stats_add_layer, D code section, adding number = %d to accum_stats D list ...\n",
+	  DPRINTF("     .... In gerbv_stats_add_layer, D code section, adding number = {} to accum_stats D list ...",
 		  D_code.number);
 	  gerbv_stats_add_to_D_list(accum_stats->D_code_list,
 				   D_code.number);
-	  DPRINTF("     .... In gerbv_stats_add_layer, D code section, calling increment_D_count with count %d ...\n", 
+	  DPRINTF("     .... In gerbv_stats_add_layer, D code section, calling increment_D_count with count {} ...", 
 		  D_code.count);
 	  gerbv_stats_increment_D_list_count(accum_stats->D_code_list,
 					    D_code.number,
@@ -136,7 +136,7 @@ gerbv_stats_t::add_layer(gerbv_stats_t *input_stats,
 				    aperture.parameter);
     }
 
-    DPRINTF("<---- .... Leaving gerbv_stats_add_layer. \n");
+    DPRINTF("<---- .... Leaving gerbv_stats_add_layer. ");
 
     return;
 }
@@ -256,20 +256,20 @@ gerbv_stats_add_aperture(std::vector<gerbv_aperture_list_t> &aperture_list_in,
 			int layer, int number, gerbv_aperture_type_t type,
 			double parameter[5]) {
 
-    DPRINTF("   --->  Entering gerbv_stats_add_aperture ....\n"); 
+    DPRINTF("   --->  Entering gerbv_stats_add_aperture ...."); 
 
     /* Next check to see if this aperture is already in the list */
     for (const auto &aperture : aperture_list_in) {
         if ((aperture.number == number) &&
             (aperture.layer == layer)) {
-	  DPRINTF("     .... This aperture is already in the list ... \n"); 
-	    DPRINTF("   <---  .... Leaving gerbv_stats_add_aperture.\n"); 
+	  DPRINTF("     .... This aperture is already in the list ... "); 
+	    DPRINTF("   <---  .... Leaving gerbv_stats_add_aperture."); 
             return;  
         }
     }
     /* This aperture number is unique.  Therefore, add it to the list */
-    DPRINTF("     .... Adding another aperture to list ... \n"); 
-    DPRINTF("     .... Aperture type = %d ... \n", type); 
+    DPRINTF("     .... Adding another aperture to list ... "); 
+    DPRINTF("     .... Aperture type = {} ... ", static_cast<int>(type)); 
 	
     /* Set member elements */
     gerbv_aperture_list_t aperture_list_new = {};
@@ -281,7 +281,7 @@ gerbv_stats_add_aperture(std::vector<gerbv_aperture_list_t> &aperture_list_in,
     }
     aperture_list_in.push_back(aperture_list_new);
 
-    DPRINTF("   <---  .... Leaving gerbv_stats_add_aperture.\n"); 
+    DPRINTF("   <---  .... Leaving gerbv_stats_add_aperture."); 
 
     return;
 }
@@ -291,19 +291,19 @@ void
 gerbv_stats_add_to_D_list(std::vector<gerbv_aperture_list_t> &D_list_in,
 			 int number) {
 
-    DPRINTF("   ----> Entering add_to_D_list, numbr = %d\n", number);
+    DPRINTF("   ----> Entering add_to_D_list, numbr = {}", number);
 
     /* Look to see if this is already in list */
     for (const auto &D_list : D_list_in) {
         if (D_list.number == number) {
-  	    DPRINTF("    .... Found in D list .... \n");
-	    DPRINTF("   <---  .... Leaving add_to_D_list.\n"); 
+  	    DPRINTF("    .... Found in D list .... ");
+	    DPRINTF("   <---  .... Leaving add_to_D_list."); 
             return;  
         }
     }
 
     /* This aperture number is unique.  Therefore, add it to the list */
-    DPRINTF("     .... Adding another D code to D code list ... \n"); 
+    DPRINTF("     .... Adding another D code to D code list ... "); 
 	
     /* Set member elements */
     gerbv_aperture_list_t D_list_new = {};
@@ -311,7 +311,7 @@ gerbv_stats_add_to_D_list(std::vector<gerbv_aperture_list_t> &D_list_in,
     D_list_new.count = 0;
     D_list_in.push_back(D_list_new);
 
-    DPRINTF("   <---  .... Leaving add_to_D_list.\n"); 
+    DPRINTF("   <---  .... Leaving add_to_D_list."); 
 
     return;
 }
@@ -323,21 +323,21 @@ gerbv_stats_increment_D_list_count(std::vector<gerbv_aperture_list_t> &D_list_in
 				    int count,
 				    std::vector<gerbv_error_list_t> &error) {  
 
-    DPRINTF("   Entering inc_D_list_count, code = D%d, input count to add = %d\n", number, count);
+    DPRINTF("   Entering inc_D_list_count, code = D{}, input count to add = {}", number, count);
 
     /* Find D code in list and increment it */
     for (auto &D_list : D_list_in) {
         if (D_list.number == number) {
-	    DPRINTF("    old count = %d\n", D_list.count);
+	    DPRINTF("    old count = {}", D_list.count);
 	    D_list.count += count;  /* Add to this aperture count, then return */
-	    DPRINTF("    updated count = %d\n", D_list.count);
+	    DPRINTF("    updated count = {}", D_list.count);
             return 0;  /* Return 0 for success */  
         }
     }
 
     /* This D number is not defined.  Therefore, flag error */
-    DPRINTF("    .... Didn't find this D code in defined list .... \n");
-    DPRINTF("   <---  .... Leaving inc_D_list_count.\n"); 
+    DPRINTF("    .... Didn't find this D code in defined list .... ");
+    DPRINTF("   <---  .... Leaving inc_D_list_count."); 
 
     gerbv_stats_printf(error, GERBV_MESSAGE_ERROR, -1,
 	    _("Undefined aperture number called out in D code"));

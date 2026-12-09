@@ -1,7 +1,7 @@
 #ifndef GERBV_LOG_H
 #define GERBV_LOG_H
 #include <string>
-#include <cstdio>
+#include <print>
 
 /** \file gerbv_log.h
     \brief Minimal logging sink for libgerbv, replacing GLib's g_log.
@@ -14,7 +14,7 @@
 /* DEBUG printing.  #define DEBUG 1 in config.h to use this fcn.
    DEBUG comes from the generated config.h, which gerbv.h includes
    before this header. */
-#define DPRINTF(...) do { if (DEBUG) printf(__VA_ARGS__); } while (0)
+#define DPRINTF(...) do { if (DEBUG) std::println(__VA_ARGS__); } while (0)
 
 enum gerbv_log_level {
     GERBV_LOG_ERROR = 1,

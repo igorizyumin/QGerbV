@@ -60,7 +60,7 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 
     std::string tmps, tmps2;
 
-    DPRINTF("--->  Entering gerbv_drill_stats_add_layer ..... \n");
+    DPRINTF("--->  Entering gerbv_drill_stats_add_layer ..... ");
 
     accum_stats->layer_count++;
 
@@ -108,7 +108,7 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 
     /* ==== Now deal with the drill list ==== */
     for (const auto &drill : input_stats->drill_list) {
-	DPRINTF("   In gerbv_drill_stats_add_layer, adding drill_num = %d to list\n",
+	DPRINTF("   In gerbv_drill_stats_add_layer, adding drill_num = {} to list",
 		drill.drill_num);
 	/* First add this input drill to the accumulated list.
 	 * Drills already in accum list will not be added. */
@@ -118,7 +118,7 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 				      drill.drill_unit.c_str());
 
 	/* Now add count of input drill to accum list */
-	DPRINTF("   adding count %d of drills for drill %d\n", 
+	DPRINTF("   adding count {} of drills for drill {}", 
 		drill.drill_count, drill.drill_num);
 	drill_stats_add_to_drill_counter(accum_stats->drill_list,
 					 drill.drill_num,
@@ -160,7 +160,7 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
     }
 
 
-    DPRINTF("<---  .... Leaving gerbv_drill_stats_add_layer.\n");
+    DPRINTF("<---  .... Leaving gerbv_drill_stats_add_layer.");
 	    
     return;
 }
@@ -185,18 +185,18 @@ drill_stats_add_to_drill_list(std::vector<gerbv_drill_list_t> &drill_list_in,
 			      int drill_num_in, double drill_size_in,
 			      const char *drill_unit_in) {
 
-    DPRINTF("%s(%d, %g, \"%s\")\n", __FUNCTION__, drill_num_in,
+    DPRINTF("{}({}, {:.6g}, \"{}\")", __FUNCTION__, drill_num_in,
 	     drill_size_in, drill_unit_in);
 
-    DPRINTF("   ---> Entering drill_stats_add_to_drill_list, %zu drills in list ...\n", 
+    DPRINTF("   ---> Entering drill_stats_add_to_drill_list, {} drills in list ...", 
 	    drill_list_in.size());
 
     /* Check to see if this drill is already in the list */
     for (const auto &drill : drill_list_in) {
-	DPRINTF("checking this drill_num %d against that in list %d.\n", 
+	DPRINTF("checking this drill_num {} against that in list {}.", 
 		drill_num_in, drill.drill_num);
 	if (drill_num_in == drill.drill_num) {
-	    DPRINTF("   .... In drill_stats_add_to_drill_list, drill no %d already in list\n", 
+	    DPRINTF("   .... In drill_stats_add_to_drill_list, drill no {} already in list", 
 		    drill_num_in);
 	    return;  /* Found it in list, so return */
 	}
@@ -204,7 +204,7 @@ drill_stats_add_to_drill_list(std::vector<gerbv_drill_list_t> &drill_list_in,
 
     /* This drill is not in the list yet.  Allocate space for a new
      * drill list element and set its parameters based upon args */
-    DPRINTF("    .... In drill_stats_add_to_drill_list, adding new drill, no %d\n", 
+    DPRINTF("    .... In drill_stats_add_to_drill_list, adding new drill, no {}", 
 	    drill_num_in);
     gerbv_drill_list_t drill_list_new;
     drill_list_new.drill_num = drill_num_in;
@@ -213,7 +213,7 @@ drill_stats_add_to_drill_list(std::vector<gerbv_drill_list_t> &drill_list_in,
     drill_list_new.drill_unit = drill_unit_in;
     drill_list_in.push_back(drill_list_new);
 
-    DPRINTF("   <---- ... leaving drill_stats_add_to_drill_list.\n");
+    DPRINTF("   <---- ... leaving drill_stats_add_to_drill_list.");
     return;
 }
 
@@ -223,22 +223,22 @@ drill_stats_modify_drill_list(std::vector<gerbv_drill_list_t> &drill_list_in,
 			      int drill_num_in, double drill_size_in,
 			      const char *drill_unit_in) {
 
-    DPRINTF("   ---> Entering drill_stats_modify_drill_list, %zu drills in list ...\n", 
+    DPRINTF("   ---> Entering drill_stats_modify_drill_list, {} drills in list ...", 
 	    drill_list_in.size());
 
     /* Look for this drill num in list */
     for (auto &drill : drill_list_in) {
-	DPRINTF("checking this drill_num %d against that in list %d.\n", 
+	DPRINTF("checking this drill_num {} against that in list {}.", 
 		drill_num_in, drill.drill_num);
 	if (drill_num_in == drill.drill_num) {
-	    DPRINTF("   .... Found it, now update it ....\n");
+	    DPRINTF("   .... Found it, now update it ....");
 	    drill.drill_size = drill_size_in;
 	    drill.drill_unit = drill_unit_in;
-	    DPRINTF("   <---- ... Modified drill.  leaving drill_stats_modify_drill_list.\n");
+	    DPRINTF("   <---- ... Modified drill.  leaving drill_stats_modify_drill_list.");
 	    return;
 	}
     }
-    DPRINTF("   <---- ... Did not find drill.  leaving drill_stats_modify_drill_list.\n");
+    DPRINTF("   <---- ... Did not find drill.  leaving drill_stats_modify_drill_list.");
     return;
 }
 
@@ -247,18 +247,18 @@ void
 drill_stats_increment_drill_counter(std::vector<gerbv_drill_list_t> &drill_list_in, 
 				    int drill_num_in) {
 
-    DPRINTF("   ----> Entering drill_stats_increment_drill_counter......\n");
+    DPRINTF("   ----> Entering drill_stats_increment_drill_counter......");
     /* First check to see if this drill is already in the list */
     for (auto &drill : drill_list_in) {
 	if (drill_num_in == drill.drill_num) {
 	    drill.drill_count++;
-	    DPRINTF("         .... incrementing drill count.  drill_num = %d, drill_count = %d.\n",
+	    DPRINTF("         .... incrementing drill count.  drill_num = {}, drill_count = {}.",
 		    drill_num_in, drill.drill_count);
-	    DPRINTF("   <---- .... Leaving drill_stats_increment_drill_counter after incrementing counter.\n");
+	    DPRINTF("   <---- .... Leaving drill_stats_increment_drill_counter after incrementing counter.");
 	    return;
 	}
     }
-    DPRINTF("   <---- .... Leaving drill_stats_increment_drill_counter without incrementing any counter.\n");
+    DPRINTF("   <---- .... Leaving drill_stats_increment_drill_counter without incrementing any counter.");
 
 }
 
@@ -270,7 +270,7 @@ drill_stats_add_to_drill_counter(std::vector<gerbv_drill_list_t> &drill_list_in,
 
     for (auto &drill : drill_list_in) {
 	if (drill_num_in == drill.drill_num) {
-	    DPRINTF("    In drill_stats_add_to_drill_counter, adding increment = %d drills to drill list\n", increment);
+	    DPRINTF("    In drill_stats_add_to_drill_counter, adding increment = {} drills to drill list", increment);
 	    drill.drill_count += increment;
 	    return;
 	}
