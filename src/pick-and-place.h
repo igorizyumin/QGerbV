@@ -27,6 +27,8 @@
 #ifndef GERBV_LAYERTYPE_PICKANDPLACE_H
 #define GERBV_LAYERTYPE_PICKANDPLACE_H
 
+#include <string>
+
 constexpr int MAXL = 200;
 
 struct gerb_transf {
@@ -43,17 +45,17 @@ enum e_footprint {
 };
 
 struct PnpPartData {
-    char     designator[MAXL];
-    char     footprint[MAXL];
+    std::string designator;
+    std::string footprint;
     double   mid_x;
     double   mid_y;
     double   ref_x;
     double   ref_y;
     double   pad_x;
     double   pad_y;
-    char     layer[MAXL]; /*T is top B is bottom*/
+    std::string layer; /*T is top B is bottom*/
     double   rotation;
-    char     comment[MAXL];    
+    std::string comment;
     int      shape;
     double   width;
     double   length;
