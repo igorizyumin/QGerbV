@@ -38,16 +38,44 @@ enum selection_action {
 };
 unsigned int selection_length (gerbv_selection_info_t *sel_info);
 void selection_add_item (gerbv_selection_info_t *sel_info,
-					gerbv_selection_item_t *item);
+					gerbv_selection_item_t item);
 gerbv_selection_item_t selection_get_item_by_index (
 				gerbv_selection_info_t *sel_info, unsigned int idx);
 void selection_clear_item_by_index (
 				gerbv_selection_info_t *sel_info, unsigned int idx);
 void selection_clear (gerbv_selection_info_t *sel_info);
 
-//! Drop all selected items belonging to the given image.
-void selection_remove_items_of_image (gerbv_selection_info_t *sel_info,
-				      gerbv_image_t *image);
+/*! The fully resolved target of a selection item: the layer slot it lives
+    in, that slot's fileinfo and image, the selected net, and the net's
+    position inside the containing netlist (image->netlist or one of the
+    aperture block netlists).  All pointers are project-owned and valid
+    only while the project is unchanged. */
+struct gerbv_selection_item_location {
+	int layerIndex;                     /*!< index into project->file */
+	gerbv_fileinfo_t *file;             /*!< the layer slot's fileinfo */
+	gerbv_image_t *image;               /*!< the layer slot's image */
+	gerbv_net_t *net;                   /*!< the selected net */
+	std::vector<gerbv_net_t> *netlist;  /*!< netlist containing the net */
+	size_t index;                       /*!< the net's index inside @a netlist */
+};
+
+/*! Resolve a selection item against the project, reporting where the
+    net lives. \return the location, or std::nullopt when the item is
+    stale (layer gone, image null, or the net/block index out of range). */
+std::optional<gerbv_selection_item_location>
+gerbv_selection_locate (const gerbv_project_t &project,
+			const gerbv_selection_item_t &item);
+
+/*! Drop the selection items on layer @a index and shift the items on later
+    layers down by one — the selection-side mirror of
+    gerbv_project::unload_layer(). */
+void selection_remove_layer (gerbv_selection_info_t &sel_info, int index);
+
+/*! Remap every item's layer index through the slot rotation that moves the
+    layer at @a oldIndex to @a newIndex — the selection-side mirror of
+    gerbv_project::change_layer_order(). */
+void selection_rotate_layers (gerbv_selection_info_t &sel_info,
+			      int oldIndex, int newIndex);
 
 #endif /* SELECTION_H */
 

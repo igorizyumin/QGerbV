@@ -47,8 +47,10 @@ public:
     /// Unit used for the measured-distance status text.
     void setDisplayUnit(DisplayUnit unit);
 
-    /// Drop selection entries belonging to an image about to be unloaded.
-    void removeSelectionOf(gerbv_image_t *image);
+    /// Drop the selection entries on the layer at @a index and shift the
+    /// entries on later layers down — call right before
+    /// gerbv_project::unload_layer(index).
+    void removeSelectionOfLayer(int index);
 
     /// Selection state (read by menus; mutated by the view's interactions).
     [[nodiscard]] gerbv_selection_info_t &selection() { return m_selection; }

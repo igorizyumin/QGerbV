@@ -11,6 +11,7 @@
 #ifndef OBJECTREPORT_H
 #define OBJECTREPORT_H
 
+#include "selection.h"
 #include "Units.h"
 
 #include <QStringList>
@@ -25,8 +26,9 @@ namespace objectReport {
 class Builder
 {
 public:
-    /// Build the report lines for one selected object.
-    QStringList build(gerbv_net_t &net, gerbv_image_t &img,
+    /// Build the report lines for one selected object, resolved from a
+    /// selection item against @a project.
+    QStringList build(const gerbv_selection_item_location &loc,
                       const gerbv_project_t &project, DisplayUnit unit);
 
     /// Forget the accumulated line length.

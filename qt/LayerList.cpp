@@ -301,7 +301,7 @@ void LayerList::layerDropRequested(int from, int target)
             m_model->index(select, 0),
             QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     }
-    emit layersReordered();
+    emit layersReordered(from, final);
 }
 
 void LayerList::saveColumnWidths()

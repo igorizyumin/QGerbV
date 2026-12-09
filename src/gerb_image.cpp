@@ -1080,29 +1080,3 @@ gerbv_netlist_append(std::vector<gerbv_net_t> &netlist,
 	newNet.state = state ? state : prevState;
 	return newNet;
 }
-
-bool
-gerbv_image_find_net(gerbv_image_t *image, gerbv_net_t *net,
-		std::vector<gerbv_net_t> **netlist, size_t *index)
-{
-	for (size_t i = 0; i < image->netlist.size(); i++) {
-		if (&image->netlist[i] == net) {
-			if (netlist) *netlist = &image->netlist;
-			if (index) *index = i;
-			return true;
-		}
-	}
-	for (int a = 0; a < APERTURE_MAX; a++) {
-		if (image->aperture[a] == nullptr)
-			continue;
-		std::vector<gerbv_net_t> &block = image->aperture[a]->block_netlist;
-		for (size_t i = 0; i < block.size(); i++) {
-			if (&block[i] == net) {
-				if (netlist) *netlist = &block;
-				if (index) *index = i;
-				return true;
-			}
-		}
-	}
-	return false;
-}

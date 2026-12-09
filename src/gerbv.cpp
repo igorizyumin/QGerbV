@@ -812,7 +812,7 @@ gerbv_project::render_all_layers_to_cairo_target_for_vector_output(cairo_t *cr,
 	for (i = gerbvProject->last_loaded; i >= 0; i--) {
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible) {
 			gerbv_render_layer_to_cairo_target_without_transforming(
-					cr, *gerbvProject->file[i],
+					cr, *gerbvProject->file[i], i,
 					renderInfo, false);
 		}
 	}
@@ -837,7 +837,7 @@ gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
 		if (gerbvProject->file[i] && gerbvProject->file[i]->isVisible) {
 			cairo_push_group (cr);
 			gerbv_render_layer_to_cairo_target (cr,
-					*gerbvProject->file[i], renderInfo);
+					*gerbvProject->file[i], i, renderInfo);
 			cairo_pop_group_to_source (cr);
 			cairo_paint_with_alpha (cr, static_cast<double>(
 					gerbvProject->file[i]->alpha)/UINT16_MAX);
@@ -848,9 +848,10 @@ gerbv_project::render_all_layers_to_cairo_target(cairo_t *cr,
 /* ------------------------------------------------------------------ */
 void
 gerbv_render_layer_to_cairo_target (cairo_t *cr, const gerbv_fileinfo_t &fileInfo,
+						int layerIndex,
 						const gerbv_render_info_t &renderInfo) {
 	gerbv_render_cairo_set_scale_and_translation(cr, renderInfo);
-	gerbv_render_layer_to_cairo_target_without_transforming(cr, fileInfo, renderInfo, true);
+	gerbv_render_layer_to_cairo_target_without_transforming(cr, fileInfo, layerIndex, renderInfo, true);
 }
 
 /* ------------------------------------------------------------------ */
@@ -881,7 +882,7 @@ gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, const gerbv_render_inf
 
 /* ------------------------------------------------------------------ */
 void
-gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv_fileinfo_t &fileInfo, const gerbv_render_info_t &renderInfo, bool pixelOutput) {
+gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv_fileinfo_t &fileInfo, int layerIndex, const gerbv_render_info_t &renderInfo, bool pixelOutput) {
 	cairo_set_source_rgba (cr, static_cast<double>(fileInfo.color.red)/UINT16_MAX,
 		static_cast<double>(fileInfo.color.green)/UINT16_MAX,
 		static_cast<double>(fileInfo.color.blue)/UINT16_MAX, 1);
@@ -890,7 +891,7 @@ gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv
 	cairo_save (cr);
 	
 	draw_image_to_cairo_target (cr, fileInfo.image.get(),
-		1.0/MAX(renderInfo.scaleFactorX, renderInfo.scaleFactorY), DRAW_IMAGE, nullptr,
+		1.0/MAX(renderInfo.scaleFactorX, renderInfo.scaleFactorY), DRAW_IMAGE, layerIndex, nullptr,
 		renderInfo, true, fileInfo.transform, pixelOutput);
 	cairo_restore (cr);
 }

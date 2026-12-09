@@ -108,6 +108,7 @@ exportimage_append_svg_background (std::string &svgOut, const gerbv_project_t &g
 
 static void
 exportimage_render_layer_to_svg_file (const gerbv_fileinfo_t &fileInfo,
+		int layerIndex,
 		const gerbv_render_info_t &renderInfo, const char *filename) {
 	cairo_surface_t *cSurface = cairo_svg_surface_create (filename,
 		renderInfo.displayWidth, renderInfo.displayHeight);
@@ -117,7 +118,7 @@ exportimage_render_layer_to_svg_file (const gerbv_fileinfo_t &fileInfo,
 
 	gerbv_render_cairo_set_scale_and_translation (cairoTarget, renderInfo);
 	gerbv_render_layer_to_cairo_target_without_transforming (cairoTarget,
-		fileInfo, renderInfo, false);
+		fileInfo, layerIndex, renderInfo, false);
 }
 
 static void
@@ -169,7 +170,7 @@ exportimage_render_svg_layers_from_project (const gerbv_project_t &gerbvProject,
 		} tempFileGuard {tmpSvgName};
 		close (tmpFd);
 
-		exportimage_render_layer_to_svg_file (*fileInfo, renderInfo, tmpSvgName.c_str ());
+		exportimage_render_layer_to_svg_file (*fileInfo, i, renderInfo, tmpSvgName.c_str ());
 
 		{
 			std::ifstream svgTmpFile (tmpSvgName, std::ios::in | std::ios::binary);

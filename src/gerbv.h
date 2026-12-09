@@ -580,14 +580,36 @@ struct gerbv_drill_stats {
 };
 using gerbv_drill_stats_t = gerbv_drill_stats;
 
-/*! Forward declaration so selection items can hold image pointers
-    before gerbv_image_t itself is defined below. */
+/*! Forward declaration and alias; the complete gerbv_image type is
+    defined below. */
 struct gerbv_image;
 using gerbv_image_t = gerbv_image;
 
+/*! One selected object, identified by index instead of by pointer, so the
+    item survives project mutations or reports staleness instead of going
+    silently dead:
+    - @a layerIndex: index of the project->file slot holding the image.
+    - @a netIndex: index of the net inside the containing netlist.
+    - @a blockIndex: negative when the net is
+      @c image->netlist[netIndex]; non-negative when it is
+      @c image->aperture[blockIndex]->block_netlist[netIndex].
+
+    Never dereference the indices directly: resolve items with
+    gerbv_selection_resolve() / gerbv_selection_locate() (selection.h),
+    which report staleness (layer unloaded, image reloaded with fewer
+    nets, ...).
+
+    Index maintenance: layer removal and reordering must keep items in
+    sync — the GUI calls selection_remove_layer() / selection_rotate_layers()
+    next to gerbv_project::unload_layer() / change_layer_order().  Swapping
+    a layer's image in place (revert, re-open) needs no maintenance: the
+    indices keep pointing at the same slot, and items resolve against the
+    reloaded image or self-heal as stale (with the old raw-pointer items
+    such a swap left silently dead entries behind). */
 struct gerbv_selection_item_t {
-	gerbv_image_t *image;
-	gerbv_net_t *net;
+	int layerIndex;
+	size_t netIndex;
+	int blockIndex;
 };
 
 /*! Struct holding info about the last selection */
@@ -791,12 +813,6 @@ size_t gerbv_next_renderable_object(const std::vector<gerbv_net_t> &netlist,
     nets up to and including its PAREA_END. */
 void gerbv_net_mark_deleted(std::vector<gerbv_net_t> &netlist, size_t index);
 
-/*! Locate a net inside an image — the main netlist or one of the aperture
-    block netlists — filling in the containing list and the net's index
-    inside it.  \return true when the net was found */
-bool gerbv_image_find_net(gerbv_image_t *image, gerbv_net_t *net,
-		std::vector<gerbv_net_t> **netlist, size_t *index);
-
 /*!  An RGB color with 16-bit-per-component values, used throughout libgerbv.
     Replaces GdkColor so the core library does not depend on GTK/GDK. */
 struct gerbv_color_t {
@@ -918,6 +934,8 @@ gerbv_create_project (void);
 void
 gerbv_render_layer_to_cairo_target (cairo_t *cr, /*!< the cairo context */
 		const gerbv_fileinfo_t &fileInfo, /*!< the layer fileinfo */
+		int layerIndex, /*!< index of the layer in project->file;
+			only meaningful for selection hit-testing */
 		const gerbv_render_info_t &renderInfo /*!< the scene render info */
 );
 						
@@ -925,7 +943,7 @@ void
 gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, const gerbv_render_info_t &renderInfo);
 
 void
-gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv_fileinfo_t &fileInfo, const gerbv_render_info_t &renderInfo, bool pixelOutput );
+gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv_fileinfo_t &fileInfo, int layerIndex, const gerbv_render_info_t &renderInfo, bool pixelOutput );
 
 double
 gerbv_get_tool_diameter(int toolNumber

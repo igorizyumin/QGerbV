@@ -167,7 +167,7 @@ void BoardView::rebuildSelectionOverlay()
         for (unsigned int j = 0; j < selection_length(&m_selection); ++j) {
             const gerbv_selection_item_t item =
                 selection_get_item_by_index(&m_selection, j);
-            if (file->image.get() != item.image) {
+            if (item.layerIndex != i) {
                 continue;
             }
             // Fresh context per layer, exactly like the legacy GTK
@@ -182,7 +182,7 @@ void BoardView::rebuildSelectionOverlay()
                                                          m_renderInfo);
             cairo_set_source_rgba(layerCr, 1.0, 1.0, 1.0, 0.85);
             draw_image_to_cairo_target(layerCr, file->image.get(), pixelWidth,
-                                       DRAW_SELECTIONS, &m_selection,
+                                       DRAW_SELECTIONS, i, &m_selection,
                                        m_renderInfo, true, file->transform,
                                        true);
             cairo_destroy(layerCr);
@@ -369,25 +369,16 @@ int BoardView::deleteSelectedObjects()
     for (unsigned int i = 0; i < selection_length(&m_selection);) {
         const gerbv_selection_item_t item =
             selection_get_item_by_index(&m_selection, i);
-        gerbv_fileinfo_t *file = nullptr;
-        for (int f = 0; f <= m_project.last_loaded; ++f) {
-            if (m_project.file[f] && m_project.file[f]->image.get() == item.image) {
-                file = m_project.file[f].get();
-                break;
-            }
-        }
+        const std::optional<gerbv_selection_item_location> loc =
+            gerbv_selection_locate(m_project, item);
         // Preserve currently invisible selection from deletion.
-        if (!file || !file->isVisible) {
+        if (!loc || !loc->file->isVisible) {
             ++i;
             continue;
         }
-        file->layer_dirty = true;
+        loc->file->layer_dirty = true;
         selection_clear_item_by_index(&m_selection, i);
-        std::vector<gerbv_net_t> *netlist = nullptr;
-        size_t index = 0;
-        if (gerbv_image_find_net(item.image, item.net, &netlist, &index)) {
-            gerbv_net_mark_deleted(*netlist, index);
-        }
+        gerbv_net_mark_deleted(*loc->netlist, loc->index);
         ++deleted;
     }
     if (deleted > 0) {
@@ -398,9 +389,9 @@ int BoardView::deleteSelectedObjects()
     return deleted;
 }
 
-void BoardView::removeSelectionOf(gerbv_image_t *image)
+void BoardView::removeSelectionOfLayer(int index)
 {
-    selection_remove_items_of_image(&m_selection, image);
+    selection_remove_layer(m_selection, index);
     m_selectionOverlayValid = false;
     update();
 }
@@ -442,7 +433,8 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
                                  / std::max(m_renderInfo.scaleFactorX,
                                             m_renderInfo.scaleFactorY),
         action == SELECTION_TOGGLE ? FIND_SELECTIONS_TOGGLE : FIND_SELECTIONS,
-        &m_selection, m_renderInfo, true, file->transform, true);
+        m_activeLayer, &m_selection, m_renderInfo, true, file->transform,
+        true);
     cairo_destroy(cr);
     cairo_surface_destroy(surface);
 
@@ -457,8 +449,8 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
         for (int i = 0; i <= m_project.last_loaded; ++i) {
             int n = 0;
             for (unsigned int k = 0; k < count; ++k) {
-                n += selection_get_item_by_index(&m_selection, k).image
-                     == m_project.file[i]->image.get();
+                n += selection_get_item_by_index(&m_selection, k).layerIndex
+                     == i;
             }
             std::print(std::cerr, " L{}:{}", i, n);
         }

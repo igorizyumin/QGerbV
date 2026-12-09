@@ -211,9 +211,10 @@ void drillReport(QStringList &out, const ReportState &state,
     }
 }
 
-void netLayerFileReport(QStringList &out, const gerbv_net_t &net,
-                        const gerbv_image_t &img, const gerbv_project_t &prj)
+void netLayerFileReport(QStringList &out,
+                        const gerbv_selection_item_location &loc)
 {
+    const gerbv_net_t &net = *loc.net;
     LineBuilder msg(out);
     if (!net.label.empty()) {
         msg("    Net label: %s", net.label.c_str());
@@ -221,17 +222,15 @@ void netLayerFileReport(QStringList &out, const gerbv_net_t &net,
     if (!net.layer->name.empty()) {
         msg("    Layer name: %s", net.layer->name.c_str());
     }
-    for (int i = 0; i <= prj.last_loaded; i++) {
-        if (&img == prj.file[i]->image.get()) {
-            msg("    In file: %s", prj.file[i]->name.c_str());
-        }
-    }
+    msg("    In file: %s", loc.file->name.c_str());
 }
 
 void apertureStateReport(QStringList &out, ReportState &state,
-                         gerbv_net_t &net, const gerbv_image_t &img,
+                         const gerbv_selection_item_location &loc,
                          const gerbv_project_t &prj)
 {
+    gerbv_net_t &net = *loc.net;
+    const gerbv_image_t &img = *loc.image;
     const gerbv_layertype_t layerType = img.layertype;
     bool showLength = false;
     bool apertureIsValid = net.aperture > 0;
@@ -330,7 +329,7 @@ void apertureStateReport(QStringList &out, ReportState &state,
                 su(state, state.lengthSum), qUtf8Printable(ustr(state)));
         }
 
-        netLayerFileReport(out, net, img, prj);
+        netLayerFileReport(out, loc);
         break;
 
     case GERBV_APERTURE_STATE_FLASH:
@@ -350,7 +349,7 @@ void apertureStateReport(QStringList &out, ReportState &state,
         gerbv_transform_coord_for_image(&x, &y, &img, &prj);
         msg("    Location: (%g, %g) %s", su(state, x), su(state, y),
             qUtf8Printable(ustr(state)));
-        netLayerFileReport(out, net, img, prj);
+        netLayerFileReport(out, loc);
         break;
     default:
         break;
@@ -358,17 +357,16 @@ void apertureStateReport(QStringList &out, ReportState &state,
 }
 
 void pareaReport(QStringList &out, const ReportState &state,
-                 gerbv_net_t &net, gerbv_image_t &img,
+                 const gerbv_selection_item_location &loc,
                  const gerbv_project_t &prj)
 {
+    const gerbv_net_t &net = *loc.net;
+    const gerbv_image_t &img = *loc.image;
     if (net.interpolation != GERBV_INTERPOLATION_PAREA_START) {
         return;
     }
-    std::vector<gerbv_net_t> *netlist = nullptr;
-    size_t index = 0;
-    if (!gerbv_image_find_net(&img, &net, &netlist, &index)) {
-        return;
-    }
+    std::vector<gerbv_net_t> *netlist = loc.netlist;
+    size_t index = loc.index;
     unsigned int c = 0;
     for (size_t i = index + 1; i < netlist->size(); i++) {
         if ((*netlist)[i].interpolation == GERBV_INTERPOLATION_PAREA_END) {
@@ -442,17 +440,17 @@ void pareaReport(QStringList &out, const ReportState &state,
 
 } // namespace
 
-QStringList Builder::build(gerbv_net_t &net, gerbv_image_t &img,
+QStringList Builder::build(const gerbv_selection_item_location &loc,
                            const gerbv_project_t &project, DisplayUnit unit)
 {
     ReportState state {unit, m_lengthSum};
     QStringList out;
-    if (net.interpolation == GERBV_INTERPOLATION_PAREA_START) {
+    if (loc.net->interpolation == GERBV_INTERPOLATION_PAREA_START) {
         out.append("Object type: Polygon");
-        pareaReport(out, state, net, img, project);
-        netLayerFileReport(out, net, img, project);
+        pareaReport(out, state, loc, project);
+        netLayerFileReport(out, loc);
     } else {
-        apertureStateReport(out, state, net, img, project);
+        apertureStateReport(out, state, loc, project);
     }
     m_lengthSum = state.lengthSum;
     return out;

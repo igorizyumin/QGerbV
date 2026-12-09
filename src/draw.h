@@ -39,11 +39,16 @@
 /*
  * Render a gerber image onto a cairo target (all primitives, with the
  * given view transform, polarity and user transformation applied).
+ * layerIndex is the image's index in the project's file vector; it is
+ * only meaningful for selection hit-testing and highlight rendering
+ * (FIND_SELECTIONS / FIND_SELECTIONS_TOGGLE / DRAW_SELECTIONS with a
+ * non-null selectionInfo), which record and match gerbv_selection_item_t
+ * layer indices.
  * Borrow contract: cairoTarget, image and selectionInfo are caller-owned and must outlive the call.
  */
 int
-draw_image_to_cairo_target (cairo_t *cairoTarget, gerbv_image_t *image,
-		double pixelWidth, enum draw_mode drawMode,
+draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
+		double pixelWidth, enum draw_mode drawMode, int layerIndex,
 		gerbv_selection_info_t *selectionInfo,
 		const gerbv_render_info_t &renderInfo, bool allowOptimization,
 		gerbv_user_transformation_t transform, bool pixelOutput);

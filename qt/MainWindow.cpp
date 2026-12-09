@@ -197,7 +197,10 @@ MainWindow::MainWindow(gerbv_project_t &project,
                                           Qt::QueuedConnection);
             });
     connect(m_layerList, &LayerList::layersReordered, this,
-            [this] { m_view->refresh(); });
+            [this](int from, int to) {
+                selection_rotate_layers(m_view->selection(), from, to);
+                m_view->refresh();
+            });
 
     restoreSettings();
     applyProjectRenderType();
@@ -1216,6 +1219,7 @@ void MainWindow::moveLayerUp()
         return;
     }
     m_project.change_layer_order(index, index + 1);
+    selection_rotate_layers(m_view->selection(), index, index + 1);
     refreshLayers();
     m_layerList->setCurrentIndex(m_layerList->model()->index(index + 1, 0));
 }
@@ -1227,6 +1231,7 @@ void MainWindow::moveLayerDown()
         return;
     }
     m_project.change_layer_order(index, index - 1);
+    selection_rotate_layers(m_view->selection(), index, index - 1);
     refreshLayers();
     m_layerList->setCurrentIndex(m_layerList->model()->index(index - 1, 0));
 }
@@ -1237,9 +1242,7 @@ void MainWindow::removeLayer()
     if (index < 0 || index > m_project.last_loaded) {
         return;
     }
-    if (m_project.file[index]) {
-        m_view->removeSelectionOf(m_project.file[index]->image.get());
-    }
+    m_view->removeSelectionOfLayer(index);
     m_project.unload_layer(index);
     refreshLayers();
     m_layerList->setCurrentIndex(
@@ -1560,12 +1563,9 @@ void MainWindow::updateAlignPossibility()
         gerbv_selection_item_t si[2] = {
             selection_get_item_by_index(&sel, 0),
             selection_get_item_by_index(&sel, 1)};
-        for (int i = 0; i <= m_project.last_loaded; ++i) {
-            if (m_project.file[i]->image.get() == si[0].image) {
-                ids[0] = i;
-            }
-            if (m_project.file[i]->image.get() == si[1].image) {
-                ids[1] = i;
+        for (int i = 0; i < 2; ++i) {
+            if (const auto loc = gerbv_selection_locate(m_project, si[i])) {
+                ids[i] = loc->layerIndex;
             }
         }
     }
@@ -1603,19 +1603,18 @@ void MainWindow::alignLayers(int secondToFirst)
     const gerbv_selection_item_t item[2] = {
         selection_get_item_by_index(&sel, 0),
         selection_get_item_by_index(&sel, 1)};
-    gerbv_fileinfo_t *fi[2] = {
-        gerbv_get_fileinfo_for_image(
-            item[0].image, &m_project),
-        gerbv_get_fileinfo_for_image(
-            item[1].image, &m_project)};
-    if (!fi[0] || !fi[1] || fi[0] == fi[1]) {
+    std::optional<gerbv_selection_item_location> loc[2] = {
+        gerbv_selection_locate(m_project, item[0]),
+        gerbv_selection_locate(m_project, item[1])};
+    if (!loc[0] || !loc[1] || loc[0]->file == loc[1]->file) {
         return;
     }
+    gerbv_fileinfo_t *fi[2] = {loc[0]->file, loc[1]->file};
 
     double x[2] = {0, 0};
     double y[2] = {0, 0};
     for (int i = 0; i < 2; ++i) {
-        gerbv_net_t *net = item[i].net;
+        gerbv_net_t *net = loc[i]->net;
         switch (net->aperture_state) {
         case GERBV_APERTURE_STATE_FLASH:
             x[i] = net->stop_x;
@@ -1644,9 +1643,7 @@ void MainWindow::alignLayers(int secondToFirst)
             GERB_COMPILE_ERROR("Can't align by this type of object");
             return;
         }
-        gerbv_transform_coord_for_image(x + i, y + i,
-                                        item[i].image,
-                                        &m_project);
+        gerbv_transform_coord(x + i, y + i, &loc[i]->file->transform);
     }
 
     if (secondToFirst) {
@@ -1767,18 +1764,22 @@ void MainWindow::showObjectProperties()
     for (unsigned int i = 0; i < selection_length(&sel); ++i) {
         const gerbv_selection_item_t item =
             selection_get_item_by_index(&sel, i);
-        const auto *net = item.net;
+        const std::optional<gerbv_selection_item_location> loc =
+            gerbv_selection_locate(m_project, item);
+        if (!loc) {
+            /* Stale item (e.g. the layer was reloaded with fewer nets):
+               self-heals — just ignore it. */
+            continue;
+        }
         const bool spaced =
-            net->interpolation == GERBV_INTERPOLATION_PAREA_START
-            || net->aperture_state == GERBV_APERTURE_STATE_ON
-            || net->aperture_state == GERBV_APERTURE_STATE_FLASH;
+            loc->net->interpolation == GERBV_INTERPOLATION_PAREA_START
+            || loc->net->aperture_state == GERBV_APERTURE_STATE_ON
+            || loc->net->aperture_state == GERBV_APERTURE_STATE_FLASH;
         if (i != 0 && spaced) {
             m_messages->appendMessage(GERBV_LOG_MESSAGE, QString());
         }
-        const QStringList lines =
-            m_objectReport.build(*item.net,
-                                 *item.image,
-                                 m_project, m_unit);
+        const QStringList lines = m_objectReport.build(*loc, m_project,
+                                                       m_unit);
         for (const QString &line : lines) {
             m_messages->appendMessage(GERBV_LOG_MESSAGE, line);
         }
