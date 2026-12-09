@@ -31,7 +31,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include <charconv>
 #include <string_view>
 
 #include "gerber.h"
@@ -129,49 +128,20 @@ pick_and_place_reset_bounding_box (gerbv_net_t *net) {
 	net->boundingBox.top = HUGE_VAL;
 }
 
-/* Whitespace as recognized by scanf's %s and %d conversions (C locale). */
-constexpr std::string_view pnp_whitespace = " \t\n\v\f\r";
-
 /* Parses a string representing float number with a unit.
  * Default unit can be specified with def_unit. */
 static double
 pick_and_place_get_float_unit(const char *str, const char *def_unit)
 {
     double x = 0.0;
-    std::string_view unit;
+    char unit_str[41] = {0,};
+    const char *unit = unit_str;
 
-    /* float, optional space, optional unit mm,cm,in,mil
-     * (was: sscanf %lf %40s into x and unit_str, return value ignored) */
-    std::string_view s(str);
-    const size_t num_start = s.find_first_not_of(pnp_whitespace);
-    s = (num_start == std::string_view::npos) ? std::string_view{} : s.substr(num_start);
-    /* %lf accepts a leading '+' which from_chars does not */
-    if (s.starts_with('+')) {
-        s.remove_prefix(1);
-    }
-    double parsed = 0.0;
-    const auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), parsed);
-    if (ec == std::errc{} || ec == std::errc::result_out_of_range) {
-        x = parsed;
-        /* %40s: first non-whitespace run after the number, at most 40 chars */
-        std::string_view token(ptr, s.data() + s.size() - ptr);
-        const size_t tok_start = token.find_first_not_of(pnp_whitespace);
-        if (tok_start != std::string_view::npos) {
-            token = token.substr(tok_start);
-            const size_t tok_end = token.find_first_of(pnp_whitespace);
-            if (tok_end != std::string_view::npos) {
-                token.remove_suffix(token.size() - tok_end);
-            }
-            if (token.size() > 40) {
-                token.remove_suffix(token.size() - 40);
-            }
-            unit = token;
-        }
-    }
+    /* float, optional space, optional unit mm,cm,in,mil */
+    sscanf(str, "%lf %40s", &x, unit_str);
 
-    if (unit.empty()) {
-        unit = def_unit;
-    }
+    if (unit_str[0] == '\0')
+	unit = def_unit;
     const std::string_view u(unit);
 
     /* NOTE: in order of comparability,
@@ -249,59 +219,6 @@ pick_and_place_screen_for_delimiter(char *str, int n)
 } /* pick_and_place_screen_for_delimiter */
 
 
-/* Parses a decimal number the way scanf's "%lf" does: skips leading
- * whitespace, accepts a leading '+' and out-of-range values (stored as
- * infinities).  Returns false on matching failure, leaving *out untouched. */
-static bool
-pnp_parse_double(const char *str, double &out)
-{
-    std::string_view s(str);
-    const size_t start = s.find_first_not_of(pnp_whitespace);
-    s = (start == std::string_view::npos) ? std::string_view{} : s.substr(start);
-    if (s.starts_with('+')) {
-        s.remove_prefix(1);
-    }
-    double parsed;
-    const auto res = std::from_chars(s.data(), s.data() + s.size(), parsed);
-    if (res.ec != std::errc{} && res.ec != std::errc::result_out_of_range) {
-        return false;
-    }
-    out = parsed;
-    return true;
-}
-
-/* One scanf "%02d" conversion: skips whitespace, then an optional sign and
- * up to two digits (the sign counts towards the width).  Returns a pointer
- * past the conversion, or nullptr on matching failure. */
-static const char *
-pnp_scan_width2(const char *s, int &value)
-{
-    while (pnp_whitespace.find(*s) != std::string_view::npos) {
-        ++s;
-    }
-    const char *const start = s;
-    int sign = 1;
-    if (*s == '+' || *s == '-') {
-        if (*s == '-') {
-            sign = -1;
-        }
-        ++s;
-    }
-    int v = 0;
-    int ndigits = 0;
-    while (s - start < 2 && *s >= '0' && *s <= '9') {
-        v = v * 10 + (*s - '0');
-        ++s;
-        ++ndigits;
-    }
-    if (ndigits == 0) {
-        return nullptr;
-    }
-    value = sign * v;
-    return s;
-}
-
-
 /**Parses the PNP data.
    two lists are filled with the row data.\n One for the scrollable list in the search and select parts interface, the other one a mere two columned list, which drives the autocompletion when entering a search.\n
    It also tries to determine the shape of a part and sets  pnp_state->shape accordingly which will be used when drawing the selections as an overlay on screen.
@@ -351,22 +268,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	}
     const std::string_view b(buf);
 	if (b.starts_with(def_unit_prefix)) {
-	    /* was: sscanf %40s of buf + prefix_len into def_unit - the trailing
-	     * literal '.' can never match because %40s consumes dots as part
-	     * of the token; effectively def_unit becomes the first
-	     * non-whitespace token of buf + prefix_len, at most 40 chars.
-	     * No token leaves def_unit untouched, as on sscanf failure. */
-	    std::string_view du_rest(buf + prefix_len);
-	    const size_t du_start = du_rest.find_first_not_of(pnp_whitespace);
-	    if (du_start != std::string_view::npos) {
-		du_rest = du_rest.substr(du_start);
-		const size_t du_end = du_rest.find_first_of(pnp_whitespace);
-		if (du_end != std::string_view::npos) {
-			du_rest.remove_suffix(du_rest.size() - du_end);
-		}
-		const size_t du_n = du_rest.copy(def_unit, 40);
-		def_unit[du_n] = '\0';
-	    }
+	    sscanf(buf + prefix_len, "%40s.", def_unit);
 	}
 	if (len <= 11)  {  //lets check a minimum length of 11
 	    continue;
@@ -427,9 +329,11 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	    /* This line causes segfault if we accidently starts parsing 
 	     * a gerber file. It is crap crap crap */
 	    if (row[9]) {
+		int const rc = sscanf(row[9], "%lf", &pnpPartData.rotation); // no units, always deg
+
 		/* CVE-2021-40403
 		 */
-		if ( ! pnp_parse_double(row[9], pnpPartData.rotation)) { // no units, always deg
+		if (1 != rc) {
 			return std::vector<PnpPartData>();
 		}
 	    }
@@ -455,7 +359,8 @@ pick_and_place_parse_file(gerb_file_t *fd)
 
 	    /* CVE-2021-40403
 	     */
-	    if ( ! pnp_parse_double(row[5], pnpPartData.rotation)) { // no units, always deg
+	    int const rc = sscanf(row[5], "%lf", &pnpPartData.rotation); // no units, always deg
+	    if (1 != rc) {
 		return std::vector<PnpPartData>();
 	    }
 	} else {
@@ -467,13 +372,7 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	 * now, try and figure out the actual footprint shape to draw, or just
 	 * guess something reasonable
 	 */
-	/* was: sscanf %02d%02d of the footprint into i_length and i_width,
-	 * used as: result == 2 */
-	const char *fp_end = pnp_scan_width2(pnpPartData.footprint.c_str(), i_length);
-	if (fp_end != nullptr) {
-	    fp_end = pnp_scan_width2(fp_end, i_width);
-	}
-	if (fp_end != nullptr) {
+	if(sscanf(pnpPartData.footprint.c_str(), "%02d%02d", &i_length, &i_width) == 2) {
 	    // parse footprints like 0805 or 1206
 	    pnpPartData.length = 0.01 * i_length;
 	    pnpPartData.width = 0.01 * i_width;
