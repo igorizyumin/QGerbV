@@ -326,12 +326,16 @@ int main(int argc, char *argv[])
     }
 
     if (parser.isSet(toolsOption)) {
-        if (gerbv_process_tools_file(
-                parser.value(toolsOption).toUtf8().constData())
-            != 0) {
-            std::println(std::cerr, "Cannot load tool file \"{}\"",
+        std::optional<ToolTable> toolTable = gerbv_process_tools_file(
+                parser.value(toolsOption).toUtf8().constData());
+        if (toolTable) {
+            project->tool_table = std::move(*toolTable);
+        } else {
+            /* A broken or missing tool file is not fatal: keep going without
+               it (drill files fall back to synthetic tool sizes). */
+            std::println(std::cerr, "Cannot load tool file \"{}\"; "
+                         "continuing without it",
                          qUtf8Printable(parser.value(toolsOption)));
-            return 1;
         }
     }
 

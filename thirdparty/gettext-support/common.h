@@ -40,6 +40,7 @@
 
 #include "locale.h"
 #include "gettext.h"
+#include <string>
 #define _(str) gettext(str)
 #ifdef ENABLE_NLS
 # ifdef gettext_noop
@@ -50,6 +51,31 @@
 #else
 # define N_(str) (str)
 #endif
+
+/*! RAII guard that pins LC_NUMERIC to the C locale for the lifetime of the
+    guard and restores the caller's locale on destruction.
+
+    The Gerber/Excellon/pick-and-place parsers read coordinates with sscanf
+    and strtod, which assume a decimal point; many locales redefine "." as
+    "," (bug #1963618).  Parse entry points hold this guard so that the
+    process locale is not left mutated for the host application. */
+struct CLocaleGuard {
+    CLocaleGuard()
+    {
+        if (const char *name = setlocale(LC_NUMERIC, nullptr); name != nullptr)
+            saved = name;
+        setlocale(LC_NUMERIC, "C");
+    }
+    ~CLocaleGuard()
+    {
+        if (!saved.empty())
+            setlocale(LC_NUMERIC, saved.c_str());
+    }
+    CLocaleGuard(const CLocaleGuard &) = delete;
+    CLocaleGuard &operator=(const CLocaleGuard &) = delete;
+
+    std::string saved;
+};
 
 #endif /* __COMMON_H__ */
 

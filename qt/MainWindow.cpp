@@ -322,8 +322,9 @@ QString MainWindow::statusHintForTool(BoardView::Tool tool)
         return QObject::tr("Click and drag to zoom in. Shift+click to zoom "
                            "out.");
     case BoardView::Tool::Measure:
-        return QObject::tr("Click and drag to measure a distance or select "
-                           "two apertures.");
+        return QObject::tr("Click and drag to measure the distance between "
+                           "two points. Press Escape to clear the "
+                           "measurement.");
     }
     return QString();
 }

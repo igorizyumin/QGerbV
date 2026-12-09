@@ -244,9 +244,11 @@ pick_and_place_parse_file(gerb_file_t *fd)
     
     /*
      * many locales redefine "." as "," and so on, so sscanf has problems when
-     * reading Pick and Place files using %f format 
+     * reading Pick and Place files using %f format.
+     * The guard restores the caller's LC_NUMERIC on return, so parsing
+     * does not leave process-wide locale state mutated for the host.
      */
-    setlocale(LC_NUMERIC, "C" );
+    const CLocaleGuard cLocaleGuard;
 
     while ( fd->fgets(buf, MAXL) != nullptr ) {
 	int len = strlen(buf)-1;

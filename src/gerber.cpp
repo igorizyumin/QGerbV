@@ -748,10 +748,12 @@ parse_gerb(gerb_file_t &fd, const char *directoryPath)
     bool foundEOF = false;
     
     /* added by t.motylewski@bfad.de
-     * many locales redefine "." as "," and so on, 
+     * many locales redefine "." as "," and so on,
      * so sscanf and strtod has problems when
-     * reading files using %f format */
-    setlocale(LC_NUMERIC, "C" );
+     * reading files using %f format.
+     * The guard restores the caller's LC_NUMERIC on return, so parsing
+     * does not leave process-wide locale state mutated for the host. */
+    const CLocaleGuard cLocaleGuard;
 
     /* 
      * Create new state.  This is used locally to keep track

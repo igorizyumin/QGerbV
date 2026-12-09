@@ -154,7 +154,8 @@ static drill_g_code_t drill_parse_G_code(gerb_file_t *fd,
 static drill_m_code_t drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
 				gerbv_image_t *image, unsigned int file_line);
 static int drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
-				gerbv_image_t *image, unsigned int file_line);
+				gerbv_image_t *image, unsigned int file_line,
+				const ToolTable *toolTable);
 static int drill_parse_header_is_metric(gerb_file_t *fd, drill_state_t *state,
 				gerbv_image_t *image, unsigned int file_line);
 static int drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *state,
@@ -639,7 +640,8 @@ drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
 
 /* -------------------------------------------------------------- */
 std::unique_ptr<gerbv_image_t>
-parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list, int reload)
+parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list, int reload,
+		const ToolTable *toolTable)
 {
     drill_state_t *state = nullptr;
     gerbv_net_t *curr_net = nullptr;
@@ -650,12 +652,14 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
     std::string tmps;
     unsigned int file_line = 1;
 
-    /* 
-     * many locales redefine "." as "," and so on, so sscanf and strtod 
+    /*
+     * many locales redefine "." as "," and so on, so sscanf and strtod
      * has problems when reading files using %f format.
      * Fixes bug #1963618 reported by Lorenzo Marcantonio.
+     * The guard restores the caller's LC_NUMERIC on return, so parsing
+     * does not leave process-wide locale state mutated for the host.
      */
-    setlocale(LC_NUMERIC, "C" );
+    const CLocaleGuard cLocaleGuard;
 
     /* Create new image for this layer */
     DPRINTF("In parse_drillfile, about to create image for this layer");
@@ -1334,7 +1338,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 	    eat_line(&fd);
 	    break;
 	case 'T':
-	    drill_parse_T_code(&fd, state, image.get(), file_line);
+	    drill_parse_T_code(&fd, state, image.get(), file_line, toolTable);
 	    state->route_mode = DRILL_G_DRILL;
 	    state->tool_down = false;
 	    state->delta_cp_x = 0;
@@ -1679,7 +1683,8 @@ drill_file_p(gerb_file_t *fd, bool *returnFoundBinary)
    Returns tool number on success, -1 on error */
 static int
 drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
-			gerbv_image_t *image, unsigned int file_line)
+			gerbv_image_t *image, unsigned int file_line,
+			const ToolTable *toolTable)
 {
     int tool_num;
     bool done = false;
@@ -1878,8 +1883,9 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
 	image->aperture[tool_num] = std::make_unique<gerbv_aperture_t>(); apert = image->aperture[tool_num].get();
 
-        /* See if we have the tool table */
-        dia = gerbv_get_tool_diameter(tool_num);
+        /* See if the tool table (when one is available) defines this tool;
+           a missing or unloaded table yields 0, like the old global reader */
+        dia = (toolTable != nullptr) ? toolTable->get_diameter(tool_num) : 0;
         if (dia <= 0) {
             /*
              * There is no tool. So go out and make some.

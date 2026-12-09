@@ -840,6 +840,29 @@ any number of layers, while keeping track of other basic paramters needed for re
 struct gerbv_render_info;
 using gerbv_render_info_t = gerbv_render_info;
 
+/*! Table of drill tool diameters, loaded from a tool file (the --tools
+    file).  Owned by the project and passed to the drill parser; nothing is
+    kept in process-wide state. */
+struct ToolTable {
+  static constexpr int kMinToolNumber = 1; /*!< T01 */
+  static constexpr int kMaxToolNumber = 99; /*!< T99 */
+
+  bool loaded = false; /*!< true once a tool file has been parsed successfully */
+  std::array<double, kMaxToolNumber + 1> diameters{}; /*!< diameters in inches, indexed by tool number */
+
+  /*! Diameter of tool `toolNumber` in inches.  Mirrors the historical
+      global-table reader: returns 0 when no table is loaded or the tool
+      number is outside [kMinToolNumber, kMaxToolNumber]. */
+  double get_diameter(int toolNumber) const
+  {
+    if (!loaded)
+      return 0;
+    if (toolNumber < kMinToolNumber || toolNumber > kMaxToolNumber)
+      return 0;
+    return diameters[toolNumber];
+  }
+};
+
 struct gerbv_project {
   gerbv_color_t background; /*!< the background color used for rendering */
   /* Invariant: size() >= last_loaded + 1; slots [0, last_loaded] are
@@ -855,6 +878,8 @@ struct gerbv_project {
   std::string execname;    /*!< the path plus executible name for Gerbv */
   std::string project;     /*!< the default name for the private project file */
   bool use_cairo_svg; /*!< true to use Cairo's SVG surface instead of the optimized writer */
+  ToolTable tool_table; /*!< drill tool diameter table loaded from the --tools file */
+  int defaultColorIndex = 0; /*!< cycles defaultColors/defaultTransformations as layers are added */
   void open_layer_from_filename(std::string_view filename);
   void open_layer_from_filename_with_color(std::string_view filename, uint16_t red,
 		uint16_t green, uint16_t blue, uint16_t alpha);
@@ -945,11 +970,11 @@ gerbv_render_cairo_set_scale_and_translation(cairo_t *cr, const gerbv_render_inf
 void
 gerbv_render_layer_to_cairo_target_without_transforming(cairo_t *cr, const gerbv_fileinfo_t &fileInfo, int layerIndex, const gerbv_render_info_t &renderInfo, bool pixelOutput );
 
-double
-gerbv_get_tool_diameter(int toolNumber
-);
-
-int
+/*! Parse a tool table file (the file given to --tools).  Returns the parsed
+    table, or an empty optional if the file cannot be read or contains a
+    duplicate tool definition; the error is logged and the caller decides
+    what to do (e.g. continue without a tool table). */
+std::optional<ToolTable>
 gerbv_process_tools_file(const char *toolFileName
 );
 

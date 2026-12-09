@@ -33,12 +33,16 @@
 
 #include <span>
 #include "gerb_image.h"
+#include "gerbv.h"
 
 constexpr int TOOL_MIN = 1;  /* T00 code is reserved for unload tool command */
 constexpr int TOOL_MAX = 9999;
 
+/*! Parse an Excellon drill file.  `toolTable`, when non-null, supplies drill
+    tool diameters for tool numbers not defined inside the file itself. */
 std::unique_ptr<gerbv_image_t> parse_drillfile(gerb_file_t &fd,
-				std::span<const gerbv_HID_Attribute> attr_list, int reload);
+				std::span<const gerbv_HID_Attribute> attr_list, int reload,
+				const ToolTable *toolTable);
 bool drill_file_p(gerb_file_t *fd, bool *returnFoundBinary);
 
 /* NOTE: keep drill_g_code_t in actual G code order. */

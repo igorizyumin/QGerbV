@@ -153,10 +153,8 @@ const char *gerbv_interpolation_name(gerbv_interpolation_t interp)
 #define NUMBER_OF_DEFAULT_COLORS 18
 #define NUMBER_OF_DEFAULT_TRANSFORMATIONS 20
 
-static int defaultColorIndex = 0;
-
 /* ------------------------------------------------------------------ */
-static gerbv_layer_color defaultColors[NUMBER_OF_DEFAULT_COLORS] = {
+static constexpr gerbv_layer_color defaultColors[NUMBER_OF_DEFAULT_COLORS] = {
 	{115,115,222,177},
 	{255,127,115,177},
 	{193,0,224,177},
@@ -178,7 +176,7 @@ static gerbv_layer_color defaultColors[NUMBER_OF_DEFAULT_COLORS] = {
 };
 
 /* ------------------------------------------------------------------ */
-static gerbv_user_transformation_t defaultTransformations[NUMBER_OF_DEFAULT_TRANSFORMATIONS] = {
+static constexpr gerbv_user_transformation_t defaultTransformations[NUMBER_OF_DEFAULT_TRANSFORMATIONS] = {
 	{0,0,1,1,0,false,false,false},
 	{0,0,1,1,0,false,false,false},
 	{0,0,1,1,0,false,false,false},
@@ -439,22 +437,22 @@ gerbv_project::add_parsed_image(std::unique_ptr<gerbv_image_t> parsed_image,
     gerbvProject->file[idx]->name = baseName;
     
     
-    r = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].red*257;
-    g = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].green*257;
-    b = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].blue*257;
+    r = defaultColors[gerbvProject->defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].red*257;
+    g = defaultColors[gerbvProject->defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].green*257;
+    b = defaultColors[gerbvProject->defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].blue*257;
 
     gerbv_color_t colorTemplate = {static_cast<uint16_t>(r),
 				   static_cast<uint16_t>(g),
 				   static_cast<uint16_t>(b)};
     gerbvProject->file[idx]->color = colorTemplate;
-    gerbvProject->file[idx]->alpha = defaultColors[defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].alpha*257;
+    gerbvProject->file[idx]->alpha = defaultColors[gerbvProject->defaultColorIndex % NUMBER_OF_DEFAULT_COLORS].alpha*257;
     gerbvProject->file[idx]->isVisible = true;
-    gerbvProject->file[idx]->transform = defaultTransformations[defaultColorIndex % NUMBER_OF_DEFAULT_TRANSFORMATIONS];
+    gerbvProject->file[idx]->transform = defaultTransformations[gerbvProject->defaultColorIndex % NUMBER_OF_DEFAULT_TRANSFORMATIONS];
     /* update the number of files if we need to */
     if (gerbvProject->last_loaded <= idx) {
 	gerbvProject->last_loaded = idx;
     }
-    defaultColorIndex++;
+    gerbvProject->defaultColorIndex++;
     return 1;
 }
 
@@ -518,7 +516,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
     } else if(drill_file_p(fd.get(), &foundBinary)) {
 	DPRINTF("Found drill file");
 	if (!foundBinary || forceLoadFile)
-	    parsed_image = parse_drillfile(*fd, attr_list, reload);
+	    parsed_image = parse_drillfile(*fd, attr_list, reload, &gerbvProject->tool_table);
 	
     } else if (pick_and_place_check_file_type(fd.get(), &foundBinary)) {
 	DPRINTF("Found pick-n-place file");
@@ -631,7 +629,8 @@ gerbv_create_excellon_image_from_filename (std::string_view filename)
                 filenameStr.c_str(), strerror(errno));
         return nullptr;
     }
-    return parse_drillfile(*fd, {}, 0);
+    /* No project context here, so no tool table is available to the parser. */
+    return parse_drillfile(*fd, {}, 0, nullptr);
 } /* gerbv_create_excellon_image_from_filename */
 
 std::unique_ptr<gerbv_image_t>

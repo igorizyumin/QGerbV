@@ -26,7 +26,6 @@
 
 #include <ctype.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include <fstream>
 #include <string>
@@ -35,39 +34,34 @@
 #include "common.h"
 #include "gerbv.h"
 
-#define MIN_TOOL_NUMBER         1       /* T01 */
-#define MAX_TOOL_NUMBER         99      /* T99 */
-
-static int have_tools_file = 0;
-static double tools[1+MAX_TOOL_NUMBER];
-
-static void 
-ProcessToolLine(const char *cp, const char *file_name, long int file_line)
+static bool
+ProcessToolLine(const char *cp, const char *file_name, long int file_line,
+		ToolTable &table)
 {
     const char *cp0 = cp;
     int toolNumber;
     double toolDia;
     
     if (cp == nullptr)
-        return;
+        return true;
     
     /* Skip leading spaces if there are some */
     while (isspace(static_cast<int>(*cp))) {
         if (*(++cp) == '\0')
-            return;
+            return true;
     }
     
     if (*cp != 'T') {
         GERB_COMPILE_WARNING(_("Ignored strange tool \"%s\" "
 				"at line %ld in file \"%s\""),
 			cp0, file_line, file_name);
-        return;
+        return true;
     }
     if ((!isdigit(static_cast<int>(cp[1]))) || (!isdigit(static_cast<int>(cp[2])))) {
         GERB_COMPILE_WARNING(_("No tool number in \"%s\" "
 				"at line %ld in file \"%s\""),
 			cp0, file_line, file_name);
-        return;
+        return true;
     }
     do {
         char tnb[3];
@@ -75,11 +69,11 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
         tnb[1] = cp[2];
         tnb[2] = '\0';
         toolNumber = atoi(tnb);
-        if ((toolNumber < MIN_TOOL_NUMBER) || (toolNumber > MAX_TOOL_NUMBER)) {
+        if ((toolNumber < ToolTable::kMinToolNumber) || (toolNumber > ToolTable::kMaxToolNumber)) {
             GERB_COMPILE_WARNING(_("Can't parse tool number in \"%s\" "
 				    "at line %ld in file \"%s\""),
 			    cp0, file_line, file_name);
-            return;
+            return true;
         }
     } while (0);
     
@@ -88,7 +82,7 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
     /* Skip following spaces if there are some */
     while (isspace(static_cast<int>(*cp))) {
         if (*(++cp) == '\0')
-            return;
+            return true;
     }
 
     /* The rest of the line is supposed to be the tool diameter in inches. */
@@ -98,7 +92,7 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
         GERB_COMPILE_ERROR(_("Tool T%02d diameter is impossible "
 				"at line %ld in file \"%s\""),
 			toolNumber, file_line, file_name);
-        return;
+        return true;
     }
     if (toolDia < 0.001) {
         GERB_COMPILE_WARNING(_("Tool T%02d diameter is very small "
@@ -106,35 +100,34 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line)
 			toolNumber, file_line, file_name);
     }
     
-    if (tools[toolNumber] != 0) {
+    if (table.diameters[toolNumber] != 0) {
         GERB_COMPILE_ERROR(_("Tool T%02d is already defined, occurred "
 				"at line %ld in file \"%s\""),
 			toolNumber, file_line, file_name);
-        GERB_FATAL_ERROR(_("Exiting because this is a HOLD error "
-				"at any board house."));
-        exit(1);
-        return;
+        GERB_FATAL_ERROR(_("Tool table rejected: a duplicate tool definition is "
+				"a HOLD error at any board house."));
+        return false;
     }
     
-    tools[toolNumber] = toolDia;
+    table.diameters[toolNumber] = toolDia;
+
+    return true;
 } /* ProcessToolLine */
 
 
-int 
+std::optional<ToolTable>
 gerbv_process_tools_file(const char *tf)
 {
+    ToolTable table;
     long int file_line = 0;
 
-    have_tools_file = 0;
-    memset(tools, 0, sizeof(tools));
-
     if (tf == nullptr)
-        return 0;
+        return std::nullopt;
 
     std::ifstream f(tf);
     if (!f) {
         GERB_COMPILE_ERROR(_("Failed to open \"%s\" for reading"), tf);
-        return 0;
+        return std::nullopt;
     }
     std::string line;
     while (std::getline(f, line)) {
@@ -147,19 +140,9 @@ gerbv_process_tools_file(const char *tf)
         std::string t = line.substr(0, 78);
         if (!f.eof() && line.size() <= 77)
             t += '\n';
-        ProcessToolLine(t.c_str(), tf, file_line);
+        if (!ProcessToolLine(t.c_str(), tf, file_line, table))
+            return std::nullopt;
     }
-    have_tools_file = 1;
-    return 1;
+    table.loaded = true;
+    return table;
 } /* gerbv_process_tools_file */
-
-
-double 
-gerbv_get_tool_diameter(int toolNumber)
-{
-    if (!have_tools_file)
-        return 0;
-    if ((toolNumber < MIN_TOOL_NUMBER) || (toolNumber > MAX_TOOL_NUMBER))
-        return 0;
-    return tools[toolNumber];
-} /* gerbv_get_tool_diameter */
