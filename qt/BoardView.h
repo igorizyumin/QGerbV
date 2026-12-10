@@ -49,8 +49,13 @@ public:
 
     /// Drop the selection entries on the layer at @a index and shift the
     /// entries on later layers down — call right before
-    /// gerbv_project::unload_layer(index).
+    /// gerbv_project::unload_layer(index).  Emits selectionChanged().
     void removeSelectionOfLayer(int index);
+
+    /// Remap every selection entry through the slot rotation that moves the
+    /// layer at @a from to @a to — the selection-side mirror of
+    /// gerbv_project::change_layer_order().  Emits selectionChanged().
+    void remapSelectionLayers(int from, int to);
 
     /// Selection state (read by menus; mutated by the view's interactions).
     [[nodiscard]] gerbv_selection_info_t &selection() { return m_selection; }

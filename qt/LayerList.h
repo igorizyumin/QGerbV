@@ -6,7 +6,8 @@
 
 /** \file LayerList.h
     \brief The layer list widget: visibility toggle, color swatch and name
-    columns; drag-reorderable; single selection = active layer.
+   columns; drag-reorderable; extended selection groups the layer
+   operations (the current index remains the active layer).
     Replaces the GtkTreeView built in interface.c:1615-1680. */
 
 #ifndef LAYERLIST_H
@@ -50,6 +51,9 @@ public:
     /// Rebuild the model from the project (safe to call any time).
     void reload();
 
+    /// The selected rows, ascending — the group the layer operations act on.
+    [[nodiscard]] QList<int> selectedRows() const;
+
     [[nodiscard]] int activeRow() const;
 
     /// Persist the current column widths; called from MainWindow::storeSettings.
@@ -89,6 +93,10 @@ private:
     /// Row index to re-select after the view's post-drop row removal.
     int m_pendingSelect = -1;
     LayerListModel *m_listModel = nullptr;
+    /// Fileinfo behind each model row, rebuilt with the model — the row →
+    /// layer mapping used to capture the selection before a rebuild (the
+    /// project order may already have changed when reload() runs).
+    QList<gerbv_fileinfo_t *> m_rowFiles;
 };
 
 #endif // LAYERLIST_H

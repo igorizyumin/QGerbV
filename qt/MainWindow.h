@@ -93,6 +93,7 @@ private slots:
     void editFileFormat();
     void layerColorRequested(int index);
     void layerContextMenu(int index, const QPoint &globalPos);
+    void setSelectedLayersVisible(bool visible);
     void activeLayerChanged(int index);
     void unitComboChanged(int index);
     void renderComboChanged(int index);
@@ -122,6 +123,9 @@ private:
     void exportMergedGeometry(gerbvExport::Type type,
                               const QString &filename);
     int activeLayer() const;
+    /// The selected (or, failing that, the active) layer rows, valid ones
+    /// ascending — the group the layer operations act on.
+    QList<int> selectedLayerRows() const;
     void setStatusRight(const QString &text);
     bool confirmDeleteObjects();
     void updateStatusCoords();
@@ -165,6 +169,10 @@ private:
     QMenu *m_alignMenu = nullptr;
     QAction *m_alignAction1 = nullptr;
     QAction *m_alignAction2 = nullptr;
+    QAction *m_changeColorAction = nullptr;
+    QAction *m_editFormatAction = nullptr;
+    QAction *m_showSelectedAction = nullptr;
+    QAction *m_hideSelectedAction = nullptr;
 
     QSize m_initialSize;
     DisplayUnit m_unit = DisplayUnit::Mils;

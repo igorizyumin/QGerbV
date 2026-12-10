@@ -52,12 +52,14 @@
 #include <QPrinter>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QSet>
 #include <QSettings>
 #include <QStatusBar>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <ctime>
 #include <functional>
 using enum gerbv_layertype_t;
@@ -200,9 +202,13 @@ MainWindow::MainWindow(gerbv_project_t &project,
             });
     connect(m_layerList, &LayerList::layersReordered, this,
             [this](int from, int to) {
-                selection_rotate_layers(m_view->selection(), from, to);
+                m_view->remapSelectionLayers(from, to);
                 m_view->refresh();
             });
+    // The layer menu's grayout follows the layer-list selection size.
+    connect(m_layerList->selectionModel(),
+            &QItemSelectionModel::selectionChanged, this,
+            [this] { updateLayerDependentState(); });
 
     restoreSettings();
     applyProjectRenderType();
@@ -593,7 +599,7 @@ void MainWindow::createMenus()
         return item;
     };
     addLayerAction(tr("Toggle &visibility"),
-                   tr("Toggles the visibility of the active layer"),
+                   tr("Toggles the visibility of the selected layer(s)"),
                    [this] { toggleLayerVisibility(-1); });
     addLayerAction(tr("All o&n"), tr("Turn on visibility of all layers"),
                    [this] { toggleLayerVisibility(-2); },
@@ -602,28 +608,39 @@ void MainWindow::createMenus()
                    [this] { toggleLayerVisibility(-3); },
                    QKeySequence(Qt::Key_Slash));
     addLayerAction(tr("&Invert color"),
-                   tr("Invert the display polarity of the active layer"),
+                   tr("Invert the display polarity of the selected layer(s)"),
                    [this] { invertLayerColor(); });
-    addLayerAction(tr("&Change color"),
+    m_changeColorAction = addLayerAction(tr("&Change color"),
                    tr("Change the display color of the active layer"),
                    [this] { changeLayerColor(); },
                    QKeySequence(Qt::Key_F6));
+    m_showSelectedAction = addLayerAction(tr("Show sel&ected"),
+                   tr("Turn on visibility of all selected layers"),
+                   [this] { setSelectedLayersVisible(true); });
+    m_hideSelectedAction = addLayerAction(tr("&Hide selected"),
+                   tr("Turn off visibility of all selected layers"),
+                   [this] { setSelectedLayersVisible(false); });
+    // Group-only items: visible only while more than one layer is selected.
+    m_showSelectedAction->setVisible(false);
+    m_hideSelectedAction->setVisible(false);
     m_layerMenu->addSeparator();
     addLayerAction(tr("&Reload layer"),
-                   tr("Reload the active layer from disk"),
+                   tr("Reload the selected layer(s) from disk"),
                    [this] { reloadLayer(); });
-    addLayerAction(tr("Edit file &format"),
+    m_editFormatAction = addLayerAction(tr("Edit file &format"),
                    tr("View and edit the numerical format used to parse the "
                       "active layer"),
                    [this] { editFileFormat(); });
     m_layerMenu->addSeparator();
-    addLayerAction(tr("Move u&p"), tr("Move the active layer one step up"),
+    addLayerAction(tr("Move u&p"),
+                   tr("Move the selected layer(s) one step up"),
                    [this] { moveLayerUp(); },
                    QKeySequence(QStringLiteral("Ctrl+Up")));
-    addLayerAction(tr("Move dow&n"), tr("Move the active layer one step down"),
+    addLayerAction(tr("Move dow&n"),
+                   tr("Move the selected layer(s) one step down"),
                    [this] { moveLayerDown(); },
                    QKeySequence(QStringLiteral("Ctrl+Down")));
-    addLayerAction(tr("&Delete"), tr("Remove the active layer"),
+    addLayerAction(tr("&Delete"), tr("Remove the selected layer(s)"),
                    [this] { removeLayer(); },
                    QKeySequence(QStringLiteral("Ctrl+Delete")));
 
@@ -738,6 +755,13 @@ void MainWindow::updateLayerDependentState()
     for (int i = 0; i < m_layerVisibilityActions.size(); ++i) {
         m_layerVisibilityActions[i]->setEnabled(i <= m_project.last_loaded);
     }
+    // Single-layer-only operations are grayed out (not hidden) in a group
+    // menu; the group items appear only for a multi-selection.
+    const bool group = hasLayers && m_layerList->selectedRows().size() > 1;
+    m_changeColorAction->setEnabled(hasLayers && !group);
+    m_editFormatAction->setEnabled(hasLayers && !group);
+    m_showSelectedAction->setVisible(group);
+    m_hideSelectedAction->setVisible(group);
 }
 
 void MainWindow::refreshLayers()
@@ -752,6 +776,24 @@ void MainWindow::refreshLayers()
 int MainWindow::activeLayer() const
 {
     return m_layerList->activeRow();
+}
+
+QList<int> MainWindow::selectedLayerRows() const
+{
+    QList<int> rows = m_layerList->selectedRows();
+    if (rows.isEmpty()) {
+        const int active = activeLayer();
+        if (active >= 0) {
+            rows.append(active);
+        }
+    }
+    QList<int> valid;
+    for (int row : rows) {
+        if (row >= 0 && row <= m_project.last_loaded) {
+            valid.append(row);
+        }
+    }
+    return valid;
 }
 
 void MainWindow::setStatusRight(const QString &text)
@@ -1206,50 +1248,111 @@ void MainWindow::toggleLayerVisibility(int index)
             m_project.file[i]->isVisible = false;
         }
     } else {
-        const int row = index == -1 ? activeLayer() : index;
-        if (row < 0 || row > m_project.last_loaded) {
+        const QList<int> rows = index == -1 ? selectedLayerRows()
+                                            : QList<int>{index};
+        QList<int> valid;
+        for (int row : rows) {
+            if (row >= 0 && row <= m_project.last_loaded) {
+                valid.append(row);
+            }
+        }
+        if (valid.isEmpty()) {
             return;
         }
-        m_project.file[row]->isVisible = !m_project.file[row]->isVisible;
+        for (int row : valid) {
+            m_project.file[row]->isVisible = !m_project.file[row]->isVisible;
+        }
+    }
+    refreshLayers();
+}
+
+void MainWindow::setSelectedLayersVisible(bool visible)
+{
+    const QList<int> rows = selectedLayerRows();
+    if (rows.isEmpty()) {
+        return;
+    }
+    for (int row : rows) {
+        m_project.file[row]->isVisible = visible;
     }
     refreshLayers();
 }
 
 void MainWindow::moveLayerUp()
 {
-    const int index = activeLayer();
-    if (index < 0 || index >= m_project.last_loaded) {
-        return;
+    // Move the whole selection up one slot.  A row moves unless the row
+    // above it is also selected, so contiguous blocks travel together and
+    // non-contiguous rows each step one slot.  Iterating from the top down
+    // keeps already-moved rows out of the way of the rows below; the live
+    // set tracks where the selected rows ended up after each swap.
+    const QList<int> rows = selectedLayerRows();
+    QSet<int> selected(rows.begin(), rows.end());
+    bool moved = false;
+    for (int i = rows.size() - 1; i >= 0; --i) {
+        const int row = rows.at(i);
+        if (row >= m_project.last_loaded || selected.contains(row + 1)) {
+            continue;
+        }
+        m_project.change_layer_order(row, row + 1);
+        m_view->remapSelectionLayers(row, row + 1);
+        selected.remove(row);
+        selected.insert(row + 1);
+        moved = true;
     }
-    m_project.change_layer_order(index, index + 1);
-    selection_rotate_layers(m_view->selection(), index, index + 1);
-    refreshLayers();
-    m_layerList->setCurrentIndex(m_layerList->model()->index(index + 1, 0));
+    if (moved) {
+        refreshLayers();
+    }
 }
 
 void MainWindow::moveLayerDown()
 {
-    const int index = activeLayer();
-    if (index <= 0) {
-        return;
+    // Mirror of moveLayerUp(): iterate from the bottom up, each row moving
+    // down unless the row below it is also selected.
+    const QList<int> rows = selectedLayerRows();
+    QSet<int> selected(rows.begin(), rows.end());
+    bool moved = false;
+    for (int row : rows) {
+        if (row <= 0 || selected.contains(row - 1)) {
+            continue;
+        }
+        m_project.change_layer_order(row, row - 1);
+        m_view->remapSelectionLayers(row, row - 1);
+        selected.remove(row);
+        selected.insert(row - 1);
+        moved = true;
     }
-    m_project.change_layer_order(index, index - 1);
-    selection_rotate_layers(m_view->selection(), index, index - 1);
-    refreshLayers();
-    m_layerList->setCurrentIndex(m_layerList->model()->index(index - 1, 0));
+    if (moved) {
+        refreshLayers();
+    }
 }
 
 void MainWindow::removeLayer()
 {
-    const int index = activeLayer();
-    if (index < 0 || index > m_project.last_loaded) {
+    const QList<int> rows = selectedLayerRows();
+    if (rows.isEmpty()) {
         return;
     }
-    m_view->removeSelectionOfLayer(index);
-    m_project.unload_layer(index);
+    if (rows.size() > 1) {
+        const auto answer = QMessageBox::question(
+            this, tr("Delete layers?"),
+            tr("Delete the %1 selected layers?").arg(rows.size()),
+            QMessageBox::Yes | QMessageBox::No);
+        if (answer != QMessageBox::Yes) {
+            return;
+        }
+    }
+    // Delete from the top down so the remaining slots keep their indices;
+    // removeSelectionOfLayer() mirrors each erase in the object selection.
+    for (int i = rows.size() - 1; i >= 0; --i) {
+        const int row = rows.at(i);
+        m_view->removeSelectionOfLayer(row);
+        m_project.unload_layer(row);
+    }
     refreshLayers();
-    m_layerList->setCurrentIndex(
-        m_layerList->model()->index(qMax(0, index - 1), 0));
+    if (rows.size() == 1) {
+        m_layerList->setCurrentIndex(
+            m_layerList->model()->index(qMax(0, rows.at(0) - 1), 0));
+    }
 }
 
 void MainWindow::editFileFormat()
@@ -1294,13 +1397,15 @@ void MainWindow::editFileFormat()
 
 void MainWindow::invertLayerColor()
 {
-    const int index = activeLayer();
-    if (index < 0 || index > m_project.last_loaded) {
+    const QList<int> rows = selectedLayerRows();
+    if (rows.isEmpty()) {
         return;
     }
-    gerbv_user_transformation_t *transform =
-        &m_project.file[index]->transform;
-    transform->inverted = !transform->inverted;
+    for (int row : rows) {
+        gerbv_user_transformation_t *transform =
+            &m_project.file[row]->transform;
+        transform->inverted = !transform->inverted;
+    }
     refreshLayers();
 }
 
@@ -1344,11 +1449,13 @@ void MainWindow::changeBackgroundColor()
 
 void MainWindow::reloadLayer()
 {
-    const int index = activeLayer();
-    if (index < 0 || index > m_project.last_loaded) {
+    const QList<int> rows = selectedLayerRows();
+    if (rows.isEmpty()) {
         return;
     }
-    m_project.revert_file(index);
+    for (int row : rows) {
+        m_project.revert_file(row);
+    }
     refreshLayers();
 }
 

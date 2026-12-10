@@ -20,6 +20,7 @@
 #include <QMimeData>
 #include <QSettings>
 
+#include <algorithm>
 #include <cmath>
 namespace {
 
@@ -111,7 +112,7 @@ LayerList::LayerList(gerbv_project_t &project, QWidget *parent)
     setModel(m_model);
 
     header()->setSectionResizeMode(2, QHeaderView::Stretch);
-    setSelectionMode(QAbstractItemView::SingleSelection);
+    setSelectionMode(QAbstractItemView::ExtendedSelection);
     setSelectionBehavior(QAbstractItemView::SelectRows);
     setDragEnabled(true);
     setDragDropMode(QAbstractItemView::InternalMove);
@@ -162,6 +163,23 @@ LayerList::LayerList(gerbv_project_t &project, QWidget *parent)
 void LayerList::reload()
 {
     const int previous = activeRow();
+    // Remember the selection by fileinfo pointer (stable across erases and
+    // rotates) so the group survives the model rebuild below.  Map through
+    // m_rowFiles, not m_project: callers like moveLayerUp() reorder the
+    // project *before* reloading, so the old rows no longer index the
+    // project slots.
+    QList<gerbv_fileinfo_t *> selectedFiles;
+    gerbv_fileinfo_t *previousFile = nullptr;
+    const QModelIndex current = selectionModel()->currentIndex();
+    if (current.isValid() && current.row() >= 0
+        && current.row() < m_rowFiles.size()) {
+        previousFile = m_rowFiles.at(current.row());
+    }
+    for (const QModelIndex &index : selectionModel()->selectedRows()) {
+        if (index.row() >= 0 && index.row() < m_rowFiles.size()) {
+            selectedFiles.append(m_rowFiles.at(index.row()));
+        }
+    }
     m_updating = true;
     // Resetting the model wipes the header sections; block the resulting
     // sectionResized noise and re-apply the remembered widths afterwards so
@@ -182,6 +200,7 @@ void LayerList::reload()
     }
     header()->blockSignals(false);
 
+    m_rowFiles.clear();
     for (int i = 0; i <= m_project.last_loaded; ++i) {
         gerbv_fileinfo_t *file = m_project.file[i].get();
         if (!file) {
@@ -209,9 +228,44 @@ void LayerList::reload()
         }
 
         m_model->appendRow({visible, swatch, name});
+        m_rowFiles.append(file);
     }
 
     m_updating = false;
+
+    // Restore the selection by fileinfo identity: the fileinfo objects
+    // survive erases and rotates, so selected layers follow their rows
+    // across the rebuild and deleted ones drop out naturally.
+    QList<int> rows;
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        gerbv_fileinfo_t *file = m_project.file[i].get();
+        if (file && selectedFiles.contains(file)) {
+            rows.append(i);
+        }
+    }
+    if (!rows.isEmpty()) {
+        int anchor = 0;
+        if (previousFile != nullptr) {
+            for (int j = 0; j < rows.size(); ++j) {
+                if (m_project.file[rows.at(j)].get() == previousFile) {
+                    anchor = j;
+                    break;
+                }
+            }
+        }
+        selectionModel()->setCurrentIndex(
+            m_model->index(rows.at(anchor), 0),
+            QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        for (int j = 0; j < rows.size(); ++j) {
+            if (j != anchor) {
+                selectionModel()->select(
+                    m_model->index(rows.at(j), 0),
+                    QItemSelectionModel::Select | QItemSelectionModel::Rows);
+            }
+        }
+        return;
+    }
+
     const int row = previous >= 0
                           ? std::min(previous, m_model->rowCount() - 1)
                           : (m_model->rowCount() > 0 ? 0 : -1);
@@ -220,6 +274,18 @@ void LayerList::reload()
             m_model->index(row, 0),
             QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     }
+}
+
+QList<int> LayerList::selectedRows() const
+{
+    QList<int> rows;
+    const QModelIndexList indexes = selectionModel()->selectedRows();
+    rows.reserve(indexes.size());
+    for (const QModelIndex &index : indexes) {
+        rows.append(index.row());
+    }
+    std::sort(rows.begin(), rows.end());
+    return rows;
 }
 
 int LayerList::activeRow() const
@@ -247,14 +313,18 @@ void LayerList::mousePressEvent(QMouseEvent *event)
     if (event->button() == Qt::LeftButton) {
         const QModelIndex index = indexAt(event->pos());
         if (index.isValid() && index.column() == 1) {
-            setCurrentIndex(index);
+            // Color swatches open the picker directly; consuming the press
+            // blocks the row drag like the GTK app.
+            selectionModel()->setCurrentIndex(
+                index,
+                QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
             emit colorRequested(index.row());
-            return; // consumed: blocks row drag like the GTK app
-        }
-        if (index.isValid()) {
-            setCurrentIndex(index);
+            return;
         }
     }
+    // Everything else — current-index tracking plus the ExtendedSelection
+    // gestures (plain click = single, ctrl/cmd-click toggles, shift-click
+    // ranges) — is the base view's job.
     QTreeView::mousePressEvent(event);
 }
 
@@ -274,7 +344,17 @@ void LayerList::contextMenuEvent(QContextMenuEvent *event)
 {
     const QModelIndex index = indexAt(event->pos());
     if (index.isValid() && m_project.last_loaded >= 0) {
-        setCurrentIndex(index);
+        if (!selectionModel()->isSelected(index)) {
+            // Right-click on an unselected row: it becomes the only
+            // selection, so the menu is the single-layer menu.
+            selectionModel()->setCurrentIndex(
+                index,
+                QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        } else if (selectionModel()->currentIndex() != index) {
+            // Keep the group; the right-clicked row becomes the active layer.
+            selectionModel()->setCurrentIndex(
+                index, QItemSelectionModel::NoUpdate);
+        }
         emit contextMenuRequested(index.row(), event->globalPos());
         return;
     }

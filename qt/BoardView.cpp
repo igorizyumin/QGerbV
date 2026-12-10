@@ -362,8 +362,7 @@ void BoardView::clearSelection(bool silent)
     update();
     emit selectionChanged();
     if (!silent) {
-        emit statusMessage(tr("No object selected. Objects can only be "
-                              "selected in the active layer."));
+        emit statusMessage(tr("No object selected."));
     }
 }
 
@@ -398,18 +397,21 @@ void BoardView::removeSelectionOfLayer(int index)
     selection_remove_layer(m_selection, index);
     m_selectionOverlayValid = false;
     update();
+    emit selectionChanged();
+}
+
+void BoardView::remapSelectionLayers(int from, int to)
+{
+    selection_rotate_layers(m_selection, from, to);
+    m_selectionOverlayValid = false;
+    update();
+    emit selectionChanged();
 }
 
 void BoardView::findSelection(int action, bool box, const QPointF &corner1,
                               const QPointF &corner2)
 {
-    if (m_activeLayer < 0
-        || m_activeLayer > m_project.last_loaded) {
-        clearSelection();
-        return;
-    }
-    gerbv_fileinfo_t *file = m_project.file[m_activeLayer].get();
-    if (!file || !file->image || !file->isVisible) {
+    if (m_project.last_loaded < 0) {
         clearSelection();
         return;
     }
@@ -426,20 +428,33 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
     m_selection.upperRightX = corner2.x() * dpr;
     m_selection.upperRightY = corner2.y() * dpr;
 
-    // FIND mode only hit-tests; the cairo target is never painted, so a
-    // throwaway 1x1 surface is enough (the CTM still has to be set).
+    // Hit-test every rendered layer: objects on any visible layer are
+    // selectable, not just the active one.  Hidden layers are not drawn,
+    // so they stay unselectable (turn them on to select from them); their
+    // existing selection entries survive and the overlay keeps showing
+    // them per the show_invisible_selection setting.  FIND mode only
+    // hit-tests; the cairo target is never painted, so a throwaway 1x1
+    // surface is enough (the CTM still has to be set).  The drawing leaves
+    // transform and operator state on the context, so every layer gets a
+    // fresh context — exactly like the overlay loop above.
+    const double pixelWidth = 1.0
+        / std::max(m_renderInfo.scaleFactorX, m_renderInfo.scaleFactorY);
     cairo_surface_t *surface =
         cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
-    cairo_t *cr = cairo_create(surface);
-    gerbv_render_cairo_set_scale_and_translation(cr, m_renderInfo);
-    draw_image_to_cairo_target(
-        cr, file->image.get(), 1.0
-                                 / std::max(m_renderInfo.scaleFactorX,
-                                            m_renderInfo.scaleFactorY),
-        action == SELECTION_TOGGLE ? FIND_SELECTIONS_TOGGLE : FIND_SELECTIONS,
-        m_activeLayer, &m_selection, m_renderInfo, true, file->transform,
-        true);
-    cairo_destroy(cr);
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        gerbv_fileinfo_t *file = m_project.file[i].get();
+        if (!file || !file->image || !file->isVisible) {
+            continue;
+        }
+        cairo_t *cr = cairo_create(surface);
+        gerbv_render_cairo_set_scale_and_translation(cr, m_renderInfo);
+        draw_image_to_cairo_target(
+            cr, file->image.get(), pixelWidth,
+            action == SELECTION_TOGGLE ? FIND_SELECTIONS_TOGGLE
+                                       : FIND_SELECTIONS,
+            i, &m_selection, m_renderInfo, true, file->transform, true);
+        cairo_destroy(cr);
+    }
     cairo_surface_destroy(surface);
 
     rebuildSelectionOverlay();
@@ -461,8 +476,7 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
         std::println(std::cerr);
     }
     emit statusMessage(count == 0
-                           ? tr("No object selected. Objects can only be "
-                                "selected in the active layer.")
+                           ? tr("No object selected.")
                            : tr("%1 object are currently selected").arg(count));
 }
 
