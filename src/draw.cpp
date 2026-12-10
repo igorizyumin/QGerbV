@@ -156,14 +156,49 @@ draw_net_is_in_selection_buffer_remove (const draw_selection_target &target,
 	return false;
 }
 
+/** Record a hit-test result: append it to the caller's collector in
+    collection mode, or add it to the selection buffer (deduplicating, and
+    removing in toggle mode).
+  @param target	The selection target (layer/block/net indices) hit.
+  @param selectionInfo	Selection buffer (carries the optional collector).
+  @param drawMode	Current draw mode (FIND_SELECTIONS_TOGGLE removes).
+ */
+static void
+draw_record_hit (const draw_selection_target &target,
+		gerbv_selection_info_t *selectionInfo,
+		enum draw_mode drawMode)
+{
+	gerbv_selection_item_t sItem = {target.layerIndex, target.netIndex,
+					target.blockIndex};
+
+	if (selectionInfo->hitCollector != nullptr) {
+		/* Collection mode (point-click cycling): keep the draw order
+		   and record each object once, however many primitives of it
+		   the click intersects. */
+		for (const gerbv_selection_item_t &existing :
+				*selectionInfo->hitCollector) {
+			if (existing.layerIndex == sItem.layerIndex
+					&& existing.netIndex == sItem.netIndex
+					&& existing.blockIndex == sItem.blockIndex) {
+				return;
+			}
+		}
+		selectionInfo->hitCollector->push_back (sItem);
+		return;
+	}
+
+	if (!draw_net_is_in_selection_buffer_remove (target, selectionInfo,
+			(drawMode == FIND_SELECTIONS_TOGGLE))) {
+		selection_add_item (selectionInfo, sItem);
+	}
+}
+
 static void
 draw_check_if_object_is_in_selected_area (cairo_t *cairoTarget,
 		bool isStroke, gerbv_selection_info_t *selectionInfo,
 		const draw_selection_target &target,
 		enum draw_mode drawMode)
 {
-	gerbv_selection_item_t sItem = {target.layerIndex, target.netIndex,
-					target.blockIndex};
 	double corner1X, corner1Y, corner2X, corner2Y;
 	double x1, x2, y1, y2;
 	double minX, minY, maxX, maxY;
@@ -185,11 +220,7 @@ draw_check_if_object_is_in_selected_area (cairo_t *cairoTarget,
 		if ((isStroke && cairo_in_stroke (cairoTarget, corner1X, corner1Y)) ||
 			(!isStroke && cairo_in_fill (cairoTarget, corner1X, corner1Y))) {
 
-			if (!draw_net_is_in_selection_buffer_remove (target,
-					selectionInfo,
-					(drawMode == FIND_SELECTIONS_TOGGLE))) {
-				selection_add_item (selectionInfo, sItem);
-			}
+			draw_record_hit (target, selectionInfo, drawMode);
 		}
 		break;
 
@@ -207,11 +238,7 @@ draw_check_if_object_is_in_selected_area (cairo_t *cairoTarget,
 			cairo_fill_extents (cairoTarget, &x1, &y1, &x2, &y2);
 
 		if ((minX < x1) && (minY < y1) && (maxX > x2) && (maxY > y2)) {
-			if (!draw_net_is_in_selection_buffer_remove (target,
-					selectionInfo,
-					(drawMode == FIND_SELECTIONS_TOGGLE))) {
-				selection_add_item (selectionInfo, sItem);
-			}
+			draw_record_hit (target, selectionInfo, drawMode);
 		}
 		break;
 	default:

@@ -119,6 +119,22 @@ private:
     void rebuildSelectionOverlay();
     void findSelection(int action, bool box, const QPointF &corner1,
                        const QPointF &corner2);
+    /// Run one hit-test render pass over all visible layers, recording
+    /// hits into @a selInfo — shared by findSelection() and the
+    /// point-click cycle collector.
+    void runHitTestPass(gerbv_selection_info_t &selInfo, draw_mode mode) const;
+    /// All hit-test candidates at a viewport point, in draw order
+    /// (topmost object last); empty when nothing visible is there.
+    [[nodiscard]] std::vector<gerbv_selection_item_t>
+    collectSelectionItems(const QPointF &pos) const;
+    /// Bare point click: select exactly one object — the topmost hit, or
+    /// on a repeated click at the same spot the next one down the stack,
+    /// wrapping back to the top once the last is selected.
+    void cyclePointSelection(const QPointF &pos);
+    /// Drop the point-click cycle state; called whenever the selection is
+    /// replaced by something other than a cycling click, or when layer
+    /// indices shift (removal/reorder) or the selected objects die.
+    void resetSelectionCycle();
     void clearSelection(bool silent = false);
     void applyZoomOutline(const QPointF &endPos);
     QString measuredDistanceText() const;
@@ -141,6 +157,12 @@ private:
     QPointF m_measureEnd;
     bool m_hasMeasure = false;
     gerbv_selection_info_t m_selection {};
+    /// Point-click cycling state: the device-px anchor of the active
+    /// cycle, the hit stack at it (draw order, topmost last) and the index
+    /// of the selected candidate (-1 when no cycle is active).
+    QPointF m_cycleAnchor;
+    std::vector<gerbv_selection_item_t> m_cycleCandidates;
+    int m_cycleIndex = -1;
     int m_activeLayer = -1;
     DisplayUnit m_unit = DisplayUnit::Mils;
 };

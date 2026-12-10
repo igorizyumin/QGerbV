@@ -40,6 +40,27 @@ constexpr double kZoomStep = 4.0 / 3.0;
 /// Old zoom_outline_color / dist_measure_color (16-bit) as RGB.
 const QColor kOutlineColor(195, 195, 195);
 const QColor kMeasureColor(234, 117, 253);
+
+/// Repeated point clicks continue the selection cycle while they stay
+/// within this many device pixels of the previous click's anchor.
+constexpr double kCycleAnchorThresholdPx = 3.0;
+
+bool sameSelectionItem(const gerbv_selection_item_t &a,
+                       const gerbv_selection_item_t &b)
+{
+    return a.layerIndex == b.layerIndex && a.netIndex == b.netIndex
+        && a.blockIndex == b.blockIndex;
+}
+
+/// True when two candidate stacks are identical (same triples, same
+/// draw order) — the cycle may continue across them.
+bool sameSelectionCandidates(
+    const std::vector<gerbv_selection_item_t> &a,
+    const std::vector<gerbv_selection_item_t> &b)
+{
+    return a.size() == b.size()
+        && std::equal(a.begin(), a.end(), b.begin(), sameSelectionItem);
+}
 } // namespace
 
 BoardView::BoardView(gerbv_project_t &project, QWidget *parent)
@@ -357,6 +378,8 @@ void BoardView::applyZoomOutline(const QPointF &endPos)
 
 void BoardView::clearSelection(bool silent)
 {
+    // Any explicit clear also ends the point-click cycle.
+    resetSelectionCycle();
     selection_clear(&m_selection);
     m_selectionOverlayValid = false;
     update();
@@ -385,6 +408,8 @@ int BoardView::deleteSelectedObjects()
         ++deleted;
     }
     if (deleted > 0) {
+        // The selected objects (and with them any active cycle) are gone.
+        resetSelectionCycle();
         m_selectionOverlayValid = false;
         renderToImage();
     }
@@ -394,6 +419,8 @@ int BoardView::deleteSelectedObjects()
 
 void BoardView::removeSelectionOfLayer(int index)
 {
+    // Layer indices shift at @a index: the cached cycle is stale.
+    resetSelectionCycle();
     selection_remove_layer(m_selection, index);
     m_selectionOverlayValid = false;
     update();
@@ -402,6 +429,8 @@ void BoardView::removeSelectionOfLayer(int index)
 
 void BoardView::remapSelectionLayers(int from, int to)
 {
+    // Layer indices shift: the cached cycle is stale.
+    resetSelectionCycle();
     selection_rotate_layers(m_selection, from, to);
     m_selectionOverlayValid = false;
     update();
@@ -415,6 +444,10 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
         clearSelection();
         return;
     }
+
+    // Box / add / toggle selections replace the selection wholesale: the
+    // point-click cycle does not apply to them and is dropped.
+    resetSelectionCycle();
 
     if (action == SELECTION_REPLACE) {
         selection_clear(&m_selection);
@@ -432,30 +465,10 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
     // selectable, not just the active one.  Hidden layers are not drawn,
     // so they stay unselectable (turn them on to select from them); their
     // existing selection entries survive and the overlay keeps showing
-    // them per the show_invisible_selection setting.  FIND mode only
-    // hit-tests; the cairo target is never painted, so a throwaway 1x1
-    // surface is enough (the CTM still has to be set).  The drawing leaves
-    // transform and operator state on the context, so every layer gets a
-    // fresh context — exactly like the overlay loop above.
-    const double pixelWidth = 1.0
-        / std::max(m_renderInfo.scaleFactorX, m_renderInfo.scaleFactorY);
-    cairo_surface_t *surface =
-        cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
-    for (int i = 0; i <= m_project.last_loaded; ++i) {
-        gerbv_fileinfo_t *file = m_project.file[i].get();
-        if (!file || !file->image || !file->isVisible) {
-            continue;
-        }
-        cairo_t *cr = cairo_create(surface);
-        gerbv_render_cairo_set_scale_and_translation(cr, m_renderInfo);
-        draw_image_to_cairo_target(
-            cr, file->image.get(), pixelWidth,
-            action == SELECTION_TOGGLE ? FIND_SELECTIONS_TOGGLE
-                                       : FIND_SELECTIONS,
-            i, &m_selection, m_renderInfo, true, file->transform, true);
-        cairo_destroy(cr);
-    }
-    cairo_surface_destroy(surface);
+    // them per the show_invisible_selection setting.
+    runHitTestPass(
+        m_selection,
+        action == SELECTION_TOGGLE ? FIND_SELECTIONS_TOGGLE : FIND_SELECTIONS);
 
     rebuildSelectionOverlay();
     update();
@@ -478,6 +491,126 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
     emit statusMessage(count == 0
                            ? tr("No object selected.")
                            : tr("%1 object are currently selected").arg(count));
+}
+
+void BoardView::resetSelectionCycle()
+{
+    m_cycleAnchor = QPointF();
+    m_cycleCandidates.clear();
+    m_cycleIndex = -1;
+}
+
+void BoardView::runHitTestPass(gerbv_selection_info_t &selInfo,
+                               draw_mode mode) const
+{
+    // FIND modes only hit-test; the cairo target is never painted, so a
+    // throwaway 1x1 surface is enough (the CTM still has to be set).  The
+    // drawing leaves transform and operator state on the context, so every
+    // layer gets a fresh context — exactly like the overlay loop above.
+    const double pixelWidth = 1.0
+        / std::max(m_renderInfo.scaleFactorX, m_renderInfo.scaleFactorY);
+    cairo_surface_t *surface =
+        cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        gerbv_fileinfo_t *file = m_project.file[i].get();
+        if (!file || !file->image || !file->isVisible) {
+            continue;
+        }
+        cairo_t *cr = cairo_create(surface);
+        gerbv_render_cairo_set_scale_and_translation(cr, m_renderInfo);
+        draw_image_to_cairo_target(
+            cr, file->image.get(), pixelWidth, mode, i, &selInfo,
+            m_renderInfo, true, file->transform, true);
+        cairo_destroy(cr);
+    }
+    cairo_surface_destroy(surface);
+}
+
+std::vector<gerbv_selection_item_t>
+BoardView::collectSelectionItems(const QPointF &pos) const
+{
+    std::vector<gerbv_selection_item_t> candidates;
+    if (m_project.last_loaded < 0) {
+        return candidates;
+    }
+    // Scratch selection info: only the hit geometry (the point and its
+    // type) matters here; the collector takes the hits instead of the
+    // selection buffer.
+    gerbv_selection_info_t probe {};
+    probe.type = GERBV_SELECTION_POINT_CLICK;
+    const double dpr = devicePixelRatioF();
+    probe.lowerLeftX = pos.x() * dpr;
+    probe.lowerLeftY = pos.y() * dpr;
+    probe.upperRightX = pos.x() * dpr;
+    probe.upperRightY = pos.y() * dpr;
+    probe.hitCollector = &candidates;
+    runHitTestPass(probe, FIND_SELECTIONS_COLLECT);
+    return candidates;
+}
+
+void BoardView::cyclePointSelection(const QPointF &pos)
+{
+    // Bare point click: hit-test the whole stack at this spot, then select
+    // exactly one object from it.
+    const std::vector<gerbv_selection_item_t> candidates =
+        collectSelectionItems(pos);
+    if (candidates.empty()) {
+        // Empty spot: clear the selection (clearSelection() also ends the
+        // cycle) — the pre-existing empty-click behaviour.
+        clearSelection();
+        return;
+    }
+
+    const double dpr = devicePixelRatioF();
+    const QPointF anchor(pos.x() * dpr, pos.y() * dpr);
+    const bool sameSpot = m_cycleIndex >= 0
+        && std::abs(anchor.x() - m_cycleAnchor.x())
+               <= kCycleAnchorThresholdPx
+        && std::abs(anchor.y() - m_cycleAnchor.y())
+               <= kCycleAnchorThresholdPx
+        && sameSelectionCandidates(candidates, m_cycleCandidates);
+
+    // Candidates come back in draw order, so the topmost object is the
+    // LAST entry: a fresh cycle starts there, a repeated click at the same
+    // spot steps one down and wraps around once the bottom is reached.
+    if (sameSpot) {
+        // Step DOWN the stack (candidates ascend in draw order) and wrap
+        // from the bottom object back to the topmost one.
+        m_cycleIndex = (m_cycleIndex + static_cast<int>(candidates.size()) - 1)
+                       % static_cast<int>(candidates.size());
+    } else {
+        m_cycleAnchor = anchor;
+        m_cycleCandidates = candidates;
+        m_cycleIndex = static_cast<int>(candidates.size()) - 1;
+    }
+
+    // Select exactly the cycled candidate, replacing whatever was
+    // selected before (the click "deselects" the previous object).
+    selection_clear(&m_selection);
+    m_selection.type = GERBV_SELECTION_POINT_CLICK;
+    m_selection.lowerLeftX = anchor.x();
+    m_selection.lowerLeftY = anchor.y();
+    m_selection.upperRightX = anchor.x();
+    m_selection.upperRightY = anchor.y();
+    selection_add_item(
+        &m_selection,
+        m_cycleCandidates[static_cast<size_t>(m_cycleIndex)]);
+
+    rebuildSelectionOverlay();
+    update();
+    emit selectionChanged();
+
+    if (qEnvironmentVariableIsSet("GERBV_SELECTION_TRACE")) {
+        const gerbv_selection_item_t &item =
+            m_cycleCandidates[static_cast<size_t>(m_cycleIndex)];
+        std::print(std::cerr,
+                   "  cycle: candidates={} index={} selected={},{},{}",
+                   candidates.size(), m_cycleIndex, item.layerIndex,
+                   item.netIndex, item.blockIndex);
+        std::println(std::cerr);
+    }
+    emit statusMessage(tr("%1 object are currently selected")
+                           .arg(selection_length(&m_selection)));
 }
 
 QString BoardView::measuredDistanceText() const
@@ -562,8 +695,11 @@ void BoardView::mousePressEvent(QMouseEvent *event)
     if (event->button() == Qt::RightButton) {
         if (m_tool == Tool::Pointer) {
             if (selection_length(&m_selection) == 0) {
-                findSelection(SELECTION_REPLACE, false, event->position(),
-                              event->position());
+                // Select the topmost object under the cursor (the
+                // selection is empty, so this always starts a fresh
+                // cycle); the next right click then acts on it via the
+                // context menu.
+                cyclePointSelection(event->position());
             } else {
                 emit statusMessage(
                     tr("%1 object are currently selected")
@@ -675,8 +811,15 @@ void BoardView::mouseReleaseEvent(QMouseEvent *event)
                              int(selection_length(&m_selection)));
             }
             if (dx < 5 && dy < 5) {
-                findSelection(action, false, event->position(),
-                              event->position());
+                if (action == SELECTION_REPLACE) {
+                    // Bare point click: exactly one object, cycling
+                    // through the stack on repeated clicks at the same
+                    // spot.
+                    cyclePointSelection(event->position());
+                } else {
+                    findSelection(action, false, event->position(),
+                                  event->position());
+                }
             } else {
                 findSelection(action, true, m_dragStart, event->position());
             }

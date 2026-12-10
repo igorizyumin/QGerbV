@@ -351,6 +351,10 @@ enum class draw_mode : int {
 	DRAW_SELECTIONS,
 	FIND_SELECTIONS,
 	FIND_SELECTIONS_TOGGLE,
+	/*! Like FIND_SELECTIONS, but hits are appended to
+	    gerbv_selection_info_t::hitCollector (draw order) instead of the
+	    selection buffer — used by the point-click cycling hit test. */
+	FIND_SELECTIONS_COLLECT,
 };
 
 /*! The different rendering modes available to libgerbv */
@@ -608,6 +612,12 @@ struct gerbv_selection_info_t {
 	double upperRightX;
 	double upperRightY;
 	std::vector<gerbv_selection_item_t> selectedNodeArray;
+	/*! Optional hit collector for the FIND_SELECTIONS_COLLECT draw mode:
+	    when non-null, every hit-test result is appended here as a
+	    gerbv_selection_item_t triple (deduplicated, in draw order) instead
+	    of being added to selectedNodeArray.  Caller-owned; must outlive the
+	    draw call (same borrow contract as the selectionInfo pointer). */
+	std::vector<gerbv_selection_item_t> *hitCollector = nullptr;
 };
 
 /*!  Stores image transformation information, used to modify the rendered
