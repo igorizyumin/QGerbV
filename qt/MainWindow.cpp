@@ -1297,46 +1297,109 @@ void MainWindow::setSelectedLayersVisible(bool visible)
 
 void MainWindow::moveLayerUp()
 {
-    // Move the whole selection up one slot.  A row moves unless the row
-    // above it is also selected, so contiguous blocks travel together and
-    // non-contiguous rows each step one slot.  Iterating from the top down
-    // keeps already-moved rows out of the way of the rows below; the live
-    // set tracks where the selected rows ended up after each swap.
-    const QList<int> rows = selectedLayerRows();
-    QSet<int> selected(rows.begin(), rows.end());
-    bool moved = false;
-    for (int i = rows.size() - 1; i >= 0; --i) {
-        const int row = rows.at(i);
-        if (row >= m_project.last_loaded || selected.contains(row + 1)) {
-            continue;
-        }
-        m_project.change_layer_order(row, row + 1);
-        m_view->remapSelectionLayers(row, row + 1);
-        selected.remove(row);
-        selected.insert(row + 1);
-        moved = true;
-    }
-    if (moved) {
-        refreshLayers();
-    }
+    moveSelectedLayers(-1);
 }
 
 void MainWindow::moveLayerDown()
 {
-    // Mirror of moveLayerUp(): iterate from the bottom up, each row moving
-    // down unless the row below it is also selected.
+    moveSelectedLayers(1);
+}
+
+void MainWindow::moveSelectedLayers(int direction)
+{
+    // Move the selection as one block: the selected rows keep their
+    // relative order and the block jumps over the unselected rows next to
+    // its leading edge, so a non-contiguous selection packs up against
+    // the nearest unselected row (ABCD with A and C selected moved down
+    // past B yields BACD).  Boundary rows -- the top row and the
+    // last_loaded row -- stay put, matching the old per-row stepping
+    // guards; with nothing movable, or no unselected row on the leading
+    // side, the move is a no-op.
     const QList<int> rows = selectedLayerRows();
-    QSet<int> selected(rows.begin(), rows.end());
-    bool moved = false;
+    if (rows.isEmpty()) {
+        return;
+    }
+    const QSet<int> selected(rows.begin(), rows.end());
+
+    QList<int> block;
     for (int row : rows) {
-        if (row <= 0 || selected.contains(row - 1)) {
+        const bool stuck =
+            row >= m_project.last_loaded || (direction < 0 && row <= 0);
+        if (stuck) {
             continue;
         }
-        m_project.change_layer_order(row, row - 1);
-        m_view->remapSelectionLayers(row, row - 1);
-        selected.remove(row);
-        selected.insert(row - 1);
-        moved = true;
+        block.append(row);
+    }
+    if (block.isEmpty()) {
+        return;
+    }
+
+    // The rows the block is woven between, in original order: everything
+    // unselected plus the stuck selected rows, which stay put.
+    const QSet<int> blockSet(block.begin(), block.end());
+    QList<int> rest;
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        if (!blockSet.contains(i)) {
+            rest.append(i);
+        }
+    }
+
+    // Anchor: the first unselected row below the block when moving down,
+    // the last one above it when moving up.  None means the block already
+    // sits at the boundary and the move is a no-op.
+    int anchor = -1;
+    if (direction > 0) {
+        for (int row : rest) {
+            if (row > block.first() && !selected.contains(row)) {
+                anchor = row;
+                break;
+            }
+        }
+    } else {
+        for (int row : rest) {
+            if (row < block.last() && !selected.contains(row)) {
+                anchor = row;
+            }
+        }
+    }
+    if (anchor < 0) {
+        return;
+    }
+
+    // Splice the block in behind (down) or in front of (up) the anchor's
+    // position among the remaining rows.
+    const int anchorPos = rest.indexOf(anchor) + (direction > 0 ? 1 : 0);
+    QList<gerbv_fileinfo_t *> target;
+    target.reserve(rows.size() + rest.size());
+    for (int i = 0; i <= rest.size(); ++i) {
+        if (i == anchorPos) {
+            for (int row : block) {
+                target.append(m_project.file[row].get());
+            }
+        }
+        if (i < rest.size()) {
+            target.append(m_project.file[rest.at(i)].get());
+        }
+    }
+
+    // Realize the permutation one layer at a time: each step moves the
+    // layer that belongs at position i into i (change_layer_order shifts
+    // the layers in between) and mirrors the very same move in the
+    // BoardView selection; the prefix below i never changes again, so the
+    // loop always terminates in at most one move per layer.  The reload
+    // that follows re-selects by fileinfo pointer, so the list selection
+    // and active row follow the moved layers.
+    bool moved = false;
+    for (int i = 0; i < target.size(); ++i) {
+        int j = i;
+        while (m_project.file[j].get() != target.at(i)) {
+            ++j;
+        }
+        if (j != i) {
+            m_project.change_layer_order(j, i);
+            m_view->remapSelectionLayers(j, i);
+            moved = true;
+        }
     }
     if (moved) {
         refreshLayers();

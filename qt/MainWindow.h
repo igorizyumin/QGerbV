@@ -128,6 +128,7 @@ private:
     /// The selected (or, failing that, the active) layer rows, valid ones
     /// ascending — the group the layer operations act on.
     QList<int> selectedLayerRows() const;
+    void moveSelectedLayers(int direction);
     void setStatusRight(const QString &text);
     bool confirmDeleteObjects();
     void updateStatusCoords();
