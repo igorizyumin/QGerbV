@@ -38,6 +38,7 @@ class QToolBar;
 class QWidget;
 class LayerList;
 class MessagesPane;
+class ObjectInspector;
 class RulerWidget;
 
 class MainWindow : public QMainWindow
@@ -102,6 +103,7 @@ private slots:
     void verticalScrolled(int value);
     void logMessage(int level, const QString &text);
     void clearMessages();
+    void updateInspector();
 
 private:
     void createMenus();
@@ -139,8 +141,10 @@ private:
     BoardView *m_view = nullptr;
     LayerList *m_layerList = nullptr;
     MessagesPane *m_messages = nullptr;
+    ObjectInspector *m_inspector = nullptr;
     QDockWidget *m_layersDock = nullptr;
     QDockWidget *m_messagesDock = nullptr;
+    QDockWidget *m_inspectorDock = nullptr;
     QComboBox *m_renderCombo = nullptr;
     QComboBox *m_unitCombo = nullptr;
     QToolBar *m_toolBar = nullptr;

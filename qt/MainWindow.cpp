@@ -21,6 +21,7 @@
 #include "LayerList.h"
 #include "LogHub.h"
 #include "MessagesPane.h"
+#include "ObjectInspector.h"
 #include "RulerWidget.h"
 
 #include "icons.h"
@@ -186,6 +187,8 @@ MainWindow::MainWindow(gerbv_project_t &project,
     });
     connect(m_view, &BoardView::selectionChanged, this,
             &MainWindow::updateAlignPossibility);
+    connect(m_view, &BoardView::selectionChanged, this,
+            &MainWindow::updateInspector);
     connect(m_view, &BoardView::contextMenuRequested, this,
             [this](const QPoint &pos) {
                 if (m_editMenu) {
@@ -285,8 +288,15 @@ void MainWindow::createDocks()
     m_messagesDock->setWidget(messagesPage);
     addDockWidget(Qt::LeftDockWidgetArea, m_messagesDock);
 
+    m_inspector = new ObjectInspector(m_project, this);
+    m_inspectorDock = new QDockWidget(tr("Inspector"), this);
+    m_inspectorDock->setObjectName(QStringLiteral("inspectorDock"));
+    m_inspectorDock->setWidget(m_inspector);
+    addDockWidget(Qt::RightDockWidgetArea, m_inspectorDock);
+
     resizeDocks({m_layersDock}, {225}, Qt::Horizontal);
     resizeDocks({m_layersDock, m_messagesDock}, {240, 200}, Qt::Vertical);
+    resizeDocks({m_inspectorDock}, {240}, Qt::Horizontal);
 }
 
 void MainWindow::createStatusBar()
@@ -500,6 +510,12 @@ void MainWindow::createMenus()
     messagesPanelAction->setToolTip(
         tr("Toggle visibility of the messages panel"));
     viewMenu->addAction(messagesPanelAction);
+
+    QAction *inspectorPanelAction = m_inspectorDock->toggleViewAction();
+    inspectorPanelAction->setText(tr("Show &Inspector"));
+    inspectorPanelAction->setToolTip(
+        tr("Toggle visibility of the object inspector"));
+    viewMenu->addAction(inspectorPanelAction);
 
     viewMenu->addSeparator();
 
@@ -768,6 +784,7 @@ void MainWindow::refreshLayers()
 {
     m_layerList->reload();
     updateLayerDependentState();
+    updateInspector();
     m_view->refresh();
     syncRulers();
     syncScrollbars();
@@ -1478,6 +1495,7 @@ void MainWindow::unitComboChanged(int index)
 {
     m_unit = static_cast<DisplayUnit>(index);
     m_view->setDisplayUnit(m_unit);
+    updateInspector();
     if (m_unitGroup && m_unitGroup->actions().value(index)) {
         m_unitGroup->actions()[index]->setChecked(true);
     }
@@ -1629,6 +1647,11 @@ void MainWindow::clearMessages()
 {
     m_objectReport.reset();
     m_messages->clearLog();
+}
+
+void MainWindow::updateInspector()
+{
+    m_inspector->update(m_view->selection(), m_unit);
 }
 
 namespace {
@@ -1999,6 +2022,9 @@ void MainWindow::restoreSettings()
         restoreGeometry(settings.value(QStringLiteral("window/geometry"))
                             .toByteArray());
     }
+    // Dock layout (areas, sizes, visibility) persists via the state blob;
+    // unknown docks in an older state are ignored by Qt.
+    restoreState(settings.value(QStringLiteral("window/state")).toByteArray());
     if (settings.value(QStringLiteral("window/maximized"), false).toBool()) {
         showMaximized();
     }
@@ -2022,6 +2048,7 @@ void MainWindow::storeSettings()
     m_layerList->saveColumnWidths();
     QSettings settings;
     settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
+    settings.setValue(QStringLiteral("window/state"), saveState());
     settings.setValue(QStringLiteral("window/maximized"), isMaximized());
     settings.setValue(QStringLiteral("visual/unit"), static_cast<int>(m_unit));
     settings.setValue(QStringLiteral("visual/rendering/type"),

@@ -20,6 +20,7 @@ target_sources(gerbv-qt PRIVATE
                LogHub.cpp LogHub.h
                MainWindow.cpp MainWindow.h
                MessagesPane.cpp MessagesPane.h
+               ObjectInspector.cpp ObjectInspector.h
                ObjectReport.cpp ObjectReport.h
                ProjectFile.cpp ProjectFile.h
                RulerWidget.cpp RulerWidget.h
