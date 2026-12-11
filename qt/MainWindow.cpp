@@ -203,9 +203,15 @@ MainWindow::MainWindow(gerbv_project_t &project,
                 QMetaObject::invokeMethod(this, [this] { refreshLayers(); },
                                           Qt::QueuedConnection);
             });
+    connect(m_layerList, &LayerList::layerReorderRequested, this,
+            [this](const QList<gerbv_fileinfo_t *> &files) {
+                applyLayerOrder(files);
+            });
     connect(m_layerList, &LayerList::layersReordered, this,
-            [this](int from, int to) {
-                m_view->remapSelectionLayers(from, to);
+            [this](int, int) {
+                // The realization (applyLayerOrder) already remapped the
+                // BoardView selection per step; only the re-render in the
+                // new z-order is left.
                 m_view->refresh();
             });
     // The layer menu's grayout follows the layer-list selection size.
@@ -1382,13 +1388,21 @@ void MainWindow::moveSelectedLayers(int direction)
         }
     }
 
+    // Realize the permutation one layer at a time (applyLayerOrder), then
+    // rebuild: the reload that follows re-selects by fileinfo pointer, so
+    // the list selection and active row follow the moved layers.
+    if (applyLayerOrder(target)) {
+        refreshLayers();
+    }
+}
+
+bool MainWindow::applyLayerOrder(const QList<gerbv_fileinfo_t *> &target)
+{
     // Realize the permutation one layer at a time: each step moves the
     // layer that belongs at position i into i (change_layer_order shifts
     // the layers in between) and mirrors the very same move in the
     // BoardView selection; the prefix below i never changes again, so the
-    // loop always terminates in at most one move per layer.  The reload
-    // that follows re-selects by fileinfo pointer, so the list selection
-    // and active row follow the moved layers.
+    // loop always terminates in at most one move per layer.
     bool moved = false;
     for (int i = 0; i < target.size(); ++i) {
         int j = i;
@@ -1401,9 +1415,7 @@ void MainWindow::moveSelectedLayers(int direction)
             moved = true;
         }
     }
-    if (moved) {
-        refreshLayers();
-    }
+    return moved;
 }
 
 void MainWindow::removeLayer()

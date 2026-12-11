@@ -129,6 +129,10 @@ private:
     /// ascending — the group the layer operations act on.
     QList<int> selectedLayerRows() const;
     void moveSelectedLayers(int direction);
+    /// Realizes @a target as the new project order, one change_layer_order
+    /// step per layer, mirroring each step into the BoardView selection.
+    /// Returns whether anything moved.
+    bool applyLayerOrder(const QList<gerbv_fileinfo_t *> &target);
     void setStatusRight(const QString &text);
     bool confirmDeleteObjects();
     void updateStatusCoords();

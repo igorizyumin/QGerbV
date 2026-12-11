@@ -37,9 +37,18 @@ public:
     Qt::DropActions supportedDragActions() const override;
     Qt::DropActions supportedDropActions() const override;
 
+    /// Records whether the dropRequested handler realized a reorder;
+    /// dropMimeData() returns it, so a no-op or invalid drop is rejected
+    /// and never reaches the view's post-accept row removal.
+    void setDropAccepted(bool accepted) { m_dropAccepted = accepted; }
+
 signals:
-    /// Reorder requested: project index `from` moves to final index `target`.
-    void dropRequested(int from, int target);
+    /// Reorder requested: the dragged rows @a rows (project slots, as
+    /// encoded by mimeData()) move to the insertion gap @a target.
+    void dropRequested(const QList<int> &rows, int target);
+
+private:
+    bool m_dropAccepted = false;
 };
 
 class LayerList : public QTreeView
@@ -64,10 +73,15 @@ signals:
     void colorRequested(int index);
     void contextMenuRequested(int index, const QPoint &globalPos);
     void visibilityToggled(int index);
-    /// The layer order changed: the layer at index @a from moved to final
-    /// index @a to.  The canvas must re-render in the new z-order, and the
-    /// selection must remap its layer indices.
+    /// The layer order changed by a drag: the dragged layer that sat at
+    /// index @a from now occupies final index @a to (the first dragged row
+    /// and its new slot).  The canvas must re-render in the new z-order;
+    /// the BoardView selection is already remapped by the realization.
     void layersReordered(int from, int to);
+    /// A drop wants the project order replaced by @a files; realized by
+    /// MainWindow::applyLayerOrder() (one change_layer_order step per
+    /// layer, mirroring each step into the BoardView selection).
+    void layerReorderRequested(const QList<gerbv_fileinfo_t *> &files);
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
@@ -76,10 +90,16 @@ protected:
 
 private slots:
     void itemCheckChanged(const QModelIndex &index);
-    void layerDropRequested(int from, int target);
 
 private:
     bool restoreColumnWidths();
+    /// Handles a dropRequested: realizes the block splice of the dragged
+    /// rows into the drop gap.  Returns whether the drop was applied —
+    /// dropMimeData() rejects the drop when it was not (no-op or invalid).
+    bool layerDropRequested(const QList<int> &rows, int target);
+    /// Re-selects the dragged group after the view's post-drop row removal
+    /// deselected it, keeping the active row on its layer.
+    void reselectPendingGroup();
 
     QStandardItemModel *m_model = nullptr;
     gerbv_project_t &m_project;
@@ -87,11 +107,17 @@ private:
     bool m_columnsRestored = false;
     /// Current header widths, re-applied after every model reset.
     QList<int> m_columnWidths;
-    /// A drop was accepted; the view will remove the dragged row from the
+    /// A drop was accepted; the view will remove the dragged rows from the
     /// model right after (clearOrRemove in startDrag) - repair it when it does.
     bool m_dragCleanupPending = false;
-    /// Row index to re-select after the view's post-drop row removal.
+    /// Single-row drag: row index to re-select after the view's post-drop
+    /// row removal.
     int m_pendingSelect = -1;
+    /// Group drag: the dragged layers and the active layer, by fileinfo
+    /// identity — re-selected after the view's post-drop row removal
+    /// deselected the group (clearOrRemove removes every selected row).
+    QList<gerbv_fileinfo_t *> m_pendingGroup;
+    gerbv_fileinfo_t *m_pendingActive = nullptr;
     LayerListModel *m_listModel = nullptr;
     /// Fileinfo behind each model row, rebuilt with the model — the row →
     /// layer mapping used to capture the selection before a rebuild (the

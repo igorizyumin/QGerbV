@@ -18,6 +18,7 @@
 #include <QDataStream>
 #include <QHeaderView>
 #include <QMimeData>
+#include <QSet>
 #include <QSettings>
 
 #include <algorithm>
@@ -89,18 +90,21 @@ bool LayerListModel::dropMimeData(const QMimeData *data, Qt::DropAction action,
     if (rows.isEmpty()) {
         return false;
     }
-    // The view does not remove the dragged row before the drop, so indices
+    // The view does not remove the dragged rows before the drop, so indices
     // map 1:1 onto project slots: `row` is the insertion point (Above/Below),
     // a valid `parent` means "on item" and `row` < 0 means "append".
     const int target = row >= 0 ? row : parent.isValid() ? parent.row()
                                                          : rowCount();
-    emit dropRequested(rows.first(), target);
-    // True accepts the drop event: returning false (the KDAB example's
-    // choice) leaves the native drag session rejected, and macOS then
-    // animates the drag shadow back to the start. The view's post-accept
-    // clearOrRemove() is neutralized by the deferred rebuild in
-    // layerDropRequested().
-    return true;
+    // Hand the whole dragged group to the handler and accept the drop only
+    // when it realized a reorder: a rejected/no-op drop must never reach the
+    // view's post-accept clearOrRemove() (startDrag), which would remove the
+    // dragged rows from the model.  Returning true accepts the drop event;
+    // returning false (the KDAB example's choice) leaves the native drag
+    // session rejected, and macOS then animates the drag shadow back to the
+    // start — the right outcome for a drop that changes nothing.
+    m_dropAccepted = false;
+    emit dropRequested(rows, target);
+    return m_dropAccepted;
 }
 
 LayerList::LayerList(gerbv_project_t &project, QWidget *parent)
@@ -126,7 +130,9 @@ LayerList::LayerList(gerbv_project_t &project, QWidget *parent)
                 emit activeLayerChanged(current.isValid() ? current.row() : -1);
             });
     connect(m_listModel, &LayerListModel::dropRequested, this,
-            &LayerList::layerDropRequested);
+            [this](const QList<int> &rows, int target) {
+                m_listModel->setDropAccepted(layerDropRequested(rows, target));
+            });
     connect(m_listModel, &QStandardItemModel::rowsRemoved, this,
             [this](const QModelIndex &, int, int) {
                 if (!m_dragCleanupPending) {
@@ -137,7 +143,12 @@ LayerList::LayerList(gerbv_project_t &project, QWidget *parent)
                     this,
                     [this] {
                         reload();
-                        if (m_pendingSelect >= 0) {
+                        if (!m_pendingGroup.isEmpty()) {
+                            // Group drag: clearOrRemove() removed the dragged
+                            // rows and deselected them, so rebuild the group
+                            // selection from the fileinfo identities.
+                            reselectPendingGroup();
+                        } else if (m_pendingSelect >= 0) {
                             const int select = std::min(
                                 m_pendingSelect, m_model->rowCount() - 1);
                             if (select >= 0) {
@@ -361,27 +372,149 @@ void LayerList::contextMenuEvent(QContextMenuEvent *event)
     QTreeView::contextMenuEvent(event);
 }
 
-void LayerList::layerDropRequested(int from, int target)
+bool LayerList::layerDropRequested(const QList<int> &rows, int target)
 {
-    // The view removes the dragged row from the model right after an accepted
-    // drop (clearOrRemove() in startDrag()); the rowsRemoved hook schedules a
-    // rebuild from the project, which stays the source of truth for order.
-    if (m_updating || from < 0
-        || from > m_project.last_loaded) {
+    // The view removes the dragged rows from the model right after an
+    // accepted drop (clearOrRemove() in startDrag()); the rowsRemoved hook
+    // schedules a rebuild from the project, which stays the source of truth
+    // for order.
+    if (m_updating) {
+        return false;
+    }
+    const int last = m_project.last_loaded;
+    // The dragged group as project slots: valid rows only, deduped,
+    // ascending.
+    QList<int> moved;
+    QSet<int> seen;
+    for (int row : rows) {
+        if (row >= 0 && row <= last && !seen.contains(row)) {
+            seen.insert(row);
+            moved.append(row);
+        }
+    }
+    if (moved.isEmpty()) {
+        return false;
+    }
+    std::sort(moved.begin(), moved.end());
+
+    // Block splice into the drop gap: U = the rows not dragged, in original
+    // order; k = how many of them sit above the gap; the dragged rows keep
+    // their relative order and land in slots k..k+|moved|-1.  The gap may
+    // sit past the last row (an append), so the clamp keeps it within
+    // [0, last + 1].  No boundary guards: a drop is an explicit placement.
+    const int gap = std::clamp(target, 0, last + 1);
+    QList<gerbv_fileinfo_t *> rest;
+    rest.reserve(last + 1);
+    int k = 0;
+    for (int i = 0; i <= last; ++i) {
+        if (seen.contains(i)) {
+            continue;
+        }
+        if (i < gap) {
+            ++k;
+        }
+        rest.append(m_project.file[i].get());
+    }
+    QList<gerbv_fileinfo_t *> order;
+    order.reserve(last + 1);
+    for (int i = 0; i <= rest.size(); ++i) {
+        if (i == k) {
+            for (int row : moved) {
+                order.append(m_project.file[row].get());
+            }
+        }
+        if (i < rest.size()) {
+            order.append(rest.at(i));
+        }
+    }
+
+    // No-op: the block already sits at the drop gap.  Leave order,
+    // selection and view untouched, and reject the drop so the view never
+    // removes the rows.
+    bool unchanged = true;
+    for (int i = 0; i <= last && unchanged; ++i) {
+        unchanged = order.at(i) == m_project.file[i].get();
+    }
+    if (unchanged) {
+        return false;
+    }
+
+    // The view's post-accept clearOrRemove() will remove the dragged rows
+    // from the fresh model; the rowsRemoved hook defers a rebuild that
+    // repairs the model and re-selects.
+    m_dragCleanupPending = true;
+    if (moved.size() == 1) {
+        // Single-row drag: the landing slot is re-selected (ClearAndSelect)
+        // after the deferred rebuild, as before the group splice.
+        m_pendingSelect = k;
+        m_pendingGroup.clear();
+        m_pendingActive = nullptr;
+    } else {
+        // Group drag: remember the dragged layers and the active layer by
+        // fileinfo identity; the deferred rebuild re-selects the whole
+        // group (clearOrRemove() deselected it) and keeps the active row on
+        // its layer without collapsing the selection.
+        m_pendingSelect = -1;
+        m_pendingGroup.clear();
+        for (int row : moved) {
+            m_pendingGroup.append(m_project.file[row].get());
+        }
+        const int active = activeRow();
+        m_pendingActive = active >= 0 && active < m_rowFiles.size()
+                              ? m_rowFiles.at(active)
+                              : nullptr;
+    }
+    // Realize the permutation (MainWindow::applyLayerOrder mirrors each
+    // step into the BoardView selection), then rebuild the list from the
+    // reordered project: reload() re-selects the dragged layers by
+    // fileinfo pointer and keeps the active row on its layer.
+    emit layerReorderRequested(order);
+    reload();
+    if (moved.size() == 1) {
+        const int select = std::min(k, m_model->rowCount() - 1);
+        if (select >= 0) {
+            selectionModel()->setCurrentIndex(
+                m_model->index(select, 0),
+                QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        }
+    }
+    emit layersReordered(moved.first(), k);
+    return true;
+}
+
+void LayerList::reselectPendingGroup()
+{
+    QList<int> rows;
+    int activeSlot = -1;
+    for (int i = 0; i < m_rowFiles.size(); ++i) {
+        if (m_pendingGroup.contains(m_rowFiles.at(i))) {
+            rows.append(i);
+        }
+        if (m_pendingActive == m_rowFiles.at(i)) {
+            activeSlot = i;
+        }
+    }
+    m_pendingGroup.clear();
+    m_pendingActive = nullptr;
+    if (rows.isEmpty()) {
         return;
     }
-    const int final = std::min(target, m_project.last_loaded);
-    m_dragCleanupPending = true;
-    m_pendingSelect = final;
-    m_project.change_layer_order(from, final);
-    reload();
-    const int select = std::min(final, m_model->rowCount() - 1);
-    if (select >= 0) {
-        selectionModel()->setCurrentIndex(
-            m_model->index(select, 0),
-            QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    selectionModel()->setCurrentIndex(
+        m_model->index(rows.first(), 0),
+        QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    for (int row : rows) {
+        if (row != rows.first()) {
+            selectionModel()->select(
+                m_model->index(row, 0),
+                QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        }
     }
-    emit layersReordered(from, final);
+    if (activeSlot >= 0) {
+        // The active row follows its layer; NoUpdate keeps the group.
+        selectionModel()->setCurrentIndex(
+            m_model->index(activeSlot, 0),
+            QItemSelectionModel::NoUpdate);
+    }
 }
 
 void LayerList::saveColumnWidths()
