@@ -108,6 +108,46 @@ QIcon zoomGlyphIcon(const QString &kind)
     return QIcon(pixmap);
 }
 
+/// Small drawn glyphs for the file toolbar buttons, same style as the zoom glyphs.
+QIcon fileGlyphIcon(const QString &kind)
+{
+    QPixmap pixmap(22, 22);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    QPen pen(QColor(70, 70, 70));
+    pen.setWidthF(2.0);
+    painter.setPen(pen);
+    if (kind == QStringLiteral("new")) {
+        // Page with a folded corner and a plus sign.
+        painter.drawLine(5, 3, 13, 3);
+        painter.drawLine(13, 3, 17, 7);
+        painter.drawLine(17, 7, 17, 19);
+        painter.drawLine(17, 19, 5, 19);
+        painter.drawLine(5, 19, 5, 3);
+        painter.drawLine(13, 3, 13, 7);
+        painter.drawLine(13, 7, 17, 7);
+        painter.drawLine(11, 10, 11, 16);
+        painter.drawLine(8, 13, 14, 13);
+    } else if (kind == QStringLiteral("open")) {
+        // Open folder: back with tab plus the tilted front flap.
+        painter.drawLine(3, 16, 3, 5);
+        painter.drawLine(3, 5, 8, 5);
+        painter.drawLine(8, 5, 10, 7);
+        painter.drawLine(10, 7, 17, 7);
+        painter.drawLine(17, 7, 17, 10);
+        painter.drawLine(3, 16, 5, 10);
+        painter.drawLine(5, 10, 20, 10);
+        painter.drawLine(20, 10, 19, 16);
+        painter.drawLine(3, 16, 19, 16);
+    } else {
+        // Revert: circular reload arrow.
+        painter.drawArc(4, 4, 14, 14, 90 * 16, 270 * 16);
+        painter.drawLine(18, 9, 15, 12);
+        painter.drawLine(18, 9, 21, 12);
+    }
+    return QIcon(pixmap);
+}
+
 QColor layerColorToQColor(const gerbv_color_t &color, uint16_t alpha)
 {
     return QColor(qBound(0, color.red * 255 / UINT16_MAX, 255),
@@ -271,13 +311,6 @@ void MainWindow::createDocks()
     auto *layersPage = new QWidget(this);
     auto *layersLayout = new QVBoxLayout(layersPage);
     layersLayout->setContentsMargins(2, 2, 2, 2);
-    m_renderCombo = new QComboBox(layersPage);
-    m_renderCombo->addItem(tr("Normal"));
-    m_renderCombo->addItem(tr("High quality"));
-    m_renderCombo->setToolTip(tr("Rendering type"));
-    connect(m_renderCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &MainWindow::renderComboChanged);
-    layersLayout->addWidget(m_renderCombo);
 
     m_layerList = new LayerList(m_project, layersPage);
     layersLayout->addWidget(m_layerList, 1);
@@ -730,9 +763,6 @@ void MainWindow::createMenus()
     auto *aboutAction = helpMenu->addAction(tr("&About QGerbV..."), this,
                                             &MainWindow::about);
     aboutAction->setToolTip(tr("View information about QGerbV"));
-    auto *bugsAction = helpMenu->addAction(tr("Known &bugs in this version..."),
-                                           this, &MainWindow::showKnownBugs);
-    bugsAction->setToolTip(tr("View list of known QGerbV bugs"));
 }
 
 void MainWindow::createToolBar()
@@ -742,13 +772,16 @@ void MainWindow::createToolBar()
 
     auto *newAction = m_toolBar->addAction(tr("New"), this,
                                            &MainWindow::newProject);
+    newAction->setIcon(fileGlyphIcon(QStringLiteral("new")));
     newAction->setToolTip(tr("Close all layers and start a new project"));
     auto *openAction = m_toolBar->addAction(tr("Open"), this,
                                             &MainWindow::openFilesDialog);
+    openAction->setIcon(fileGlyphIcon(QStringLiteral("open")));
     openAction->setToolTip(tr("Open QGerbV project, Gerber, drill, or "
                               "pick&place files"));
     auto *revertAction = m_toolBar->addAction(tr("Revert"), this,
                                               &MainWindow::revertAll);
+    revertAction->setIcon(fileGlyphIcon(QStringLiteral("revert")));
     revertAction->setToolTip(tr("Reload all layers in project"));
 
     m_toolBar->addSeparator();
@@ -761,6 +794,16 @@ void MainWindow::createToolBar()
     for (QAction *action : m_toolActions) {
         m_toolBar->addAction(action);
     }
+
+    // Render quality moved here from the Layers dock.
+    m_toolBar->addSeparator();
+    m_renderCombo = new QComboBox(this);
+    m_renderCombo->addItem(tr("Normal"));
+    m_renderCombo->addItem(tr("High quality"));
+    m_renderCombo->setToolTip(tr("Rendering type"));
+    connect(m_renderCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::renderComboChanged);
+    m_toolBar->addWidget(m_renderCombo);
 }
 
 void MainWindow::updateTitle()
@@ -2040,29 +2083,6 @@ void MainWindow::deleteSelectedObjects()
     m_statusRight->setText(tr("No object selected. Objects can only be "
                               "selected in the active layer."));
     refreshLayers();
-}
-
-void MainWindow::showKnownBugs()
-{
-    QString text;
-#include "bugs.c"
-    for (int i = 0; bugs_string_array[i] != nullptr; ++i) {
-        const QString line = QString::fromUtf8(bugs_string_array[i]);
-        text += (line.isEmpty() ? QString() : line) + QLatin1Char('\n');
-    }
-
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("Known bugs in QGerbV"));
-    auto *layout = new QVBoxLayout(&dialog);
-    auto *label = new QLabel(text, &dialog);
-    label->setWordWrap(true);
-    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    layout->addWidget(label);
-    auto *buttons =
-        new QDialogButtonBox(QDialogButtonBox::Ok, &dialog);
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    layout->addWidget(buttons);
-    dialog.exec();
 }
 
 void MainWindow::about()

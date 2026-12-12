@@ -81,7 +81,6 @@ private slots:
     void exportRender(gerbvExport::Type type);
     void exportGeometry(gerbvExport::Type type, bool merge);
     void about();
-    void showKnownBugs();
     void printPage();
     void analyzeGerbers();
     void alignLayers(int secondToFirst);
