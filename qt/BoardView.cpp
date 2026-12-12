@@ -488,9 +488,8 @@ void BoardView::findSelection(int action, bool box, const QPointF &corner1,
         }
         std::println(std::cerr);
     }
-    emit statusMessage(count == 0
-                           ? tr("No object selected.")
-                           : tr("%1 object are currently selected").arg(count));
+    emit statusMessage(count == 0 ? tr("No object selected.")
+                                  : tr("%1 object(s) selected").arg(count));
 }
 
 void BoardView::resetSelectionCycle()
@@ -609,7 +608,7 @@ void BoardView::cyclePointSelection(const QPointF &pos)
                    item.netIndex, item.blockIndex);
         std::println(std::cerr);
     }
-    emit statusMessage(tr("%1 object are currently selected")
+    emit statusMessage(tr("%1 object(s) selected")
                            .arg(selection_length(&m_selection)));
 }
 
@@ -702,7 +701,7 @@ void BoardView::mousePressEvent(QMouseEvent *event)
                 cyclePointSelection(event->position());
             } else {
                 emit statusMessage(
-                    tr("%1 object are currently selected")
+                    tr("%1 object(s) selected")
                         .arg(selection_length(&m_selection)));
                 emit contextMenuRequested(event->globalPos());
             }
