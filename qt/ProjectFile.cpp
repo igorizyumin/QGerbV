@@ -280,6 +280,11 @@ bool open(gerbv_project_t &project, const QString &filename, QString *error)
         }
     }
 
+    /* Table colors handed out during the load below (kept for layers whose
+     * saved color is missing or invalid) start from the head of the
+     * default color table. */
+    project.defaultColorIndex = 0;
+
     const QJsonArray layers = root.value(QStringLiteral("layers")).toArray();
     const QString dir = QFileInfo(filename).absolutePath();
     for (const QJsonValue &layerValue : layers) {
@@ -380,6 +385,10 @@ bool open(gerbv_project_t &project, const QString &filename, QString *error)
             fileInfo->transform.mirrorAroundY = mirror.at(1).toBool() ? 1 : 0;
         }
     }
+
+    /* Restart the color sequence for layers added after this open, despite
+     * the index having advanced over the restored layers. */
+    project.defaultColorIndex = 0;
 
     project.project = filename.toStdString();
     return true;

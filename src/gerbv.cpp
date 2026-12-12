@@ -354,6 +354,11 @@ gerbv_project::unload_layer(int index)
      * file.size() >= last_loaded + 1 with slots [0, last_loaded] non-null. */
     gerbvProject->file.erase(gerbvProject->file.begin() + index);
     gerbvProject->last_loaded--;
+    /* When the project becomes empty, restart the layer color sequence
+     * so the next added layer gets the first (preferred) color again. */
+    if (gerbvProject->last_loaded < 0) {
+	gerbvProject->defaultColorIndex = 0;
+    }
 } /* gerbv_unload_layer */
 
 /* ------------------------------------------------------------------ */
@@ -369,6 +374,9 @@ gerbv_project::unload_all_layers()
 	if (gerbvProject->file[index] && !gerbvProject->file[index]->name.empty()) {
 	    unload_layer(index);
 	}
+    }
+    if (gerbvProject->last_loaded < 0) {
+	gerbvProject->defaultColorIndex = 0;
     }
 } /* gerbv_unload_all_layers */
 
