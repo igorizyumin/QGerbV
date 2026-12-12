@@ -1514,7 +1514,9 @@ void MainWindow::layerColorRequested(int index)
     gerbv_fileinfo_t *file = m_project.file[index].get();
     QColorDialog dialog(this);
     dialog.setOption(QColorDialog::ShowAlphaChannel);
-    dialog.setOption(QColorDialog::DontUseNativeDialog);
+    // Native picker (like the background dialog): ShowAlphaChannel drives the
+    // NSColorPanel opacity slider and Qt's cocoa helper round-trips alpha both
+    // ways, so layer alpha survives; DontUseNativeDialog is no longer needed.
     dialog.setWindowTitle(tr("Select a color"));
     dialog.setCurrentColor(layerColorToQColor(file->color, file->alpha));
     if (dialog.exec() != QDialog::Accepted) {
