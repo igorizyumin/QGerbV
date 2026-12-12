@@ -1,15 +1,14 @@
 /*
- * gEDA - GNU Electronic Design Automation
  * This file is a part of Gerbv.
  *
  *   Copyright (C) 2000-2003 Stefan Petersen (spe@stacken.kth.se)
  *
  * $Id$
  *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2 of the License, or
- * (at your option) any later version.
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -17,8 +16,8 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111 USA
+ * along with this program; if not, see
+ * <https://www.gnu.org/licenses/>.
  */
 
 //! \example example1.c
@@ -1021,13 +1020,6 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, /*!< the fil
 		const gerbv_user_transformation_t &transform /*!< the transformation to apply before exporting */
 );
 
-//! Export an image to a new file in gEDA PCB format
-//! \return true if successful, or false if not
-bool
-gerbv_export_geda_pcb_file_from_image (std::string_view filename, /*!< the filename for the new file */
-		const gerbv_image_t &image, /*!< the image to export */
-		const gerbv_user_transformation_t &transform /*!< the transformation to apply before exporting */
-);
 
 
 		

@@ -1,8 +1,17 @@
 // Qt6 frontend for gerbv
-// This program is free software; you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation; either version 2 of the License, or
-// (at your option) any later version.
+// This program is free software; you can redistribute it and/or
+// modify it under the terms of the GNU General Public License
+// as published by the Free Software Foundation; either version 2
+// of the License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program; if not, see
+// <https://www.gnu.org/licenses/>.
 
 /** \file MainWindow.cpp
     \brief Implementation of the main window. */
@@ -420,10 +429,6 @@ void MainWindow::createMenus()
     addExport(tr("&ISEL NCP drill..."),
               tr("Export active layer to an ISEL Automation NCP drill file"),
               [this] { exportGeometry(gerbvExport::Type::IdRill, false); });
-    exportMenu->addSeparator();
-    addExport(tr("gEDA P&CB (beta)..."),
-              tr("Export active layer to a gEDA PCB file"),
-              [this] { exportGedaPcb(); });
 
     fileMenu->addSeparator();
 
@@ -1195,28 +1200,6 @@ void MainWindow::exportGeometryForLayer(gerbvExport::Type type, int index,
     default:
         break;
     }
-}
-
-void MainWindow::exportGedaPcb()
-{
-    const int index = activeLayer();
-    if (index < 0 || index > m_project.last_loaded) {
-        return;
-    }
-    gerbv_fileinfo_t *file = m_project.file[index].get();
-    if (!file || !file->image) {
-        return;
-    }
-    const QString filename = QFileDialog::getSaveFileName(
-        this, tr("Export active layer to a gEDA PCB file"),
-        QString::fromUtf8(file->name.c_str())
-            + QStringLiteral(".pcb"));
-    if (filename.isEmpty()) {
-        return;
-    }
-    const QByteArray name = filename.toUtf8();
-    gerbv_export_geda_pcb_file_from_image(name.constData(), *file->image,
-                                          file->transform);
 }
 
 void MainWindow::exportMergedGeometry(gerbvExport::Type type,

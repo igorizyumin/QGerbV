@@ -13,7 +13,6 @@ target_sources(gerbv-lib PRIVATE
                 drill.cpp drill.h
                 drill_stats.cpp drill_stats.h
                 export-drill.cpp
-                export-geda-pcb.cpp
                 export-image.cpp
                 export-svg.cpp export-svg.h
                 export-isel-drill.cpp

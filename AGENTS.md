@@ -28,7 +28,7 @@ Pipeline: **disk → parse → per-layer netlist → cairo render → export**.
   (`enum draw_mode`). The Qt view calls it directly (`qt/BoardView.cpp`).
 - Export: cairo-surface outputs (PNG/PDF/PS) in `src/export-image.cpp`; a custom SVG writer
   that bypasses cairo (`src/export-svg.cpp`, chosen via `use_cairo_svg`); format converters
-  `export-{dxf,rs274x,drill,isel-drill,geda-pcb}.cpp`.
+  `export-{dxf,rs274x,drill,isel-drill}.cpp`.
 
 ## Key Directories
 
