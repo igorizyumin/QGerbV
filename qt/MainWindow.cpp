@@ -369,7 +369,7 @@ void MainWindow::createMenus()
     auto *openAction = fileMenu->addAction(tr("&Open"), this,
                                            &MainWindow::openFilesDialog);
     openAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+O")));
-    openAction->setToolTip(tr("Open Gerbv project, Gerber, drill, or "
+    openAction->setToolTip(tr("Open QGerbV project, Gerber, drill, or "
                               "pick&place files"));
 
     auto *saveLayerAction = fileMenu->addAction(
@@ -456,7 +456,7 @@ void MainWindow::createMenus()
     auto *quitAction = fileMenu->addAction(tr("&Quit"), this,
                                            &QWidget::close);
     quitAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Q")));
-    quitAction->setToolTip(tr("Quit Gerbv"));
+    quitAction->setToolTip(tr("Quit QGerbV"));
 
     m_layerSensitiveActions.append(saveLayerAction);
     m_layerSensitiveActions.append(saveLayerAsAction);
@@ -727,12 +727,12 @@ void MainWindow::createMenus()
     }
 
     auto *helpMenu = menuBar()->addMenu(tr("&Help"));
-    auto *aboutAction = helpMenu->addAction(tr("&About Gerbv..."), this,
+    auto *aboutAction = helpMenu->addAction(tr("&About QGerbV..."), this,
                                             &MainWindow::about);
-    aboutAction->setToolTip(tr("View information about Gerbv"));
+    aboutAction->setToolTip(tr("View information about QGerbV"));
     auto *bugsAction = helpMenu->addAction(tr("Known &bugs in this version..."),
                                            this, &MainWindow::showKnownBugs);
-    bugsAction->setToolTip(tr("View list of known Gerbv bugs"));
+    bugsAction->setToolTip(tr("View list of known QGerbV bugs"));
 }
 
 void MainWindow::createToolBar()
@@ -745,7 +745,7 @@ void MainWindow::createToolBar()
     newAction->setToolTip(tr("Close all layers and start a new project"));
     auto *openAction = m_toolBar->addAction(tr("Open"), this,
                                             &MainWindow::openFilesDialog);
-    openAction->setToolTip(tr("Open Gerbv project, Gerber, drill, or "
+    openAction->setToolTip(tr("Open QGerbV project, Gerber, drill, or "
                               "pick&place files"));
     auto *revertAction = m_toolBar->addAction(tr("Revert"), this,
                                               &MainWindow::revertAll);
@@ -767,9 +767,9 @@ void MainWindow::updateTitle()
 {
     if (!m_project.project.empty()) {
         setWindowTitle(QFileInfo(QString::fromUtf8(m_project.project.c_str())).fileName()
-                       + QStringLiteral(" — Gerbv"));
+                       + QStringLiteral(" — QGerbV"));
     } else {
-        setWindowTitle(tr("Gerbv — gEDA's Gerber Viewer"));
+        setWindowTitle(tr("QGerbV"));
     }
 }
 
@@ -833,7 +833,7 @@ void MainWindow::openFilesDialog()
 {
     const QString directory = QString::fromUtf8(m_project.path.c_str());
     const QStringList files = QFileDialog::getOpenFileNames(
-        this, tr("Open Gerbv project, Gerber, drill, or pick&place files"),
+        this, tr("Open QGerbV project, Gerber, drill, or pick&place files"),
         directory);
     if (!files.isEmpty()) {
         openFiles(files);
@@ -859,7 +859,7 @@ ReloadChoice askReloadQuestion(QMainWindow *parent,
 {
     ReloadChoice choice;
     QDialog dialog(parent);
-    dialog.setWindowTitle(QObject::tr("Gerbv — Reload Files"));
+    dialog.setWindowTitle(QObject::tr("QGerbV — Reload Files"));
     auto *layout = new QVBoxLayout(&dialog);
 
     auto *header = new QLabel(&dialog);
@@ -972,7 +972,7 @@ void MainWindow::openFiles(const QStringList &filenames)
                 m_project.path = QFileInfo(filename).path().toStdString();
                 applyProjectRenderType();
             } else {
-                QMessageBox::warning(this, tr("Gerbv Alert"), error);
+                QMessageBox::warning(this, tr("QGerbV Alert"), error);
             }
             continue;
         }
@@ -1009,7 +1009,7 @@ void MainWindow::newProject()
 {
     if (m_project.last_loaded >= 0) {
         const auto answer = QMessageBox::question(
-            this, tr("Gerbv Alert"),
+            this, tr("QGerbV Alert"),
             tr("Close all layers and start a new project?"));
         if (answer != QMessageBox::Yes) {
             return;
@@ -1030,8 +1030,8 @@ void MainWindow::saveLayer()
         return;
     }
     if (!m_project.save_layer_from_index(index, file->fullPathname.c_str())) {
-        QMessageBox::warning(this, tr("Gerbv Alert"),
-                             tr("Gerbv cannot export this file type"));
+        QMessageBox::warning(this, tr("QGerbV Alert"),
+                             tr("QGerbV cannot export this file type"));
     }
     refreshLayers();
 }
@@ -1086,7 +1086,7 @@ void MainWindow::saveLayerAs()
         gerbvExport::Options options;
         if (gerbvExport::exportProject(&m_project, type, filename, options)
             != 0) {
-            QMessageBox::warning(this, tr("Gerbv Alert"), tr("Export failed."));
+            QMessageBox::warning(this, tr("QGerbV Alert"), tr("Export failed."));
         }
     }
 }
@@ -1099,7 +1099,7 @@ void MainWindow::saveProject()
     }
     QString error;
     if (!projectfile::save(m_project, &error)) {
-        QMessageBox::warning(this, tr("Gerbv Alert"), error);
+        QMessageBox::warning(this, tr("QGerbV Alert"), error);
     }
 }
 
@@ -1111,13 +1111,13 @@ void MainWindow::saveProjectAs()
             : QString::fromUtf8(m_project.project.c_str());
     const QString filename = QFileDialog::getSaveFileName(
         this, tr("Save project as..."), suggested,
-        tr("Gerbv Project (*.gvp);;All files (*)"));
+        tr("QGerbV Project (*.gvp);;All files (*)"));
     if (filename.isEmpty()) {
         return;
     }
     QString error;
     if (!projectfile::saveAs(m_project, filename, &error)) {
-        QMessageBox::warning(this, tr("Gerbv Alert"), error);
+        QMessageBox::warning(this, tr("QGerbV Alert"), error);
         return;
     }
     updateTitle();
@@ -1145,7 +1145,7 @@ void MainWindow::exportRender(gerbvExport::Type type)
     }
     if (gerbvExport::exportProject(&m_project, type, dialog.fileName(), options)
         != 0) {
-        QMessageBox::warning(this, tr("Gerbv Alert"), tr("Export failed."));
+        QMessageBox::warning(this, tr("QGerbV Alert"), tr("Export failed."));
     }
 }
 
@@ -1222,7 +1222,7 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
         }
     }
     if (!merged) {
-        QMessageBox::warning(this, tr("Gerbv Alert"),
+        QMessageBox::warning(this, tr("QGerbV Alert"),
                              tr("No visible layers of this type."));
         return;
     }
@@ -1439,7 +1439,7 @@ void MainWindow::editFileFormat()
     gerbv_fileinfo_t *file = m_project.file[index].get();
     if (!file || !file->image || file->image->info.attr_list.empty()) {
         QMessageBox::warning(
-            this, tr("Gerbv Alert"),
+            this, tr("QGerbV Alert"),
             tr("Format editing is currently only supported for Excellon "
                "drill file formats."));
         return;
@@ -1947,7 +1947,7 @@ void MainWindow::showObjectProperties()
     gerbv_selection_info_t &sel = m_view->selection();
     if (index < 0 || selection_length(&sel) == 0) {
         QMessageBox::warning(
-            this, tr("Gerbv Alert"),
+            this, tr("QGerbV Alert"),
             tr("Objects must be selected using the pointer tool before you "
                "can view the object properties."));
         return;
@@ -1988,14 +1988,14 @@ bool MainWindow::confirmDeleteObjects()
         return true;
     }
     QDialog dialog(this);
-    dialog.setWindowTitle(tr("Gerbv Alert"));
+    dialog.setWindowTitle(tr("QGerbV Alert"));
     auto *layout = new QVBoxLayout(&dialog);
     auto *label = new QLabel(&dialog);
     label->setTextFormat(Qt::RichText);
     label->setWordWrap(true);
     label->setText(
         tr("<b>Do you want to permanently delete the selected objects from "
-           "<i>visible</i> layers?</b><br><br>Gerbv currently has no undo "
+           "<i>visible</i> layers?</b><br><br>QGerbV currently has no undo "
            "function, so this action cannot be undone. This action will not "
            "change the saved file unless you save the file afterwards."));
     layout->addWidget(label);
@@ -2028,7 +2028,7 @@ void MainWindow::deleteSelectedObjects()
     gerbv_selection_info_t &sel = m_view->selection();
     if (selection_length(&sel) == 0) {
         QMessageBox::warning(
-            this, tr("Gerbv Alert"),
+            this, tr("QGerbV Alert"),
             tr("Objects must be selected using the pointer tool before they "
                "can be deleted."));
         return;
@@ -2052,7 +2052,7 @@ void MainWindow::showKnownBugs()
     }
 
     QDialog dialog(this);
-    dialog.setWindowTitle(tr("Known bugs in Gerbv"));
+    dialog.setWindowTitle(tr("Known bugs in QGerbV"));
     auto *layout = new QVBoxLayout(&dialog);
     auto *label = new QLabel(text, &dialog);
     label->setWordWrap(true);
@@ -2068,8 +2068,8 @@ void MainWindow::showKnownBugs()
 void MainWindow::about()
 {
     QMessageBox::about(
-        this, tr("About Gerbv"),
-        tr("<h3>gerbv %1</h3>"
+        this, tr("About QGerbV"),
+        tr("<h3>QGerbV %1</h3>"
            "<p>A Gerber file viewer (Qt port).</p>"
            "<p>See the GNU General Public License for details.</p>")
             .arg(QString::fromUtf8(GERBV_VERSION_STRING)));
@@ -2077,7 +2077,8 @@ void MainWindow::about()
 
 void MainWindow::restoreSettings()
 {
-    QSettings settings;
+    // Pre-rename identity: settings must survive the QGerbV rename.
+    QSettings settings(QStringLiteral("gerbv"), QStringLiteral("gerbv"));
     if (!m_initialSize.isValid()) {
         restoreGeometry(settings.value(QStringLiteral("window/geometry"))
                             .toByteArray());
@@ -2106,7 +2107,8 @@ void MainWindow::restoreSettings()
 void MainWindow::storeSettings()
 {
     m_layerList->saveColumnWidths();
-    QSettings settings;
+    // Pre-rename identity: settings must survive the QGerbV rename.
+    QSettings settings(QStringLiteral("gerbv"), QStringLiteral("gerbv"));
     settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
     settings.setValue(QStringLiteral("window/state"), saveState());
     settings.setValue(QStringLiteral("window/maximized"), isMaximized());
@@ -2127,7 +2129,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
     for (int i = 0; i <= m_project.last_loaded; ++i) {
         if (m_project.file[i] && m_project.file[i]->layer_dirty) {
             const auto answer = QMessageBox::question(
-                this, tr("Gerbv Alert"),
+                this, tr("QGerbV Alert"),
                 tr("There are unsaved changes. Quit anyway?"));
             if (answer != QMessageBox::Yes) {
                 event->ignore();

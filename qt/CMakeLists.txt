@@ -4,12 +4,12 @@
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets PrintSupport)
 
-add_executable(gerbv-qt)
-set_target_properties(gerbv-qt PROPERTIES
-                      OUTPUT_NAME gerbv-qt
+add_executable(QGerbV)
+set_target_properties(QGerbV PROPERTIES
+                      OUTPUT_NAME QGerbV
                       AUTOMOC ON)
 
-target_sources(gerbv-qt PRIVATE
+target_sources(QGerbV PRIVATE
                main.cpp
                AnalyzeDialog.cpp AnalyzeDialog.h
                BoardView.cpp BoardView.h
@@ -26,9 +26,9 @@ target_sources(gerbv-qt PRIVATE
                RulerWidget.cpp RulerWidget.h
                Units.h)
 
-target_compile_definitions(gerbv-qt PRIVATE GERBV_VERSION_STRING="${PROJECT_VERSION}")
+target_compile_definitions(QGerbV PRIVATE GERBV_VERSION_STRING="${PROJECT_VERSION}")
 
-target_link_libraries(gerbv-qt PRIVATE
+target_link_libraries(QGerbV PRIVATE
                       Qt6::Widgets
                       Qt6::PrintSupport
                       gerbv-shared
@@ -37,8 +37,8 @@ target_link_libraries(gerbv-qt PRIVATE
                       config)
 
 if(APPLE)
-    set_target_properties(gerbv-qt PROPERTIES
+    set_target_properties(QGerbV PROPERTIES
                           INSTALL_RPATH "${CMAKE_INSTALL_FULL_LIBDIR}")
 endif()
 
-install(TARGETS gerbv-qt)
+install(TARGETS QGerbV)

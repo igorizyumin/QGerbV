@@ -260,13 +260,14 @@ bool open(gerbv_project_t &project, const QString &filename, QString *error)
     const QJsonObject root = document.object();
     if (root.value(QStringLiteral("format")).toString()
         != QLatin1String(kFormatKey)) {
-        *error = QStringLiteral("%1: not a gerbv project file").arg(filename);
+        *error = QStringLiteral("%1: not a QGerbV project file")
+                     .arg(filename);
         return false;
     }
     const int version = root.value(QStringLiteral("version")).toInt(1);
     if (version > kFormatVersion) {
         GERB_MESSAGE("The project file \"%s\" is version %d but this copy "
-                       "of gerbv only knows version %d. You may experience "
+                       "of QGerbV only knows version %d. You may experience "
                        "unexpected results.",
                      qUtf8Printable(filename), version, kFormatVersion);
     }

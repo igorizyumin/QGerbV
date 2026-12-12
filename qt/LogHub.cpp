@@ -54,7 +54,7 @@ void LogHub::logBridge(void * /*userData*/, int level,
     if (level & GERBV_LOG_FATAL_FLAG) {
         QMessageBox::critical(
             nullptr, QStringLiteral("Fatal Error"),
-            QObject::tr("Fatal error: %1\n\nGerbv will be closed now!").arg(text));
+            QObject::tr("Fatal error: %1\n\nQGerbV will be closed now!").arg(text));
         std::exit(1);
     }
     emit hub.messageLogged(level, text);

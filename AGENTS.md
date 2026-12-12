@@ -2,7 +2,7 @@
 
 gerbv is a viewer/renderer for **Gerber RS-274X, Excellon drill, and CSV pick-and-place**
 files. A reusable **libgerbv** library (`src/`) plus a **Qt6** GUI (`qt/`, executable
-`gerbv-qt`, which also serves as the headless CLI). GPL-2.0. Active branch is `develop`
+`QGerbV`, which also serves as the headless CLI). GPL-2.0. Active branch is `develop`
 (`main` is frozen). C23/C++23, CMake + Ninja.
 
 ## Architecture & Data Flow
@@ -35,7 +35,7 @@ Pipeline: **disk → parse → per-layer netlist → cairo render → export**.
 | Path | Purpose |
 |------|---------|
 | `src/` | libgerbv library: parsers, netlist, render, export, stats |
-| `qt/` | Qt6 GUI (`gerbv-qt`): MainWindow, BoardView, ProjectFile, AnalyzeDialog, LogHub |
+| `qt/` | Qt6 GUI (`QGerbV`): MainWindow, BoardView, ProjectFile, AnalyzeDialog, LogHub |
 | `test/` | CTest suite, fixtures (`inputs/`), goldens (`golden/`, `golden_export/`) |
 | `cmake/` | presets, toolchains, CPack, codegen/gettext helpers |
 | `locale/` | gettext catalogs (ja, ru) |
@@ -57,11 +57,11 @@ ctest --test-dir build-macos-clang -C Debug             # run all 3 CTest tests
   variants). List with `cmake --list-presets`.
 - The whole PNG regression suite is **one** CTest test; to run a single sub-test, invoke the
   script directly from `test/`:
-  `GERBV=../build-macos-clang/qt/Debug/gerbv-qt LD_LIBRARY_PATH=../build-macos-clang/src/Debug bash run_tests.sh <name>`
+  `GERBV=../build-macos-clang/qt/Debug/QGerbV LD_LIBRARY_PATH=../build-macos-clang/src/Debug bash run_tests.sh <name>`
 - Regenerate goldens (only after visually confirming the change is correct):
   `./run_tests.sh --regen <name>`, `./run_export_tests.sh --regen`.
-- The executable is **`gerbv-qt`** (`build-macos-clang/qt/Debug/gerbv-qt`); it doubles as a
-  headless CLI (`gerbv -x <fmt> -o <out>`). There is no separate C CLI binary.
+- The executable is **`QGerbV`** (`build-macos-clang/qt/Debug/QGerbV`); it doubles as a
+  headless CLI (`QGerbV -x <fmt> -o <out>`). There is no separate C CLI binary.
 - **No linter/formatter** exists (`.clang-format`/`.clang-tidy` deliberately absent). The
   only enforcement is compiler warnings.
 
@@ -164,4 +164,4 @@ No unit-test framework. Three CTest tests (registered in `test/CMakeLists.txt`):
   `locale/CMakeLists.txt`; Qt `tr()` strings are currently untranslated (no `QTranslator`
   wiring).
 - Some packaging scripts still reference a binary named `gerbv`/`gerbv.exe` that no longer
-  exists (it is `gerbv-qt`).
+  exists (it is `QGerbV`).

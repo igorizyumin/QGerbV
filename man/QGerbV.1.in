@@ -1,17 +1,17 @@
-.TH gerbv 1 "March 2026" Version @VERSION@
+.TH QGerbV 1 "March 2026" Version @VERSION@
 .SH NAME
-gerbv - Gerber Viewer
+QGerbV - Gerber Viewer
 .SH SYNOPSIS
-.B gerbv [OPTIONS]  [gerberfile[s]|directory]
+.B QGerbV [OPTIONS]  [gerberfile[s]|directory]
 .SH DESCRIPTION
 .PP
-\fIgerbv\fP is a viewer for RS274-X, commonly known as Gerber, files.
+\fIQGerbV\fP is a viewer for RS274-X, commonly known as Gerber, files.
 RS274-X files are generated from different PCB CAD programs and are
 used in the printed circuit board manufacturing process.
-\fIgerbv\fP also supports Excellon/NC drill files as well as XY (centroid)
+\fIQGerbV\fP also supports Excellon/NC drill files as well as XY (centroid)
 pick-and-place files produced by the program PCB (http://pcb.geda-project.org/).
 .PP
-If a directory is given instead of a file, \fIgerbv\fP scans it for
+If a directory is given instead of a file, \fIQGerbV\fP scans it for
 loadable files (RS274-X, Excellon drill, pick-and-place, and legacy
 RS274-D). Detection is content-based, not extension-based, so files
 with non-standard extensions or no extension at all (e.g. Altium output)
@@ -25,9 +25,9 @@ on the command line. Scanning is not recursive.
 On some platforms, which hasn't long option available, only
 short options are available.
 
-.SS gerbv General options:
+.SS QGerbV General options:
 .BI -V|--version
-Print the version number of gerbv and exit.
+Print the version number of QGerbV and exit.
 .TP
 .BI -h|--help
 Print a brief usage guide and exit.
@@ -62,7 +62,7 @@ Read Excellon tools from the file \fI<filename>\fP.
 Load a stored project. Please note that the project file must be stored in
 the same directory as the Gerber files.
 
-.SS gerbv Export-specific options:
+.SS QGerbV Export-specific options:
 The following commands can be used in combination with the \-x flag:
 .TP
 .BI -B<b>|--border=<b>
@@ -105,7 +105,7 @@ the image to this size.
 .BI -x<format>|--export=<format>
 Export to a file and set the format for the output file. Supported
 formats are: png, pdf, ps, svg, rs274x, drill, idrill (ISEL NCP drill).
-If gerbv was compiled with libdxflib support, dxf is also available.
+If QGerbV was compiled with libdxflib support, dxf is also available.
 .TP
 .B --svg-layers
 Export visible layers as Inkscape SVG layers. This option is only used with
@@ -115,11 +115,11 @@ or
 .
 
 .SH GENERAL
-When you start gerbv you can give the files to be loaded on the command line,
+When you start QGerbV you can give the files to be loaded on the command line,
 either as each file separated with a space or by using wildcards. You can also
-pass a directory path (e.g. \fBgerbv .\fP or \fBgerbv ./gerbers/\fP) to load
+pass a directory path (e.g. \fBQGerbV .\fP or \fBQGerbV ./gerbers/\fP) to load
 all recognized files from that directory. This works with export mode too:
-\fBgerbv \-\-export=png \-o board.png ./gerbers/\fP composites all layers
+\fBQGerbV \-\-export=png \-o board.png ./gerbers/\fP composites all layers
 into a single output image.
 
 The user interface is graphical. Simply press and drag middle mouse button
@@ -177,7 +177,7 @@ i.e. superimposing. With the default Cairo renderer, each layer is drawn with
 per-layer alpha transparency, producing a natural stacked view.
 
 .SH PROJECTS
-gerbv can also handle projects. A project consist of bunch of 
+QGerbV can also handle projects. A project consist of bunch of 
 loaded layers with their resp. color and the background color. The easiest
 way to create a project is to load all files you want into the layer
 you want, set all the colors etc and do a "Save Project As...".
@@ -219,17 +219,17 @@ be ".drl", so it makes sense to keep it this way. Some board houses are
 still using CAM software from DOS era, so you may want to exercise caution
 before going beyond the 8.3 naming convention.
 
-When \fIgerbv\fP reads the Tools file it also checks that there are no
+When \fIQGerbV\fP reads the Tools file it also checks that there are no
 duplicate definitions of tools. This does happen from time to time as you
 edit the file by hand, especially if you, during design, add or remove parts
 from the board and then have to add new tools into the Tools file. The
 duplicate tools are a very serious error which will stop (HOLD) your board
-until you fix the Tools file and maybe the Excellon file. \fIgerbv\fP will
+until you fix the Tools file and maybe the Excellon file. \fIQGerbV\fP will
 detect duplicate tools if they are present, and will exit immediately to
 indicate such a fatal error in a very obvious way. A message will also be
 printed to standard error.
 
-If your Excellon file does not contain tool definitions then \fIgerbv\fP
+If your Excellon file does not contain tool definitions then \fIQGerbV\fP
 will preconfigure the tools by deriving the diameter of the drill bit
 from the tool number. This is probably not what you want, and you
 will see warnings printed on the console.

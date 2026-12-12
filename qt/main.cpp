@@ -152,8 +152,11 @@ void fileLogHandler(void * /*userData*/, int level, const char *message)
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("gerbv"));
-    app.setApplicationDisplayName(QStringLiteral("gerbv"));
+    app.setApplicationName(QStringLiteral("QGerbV"));
+    app.setApplicationDisplayName(QStringLiteral("QGerbV"));
+    // Keep the pre-rename "gerbv" identity for QSettings (constructed with
+    // explicit org/app at every settings site) so user settings survive the
+    // rename to QGerbV.
     app.setOrganizationName(QStringLiteral("gerbv"));
     app.setApplicationVersion(QString::fromUtf8(GERBV_VERSION_STRING));
 
@@ -229,7 +232,7 @@ int main(int argc, char *argv[])
         QStringLiteral("axis"));
     QCommandLineOption projectOption(
         {QStringLiteral("p"), QStringLiteral("project")},
-        QObject::tr("Load the given Gerbv project file"),
+        QObject::tr("Load the given QGerbV project file"),
         QStringLiteral("file"));
     QCommandLineOption toolsOption(
         {QStringLiteral("t"), QStringLiteral("tools")},
@@ -311,7 +314,9 @@ int main(int argc, char *argv[])
         } else if (unit == QLatin1String("inch") || unit == QLatin1String("in")) {
             index = 2;
         }
-        QSettings().setValue(QStringLiteral("visual/unit"), index);
+        // Pre-rename identity: settings must survive the QGerbV rename.
+        QSettings(QStringLiteral("gerbv"), QStringLiteral("gerbv"))
+            .setValue(QStringLiteral("visual/unit"), index);
     }
 
     std::unique_ptr<gerbv_project_t> project = gerbv_create_project();

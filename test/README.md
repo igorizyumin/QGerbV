@@ -30,7 +30,7 @@ The CTest integration runs all regression tests as a single test (`gerbv_regress
 To run only one specific sub-test, invoke the script directly with its name:
 
 ```sh
-GERBV=../build/src/Debug/gerbv-qt \
+GERBV=../build/src/Debug/QGerbV \
 LD_LIBRARY_PATH=../build/src/Debug:$LD_LIBRARY_PATH \
 bash run_tests.sh LimeSDR
 ```

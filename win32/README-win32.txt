@@ -10,5 +10,5 @@ Build from source inside msys2:
   cmake -S . -B build -G Ninja
   cmake --build build
 
-The result is a native WIN32 application (qt/gerbv-qt.exe); Windows
+The result is a native WIN32 application (qt/QGerbV.exe); Windows
 artifacts are produced by .mc/package-msys2.sh.

@@ -25,7 +25,7 @@ add_test(NAME export_goldens
 
 foreach(_test gerbv_regression_tests project_file_roundtrip export_goldens)
     set_tests_properties(${_test} PROPERTIES
-        ENVIRONMENT "GERBV=$<TARGET_FILE:gerbv-qt>")
+        ENVIRONMENT "GERBV=$<TARGET_FILE:QGerbV>")
     if(WIN32)
         set_tests_properties(${_test} PROPERTIES
             ENVIRONMENT_MODIFICATION

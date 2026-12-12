@@ -535,13 +535,18 @@ void LayerList::saveColumnWidths()
     QByteArray raw;
     QDataStream stream{&raw, QIODevice::WriteOnly};
     stream << widths;
-    QSettings().setValue(QStringLiteral("layer/columns"), raw);
+    // Pre-rename identity: settings must survive the QGerbV rename.
+    QSettings(QStringLiteral("gerbv"), QStringLiteral("gerbv"))
+        .setValue(QStringLiteral("layer/columns"), raw);
 }
 
 bool LayerList::restoreColumnWidths()
 {
     const QByteArray raw =
-        QSettings().value(QStringLiteral("layer/columns")).toByteArray();
+        // Pre-rename identity: settings must survive the QGerbV rename.
+        QSettings(QStringLiteral("gerbv"), QStringLiteral("gerbv"))
+            .value(QStringLiteral("layer/columns"))
+            .toByteArray();
     if (raw.isEmpty()) {
         return false;
     }
