@@ -796,33 +796,34 @@ pick_and_place_convert_pnp_data_to_image(
 /*	------------------------------------------------------------------
  *	pick_and_place_parse_file_to_images
  *	------------------------------------------------------------------
- *	Description: Renders a pick and place file to a gerb_image.
- *	A null side pointer means the corresponding image will not be
- *	populated.
+ *	Description: Renders a pick and place file to gerb_image(s).
+ *	Only the sides named in the sides mask are built; the others
+ *	remain null.
  *	Notes: The file format should already be verified before calling
  *       this function, since it does very little sanity checking itself.
  *	------------------------------------------------------------------
  */
-void
-pick_and_place_parse_file_to_images(gerb_file_t &fd,
-			std::unique_ptr<gerbv_image_t> *topImage,
-			std::unique_ptr<gerbv_image_t> *bottomImage) 
-{ 
+PnpImages
+pick_and_place_parse_file_to_images(gerb_file_t &fd, PnpSide sides)
+{
+	PnpImages images;
+	const unsigned requested = static_cast<unsigned>(sides);
 	std::vector<PnpPartData> parsedPickAndPlaceData =
 		pick_and_place_parse_file(&fd);
 
 	if (!parsedPickAndPlaceData.empty()) {
-		if (bottomImage != nullptr && *bottomImage == nullptr) {
-			*bottomImage =
+		if (requested & static_cast<unsigned>(PnpSide::Bottom)) {
+			images.bottom =
 				pick_and_place_convert_pnp_data_to_image(
 					parsedPickAndPlaceData, 0);
 		}
-		if (topImage != nullptr && *topImage == nullptr) {
-			*topImage =
+		if (requested & static_cast<unsigned>(PnpSide::Top)) {
+			images.top =
 				pick_and_place_convert_pnp_data_to_image(
 					parsedPickAndPlaceData, 1);
 		}
 	}
+	return images;
 } /* pick_and_place_parse_file_to_images */
 
 static gerbv_net_t *

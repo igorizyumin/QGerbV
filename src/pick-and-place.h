@@ -63,10 +63,21 @@ struct PnpPartData {
     unsigned int nuf_push;  /* Nuf pushes to estimate stack size */
 };
 
-void
-pick_and_place_parse_file_to_images (gerb_file_t &fd,
-			std::unique_ptr<gerbv_image_t> *topImage,
-			std::unique_ptr<gerbv_image_t> *bottomImage);
+enum class PnpSide : unsigned { Top = 1, Bottom = 2 };
+
+constexpr PnpSide
+operator|(PnpSide a, PnpSide b)
+{
+	return static_cast<PnpSide>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+
+struct PnpImages {
+	std::unique_ptr<gerbv_image_t> top;
+	std::unique_ptr<gerbv_image_t> bottom;
+};
+
+PnpImages
+pick_and_place_parse_file_to_images(gerb_file_t &fd, PnpSide sides);
 
 bool
 pick_and_place_check_file_type(gerb_file_t *fd, bool *returnFoundBinary);

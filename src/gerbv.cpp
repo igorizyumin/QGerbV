@@ -534,18 +534,22 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
 	DPRINTF("Found pick-n-place file");
 	if (!foundBinary || forceLoadFile) {
 		if (!reload) {
-			pick_and_place_parse_file_to_images(*fd, &parsed_image, &parsed_image2);
+			PnpImages images =
+				pick_and_place_parse_file_to_images(*fd, PnpSide::Top | PnpSide::Bottom);
+			parsed_image = std::move(images.top);
+			parsed_image2 = std::move(images.bottom);
 		} else {
 			switch (gerbvProject->file[idx]->image->layertype) {
 			case GERBV_LAYERTYPE_PICKANDPLACE_TOP:
-				/* A null side pointer means "do not refresh this
-				 * side"; only the top image is re-parsed. */
-				pick_and_place_parse_file_to_images(*fd, &parsed_image, nullptr);
+				/* Only the top image is re-parsed. */
+				parsed_image = std::move(
+					pick_and_place_parse_file_to_images(*fd, PnpSide::Top).top);
 				break;
 			case GERBV_LAYERTYPE_PICKANDPLACE_BOT:
 				/* Only the bottom image is re-parsed; it replaces the
 				 * layer in the idx slot, like the top case. */
-				pick_and_place_parse_file_to_images(*fd, nullptr, &parsed_image);
+				parsed_image = std::move(
+					pick_and_place_parse_file_to_images(*fd, PnpSide::Bottom).bottom);
 				break;
 			default:
 				GERB_COMPILE_ERROR(_("%s: unknown pick-and-place board side to reload"), filenameStr.c_str());
