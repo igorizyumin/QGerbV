@@ -551,7 +551,8 @@ int main(int argc, char *argv[])
         }
     }
 
-    MainWindow window(*project, nullptr, initialSize);
+    MainWindow window(*project, nullptr, initialSize,
+                      parser.isSet(projectOption));
     window.show();
 
     // Dev hook: GERBV_SCREENSHOT=<file> grabs the window once (works with

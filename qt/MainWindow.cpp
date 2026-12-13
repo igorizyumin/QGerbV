@@ -188,10 +188,12 @@ QString suggestedExportName(const gerbv_project_t &project,
 } // namespace
 
 MainWindow::MainWindow(gerbv_project_t &project,
-                       QWidget *parent, const QSize &initialSize)
+                       QWidget *parent, const QSize &initialSize,
+                       bool projectLoadedFromFile)
     : QMainWindow(parent)
     , m_project(project)
     , m_initialSize(initialSize)
+    , m_projectLoadedFromFile(projectLoadedFromFile)
 {
     setAcceptDrops(true);
 
@@ -281,8 +283,17 @@ MainWindow::MainWindow(gerbv_project_t &project,
 void MainWindow::applyProjectRenderType()
 {
     m_view->setRenderType(m_project.renderType);
-    m_renderCombo->setCurrentIndex(
-        static_cast<gerbv_render_types_t>(m_project.renderType) == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1);
+    const int index =
+        static_cast<gerbv_render_types_t>(m_project.renderType) == GERBV_RENDER_TYPE_CAIRO_NORMAL ? 0 : 1;
+    // Block the combo signal: renderComboChanged() persists the settings
+    // key, and a project's own renderType must not become the app-level
+    // default. The menu check state is synced directly (setChecked does
+    // not emit triggered).
+    const QSignalBlocker blocker(m_renderCombo);
+    m_renderCombo->setCurrentIndex(index);
+    if (m_renderGroup && m_renderGroup->actions().value(index)) {
+        m_renderGroup->actions()[index]->setChecked(true);
+    }
 }
 
 MainWindow::~MainWindow() = default;
@@ -800,6 +811,8 @@ void MainWindow::createToolBar()
     m_renderCombo = new QComboBox(this);
     m_renderCombo->addItem(tr("Normal"));
     m_renderCombo->addItem(tr("High quality"));
+    // Initial selection matches the core project default (High quality).
+    m_renderCombo->setCurrentIndex(1);
     m_renderCombo->setToolTip(tr("Rendering type"));
     connect(m_renderCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MainWindow::renderComboChanged);
@@ -1608,11 +1621,18 @@ void MainWindow::unitComboChanged(int index)
 
 void MainWindow::renderComboChanged(int index)
 {
-    m_view->setRenderType(static_cast<int>(index == 0 ? GERBV_RENDER_TYPE_CAIRO_NORMAL
-                                     : GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY));
+    m_project.renderType = index == 0
+        ? static_cast<int>(GERBV_RENDER_TYPE_CAIRO_NORMAL)
+        : static_cast<int>(GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY);
+    m_view->setRenderType(m_project.renderType);
     if (m_renderGroup && m_renderGroup->actions().value(index)) {
         m_renderGroup->actions()[index]->setChecked(true);
     }
+    // A combo change is a deliberate user choice: persist it as the
+    // app-level default. Project-file sync goes through
+    // applyProjectRenderType(), which never writes the key.
+    QSettings settings(QStringLiteral("gerbv"), QStringLiteral("gerbv"));
+    settings.setValue(QStringLiteral("visual/rendering/type"), index);
 }
 
 void MainWindow::showBoardPosition(double x, double y)
@@ -2112,9 +2132,17 @@ void MainWindow::restoreSettings()
     m_unit = static_cast<DisplayUnit>(
         settings.value(QStringLiteral("visual/unit"), 0).toInt());
     m_unitCombo->setCurrentIndex(static_cast<int>(m_unit));
-    m_renderCombo->setCurrentIndex(
-        settings.value(QStringLiteral("visual/rendering/type"), 1).toInt());
-    renderComboChanged(m_renderCombo->currentIndex());
+    // Render quality: the saved setting seeds the project unless a project
+    // file was loaded at startup (its renderType wins; applied by
+    // applyProjectRenderType() right after this call). The key itself is
+    // written only by renderComboChanged(), never here.
+    if (!m_projectLoadedFromFile) {
+        const int renderIndex =
+            settings.value(QStringLiteral("visual/rendering/type"), 1).toInt();
+        m_project.renderType = renderIndex == 0
+            ? static_cast<int>(GERBV_RENDER_TYPE_CAIRO_NORMAL)
+            : static_cast<int>(GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY);
+    }
     m_crossAction->setChecked(
         settings.value(QStringLiteral("cross/on/drill/hole"), false).toBool());
     m_view->setCrossOnDrillHoles(m_crossAction->isChecked());
@@ -2133,8 +2161,6 @@ void MainWindow::storeSettings()
     settings.setValue(QStringLiteral("window/state"), saveState());
     settings.setValue(QStringLiteral("window/maximized"), isMaximized());
     settings.setValue(QStringLiteral("visual/unit"), static_cast<int>(m_unit));
-    settings.setValue(QStringLiteral("visual/rendering/type"),
-                      m_renderCombo->currentIndex());
     settings.setValue(QStringLiteral("cross/on/drill/hole"),
                       m_crossAction->isChecked());
     settings.setValue(

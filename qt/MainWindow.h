@@ -58,9 +58,13 @@ public:
     /// least as long as the window (main() declares it before the window,
     /// so the window is destroyed first).
     /// initialSize (if valid) wins over the stored window geometry.
+    /// projectLoadedFromFile: a project file was loaded before the window
+    /// was created (e.g. a CLI .gvp); its renderType then wins over the
+    /// persisted render-quality setting at startup.
     explicit MainWindow(gerbv_project_t &project,
                         QWidget *parent = nullptr,
-                        const QSize &initialSize = QSize());
+                        const QSize &initialSize = QSize(),
+                        bool projectLoadedFromFile = false);
     ~MainWindow() override;
 
     void openFiles(const QStringList &filenames);
@@ -191,6 +195,7 @@ private:
     QAction *m_hideSelectedAction = nullptr;
 
     QSize m_initialSize;
+    bool m_projectLoadedFromFile = false;
     DisplayUnit m_unit = DisplayUnit::Mils;
     DisplayUnit m_rulerUnit = DisplayUnit::Mils;
     bool m_syncingScrollbars = false;

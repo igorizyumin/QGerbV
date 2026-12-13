@@ -213,6 +213,9 @@ gerbv_create_project (void) {
 	/* Will be updated to 0 when first Gerber is loaded */
 	returnProject->last_loaded = -1;
 	returnProject->check_before_delete = true;
+	/* High quality is the default; the Qt frontend may override it from a
+	   project file or the persisted application settings. */
+	returnProject->renderType = static_cast<int>(GERBV_RENDER_TYPE_CAIRO_HIGH_QUALITY);
 
 	return returnProject;
 }
