@@ -457,47 +457,47 @@ struct gerbv_stats {
     std::vector<gerbv_aperture_list_t> aperture_list;
     std::vector<gerbv_aperture_list_t> D_code_list;
 
-    int layer_count;
-    int G0;
-    int G1;
-    int G2;
-    int G3;
-    int G4;
-    int G10;
-    int G11;
-    int G12;
-    int G36;
-    int G37;
-    int G54;
-    int G55;
-    int G70;
-    int G71;
-    int G74;
-    int G75;
-    int G90;
-    int G91;
-    int G_unknown;
+    int layer_count = 0;
+    int G0 = 0;
+    int G1 = 0;
+    int G2 = 0;
+    int G3 = 0;
+    int G4 = 0;
+    int G10 = 0;
+    int G11 = 0;
+    int G12 = 0;
+    int G36 = 0;
+    int G37 = 0;
+    int G54 = 0;
+    int G55 = 0;
+    int G70 = 0;
+    int G71 = 0;
+    int G74 = 0;
+    int G75 = 0;
+    int G90 = 0;
+    int G91 = 0;
+    int G_unknown = 0;
 
-    int D1;
-    int D2;
-    int D3;
+    int D1 = 0;
+    int D2 = 0;
+    int D3 = 0;
 /*    GHashTable *D_user_defined; */
-    int D_unknown;
-    int D_error;
+    int D_unknown = 0;
+    int D_error = 0;
 
-    int M0;
-    int M1;
-    int M2;
-    int M_unknown;
+    int M0 = 0;
+    int M1 = 0;
+    int M2 = 0;
+    int M_unknown = 0;
 
-    int X;
-    int Y;
-    int I;
-    int J;
+    int X = 0;
+    int Y = 0;
+    int I = 0;
+    int J = 0;
 
     /* Must include % RS-274 codes */
-    int star;
-    int unknown;
+    int star = 0;
+    int unknown = 0;
 
   void add_layer(struct gerbv_stats *input_stats, int this_layer);
 };
@@ -514,56 +514,56 @@ using gerbv_drill_list_t = drill_list;
 
 /*! Struct holding statistics of drill commands used.  Used in reporting statistics */
 struct gerbv_drill_stats {
-    int layer_count;
-    
+    int layer_count = 0;
+
     std::vector<gerbv_error_list_t> error_list;
     std::vector<gerbv_drill_list_t> drill_list;
-    int comment;
-    int F;
+    int comment = 0;
+    int F = 0;
 
-    int G00;
-    int G01;
-    int G02;
-    int G03;
-    int G04;
-    int G05;
-    int G32;
-    int G33;
-    int G85;
-    int G87;
-    int G90;
-    int G91;
-    int G93;
-    int G_machine_only;
-    int G_unknown;
+    int G00 = 0;
+    int G01 = 0;
+    int G02 = 0;
+    int G03 = 0;
+    int G04 = 0;
+    int G05 = 0;
+    int G32 = 0;
+    int G33 = 0;
+    int G85 = 0;
+    int G87 = 0;
+    int G90 = 0;
+    int G91 = 0;
+    int G93 = 0;
+    int G_machine_only = 0;
+    int G_unknown = 0;
 
-    int M00;
-    int M01;
-    int M02;
-    int M18;
-    int M25;
-    int M30;
-    int M31;
-    int M45;
-    int M47;
-    int M48;
-    int M70;
-    int M71;
-    int M72;
-    int M80;
-    int M90;
-    int M95;
-    int M97;
-    int M98;
-    int M_machine_only;
-    int M_unknown;
+    int M00 = 0;
+    int M01 = 0;
+    int M02 = 0;
+    int M18 = 0;
+    int M25 = 0;
+    int M30 = 0;
+    int M31 = 0;
+    int M45 = 0;
+    int M47 = 0;
+    int M48 = 0;
+    int M70 = 0;
+    int M71 = 0;
+    int M72 = 0;
+    int M80 = 0;
+    int M90 = 0;
+    int M95 = 0;
+    int M97 = 0;
+    int M98 = 0;
+    int M_machine_only = 0;
+    int M_unknown = 0;
 
-    int R;
+    int R = 0;
 
-    int unknown;
+    int unknown = 0;
 
     /* used to total up the drill count across all layers/sizes */
-    int total_count;
+    int total_count = 0;
 
     std::string detect;
 

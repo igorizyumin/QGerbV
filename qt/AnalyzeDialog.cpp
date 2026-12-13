@@ -56,7 +56,6 @@ QTableWidget *makeTable(const QStringList &headers)
     auto *table = new QTableWidget(0, headers.size());
     table->setHorizontalHeaderLabels(headers);
     table->horizontalHeader()->setSectionsClickable(true);
-    table->setSortingEnabled(true);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->verticalHeader()->setVisible(false);
     return table;
@@ -70,6 +69,20 @@ void addRow(QTableWidget *table, const QStringList &cells)
          ++col) {
         table->setItem(row, col, new QTableWidgetItem(cells[col]));
     }
+}
+
+// Sorting must only be enabled once all rows have been inserted: enabling it
+// during insertion re-sorts the table on every insert, which invalidates the
+// row index captured by addRow().
+void finalizeTable(QTableWidget *table)
+{
+    // Clear the header's default sort indicator before enabling sorting:
+    // QTableView::setSortingEnabled() immediately sorts by the current
+    // indicator (column 0, descending by default), which would reorder the
+    // freshly inserted rows. With no indicator set, the enabling sort is a
+    // no-op and rows stay in insertion order until a header is clicked.
+    table->horizontalHeader()->setSortIndicator(-1, Qt::AscendingOrder);
+    table->setSortingEnabled(true);
 }
 
 QScrollArea *scrollFor(QWidget *widget)
@@ -156,6 +169,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                 fillGeneralErrors(general, stat.error_list, i);
             }
         }
+        finalizeTable(general);
         tabs->addTab(generalTab(summary, general), tr("General"));
 
         const struct {
@@ -183,6 +197,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         }
         addRow(gTable, {QString(), QString::number(stat.G_unknown),
                         tr("unknown G-codes")});
+        finalizeTable(gTable);
         tabs->addTab(scrollFor(gTable), tr("G codes"));
 
         auto *dTable = makeTable({tr("Code"), tr("Count"), tr("Note")});
@@ -196,6 +211,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                         tr("unknown D-codes")});
         addRow(dTable, {QString(), QString::number(stat.D_error),
                         tr("D-code errors")});
+        finalizeTable(dTable);
         tabs->addTab(scrollFor(dTable), tr("D codes"));
 
         auto *mTable = makeTable({tr("Code"), tr("Count"), tr("Note")});
@@ -207,6 +223,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                         QString::fromUtf8(gerber_m_code_name(2))});
         addRow(mTable, {QString(), QString::number(stat.M_unknown),
                         tr("unknown M-codes")});
+        finalizeTable(mTable);
         tabs->addTab(scrollFor(mTable), tr("M codes"));
 
         auto *miscTable = makeTable({tr("Code"), tr("Count")});
@@ -216,15 +233,19 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         addRow(miscTable, {"J", QString::number(stat.J)});
         addRow(miscTable, {"*", QString::number(stat.star)});
         addRow(miscTable, {tr("Unknown"), QString::number(stat.unknown)});
+        finalizeTable(miscTable);
         tabs->addTab(scrollFor(miscTable), tr("Misc. codes"));
 
         if (stat.aperture_list.empty()) {
+            auto *emptyApTable =
+                makeTable({tr("Layer"), tr("D code"),
+                           tr("Aperture"), tr("Param[0]"),
+                           tr("Param[1]"), tr("Param[2]")});
+            finalizeTable(emptyApTable);
             tabs->addTab(
                 generalTab(tr("No aperture definitions found in active "
                               "Gerber file(s)!"),
-                           makeTable({tr("Layer"), tr("D code"),
-                                      tr("Aperture"), tr("Param[0]"),
-                                      tr("Param[1]"), tr("Param[2]")})),
+                           emptyApTable),
                 tr("Aperture definitions"));
         } else {
             auto *apTable =
@@ -241,13 +262,16 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                     QString::number(ap.parameter[2]),
                 });
             }
+            finalizeTable(apTable);
             tabs->addTab(scrollFor(apTable), tr("Aperture definitions"));
         }
 
         if (stat.D_code_list.empty()) {
+            auto *emptyUseTable = makeTable({tr("Code"), tr("Count")});
+            finalizeTable(emptyUseTable);
             tabs->addTab(
                 generalTab(tr("No apertures used in Gerber file(s)!"),
-                           makeTable({tr("Code"), tr("Count")})),
+                           emptyUseTable),
                 tr("Aperture usage"));
         } else {
             auto *useTable = makeTable({tr("Code"), tr("Count")});
@@ -258,6 +282,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                 total += ap.count;
             }
             addRow(useTable, {tr("Total"), QString::number(total)});
+            finalizeTable(useTable);
             tabs->addTab(scrollFor(useTable), tr("Aperture usage"));
         }
 
@@ -298,6 +323,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             fillGeneralErrors(general, stat.error_list, i);
         }
     }
+    finalizeTable(general);
     tabs->addTab(generalTab(summary, general), tr("General"));
 
     auto *gTable = makeTable({tr("Code"), tr("Count"), tr("Note")});
@@ -321,6 +347,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                     tr("machine-only G-codes (ignored)")});
     addRow(gTable, {QString(), QString::number(stat.G_unknown),
                     tr("unknown G-codes")});
+    finalizeTable(gTable);
     tabs->addTab(scrollFor(gTable), tr("G codes"));
 
     auto *mTable = makeTable({tr("Code"), tr("Count"), tr("Note")});
@@ -345,6 +372,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                     tr("machine-only M-codes (ignored)")});
     addRow(mTable, {QString(), QString::number(stat.M_unknown),
                     tr("unknown M-codes")});
+    finalizeTable(mTable);
     tabs->addTab(scrollFor(mTable), tr("M codes"));
 
     auto *miscTable =
@@ -355,6 +383,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
     if (!stat.detect.empty()) {
         addRow(miscTable, {QString(), QString::fromUtf8(stat.detect.c_str())});
     }
+    finalizeTable(miscTable);
     tabs->addTab(scrollFor(miscTable), tr("Misc. codes"));
 
     auto *usageTable =
@@ -367,6 +396,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             QString::number(drill.drill_count),
         });
     }
+    finalizeTable(usageTable);
     tabs->addTab(scrollFor(usageTable), tr("Drill usage"));
 
     layout->addWidget(tabs);
