@@ -76,12 +76,23 @@ void addRow(QTableWidget *table, const QStringList &cells)
 // row index captured by addRow().
 void finalizeTable(QTableWidget *table)
 {
+    QHeaderView *header = table->horizontalHeader();
+
+    // Size the short columns to their content and let the last column,
+    // which holds the long descriptions/notes, absorb the remaining width
+    // instead of staying at the default 100 px section size.
+    const int last = table->columnCount() - 1;
+    for (int col = 0; col < last; ++col) {
+        header->setSectionResizeMode(col, QHeaderView::ResizeToContents);
+    }
+    header->setSectionResizeMode(last, QHeaderView::Stretch);
+
     // Clear the header's default sort indicator before enabling sorting:
     // QTableView::setSortingEnabled() immediately sorts by the current
     // indicator (column 0, descending by default), which would reorder the
     // freshly inserted rows. With no indicator set, the enabling sort is a
     // no-op and rows stay in insertion order until a header is clicked.
-    table->horizontalHeader()->setSortIndicator(-1, Qt::AscendingOrder);
+    header->setSortIndicator(-1, Qt::AscendingOrder);
     table->setSortingEnabled(true);
 }
 
@@ -290,6 +301,9 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, this);
         connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
         layout->addWidget(buttons);
+        // Open wide enough that the stretched final column (long
+        // descriptions/notes) is readable without manual resizing.
+        resize(720, sizeHint().height());
         return;
     }
 
@@ -403,6 +417,9 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, this);
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     layout->addWidget(buttons);
+    // Open wide enough that the stretched final column (long
+    // descriptions/notes) is readable without manual resizing.
+    resize(720, sizeHint().height());
 }
 
 AnalyzeDialog::~AnalyzeDialog() = default;
