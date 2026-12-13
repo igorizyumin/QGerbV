@@ -128,6 +128,7 @@ private:
     void updateTitle();
     void updateLayerDependentState();
     void refreshLayers();
+    void updateAnalyzeEnablement();
     void syncRulers();
     void syncRulersPointer(double x, double y);
     void syncScrollbars();
@@ -193,6 +194,8 @@ private:
     QAction *m_editFormatAction = nullptr;
     QAction *m_showSelectedAction = nullptr;
     QAction *m_hideSelectedAction = nullptr;
+    QAction *m_analyzeGerbersAction = nullptr;
+    QAction *m_analyzeDrillsAction = nullptr;
 
     QSize m_initialSize;
     bool m_projectLoadedFromFile = false;

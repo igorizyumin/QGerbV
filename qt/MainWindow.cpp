@@ -716,20 +716,18 @@ void MainWindow::createMenus()
                    QKeySequence(QStringLiteral("Ctrl+Delete")));
 
     auto *analyzeMenu = menuBar()->addMenu(tr("Analyze"));
-    auto *analyzeGerbersAction =
+    m_analyzeGerbersAction =
         analyzeMenu->addAction(tr("Analyze visible &Gerber layers"), this,
                                &MainWindow::analyzeGerbers);
-    analyzeGerbersAction->setToolTip(
+    m_analyzeGerbersAction->setToolTip(
         tr("Examine a detailed analysis of the contents of all visible "
            "Gerber layers"));
-    analyzeGerbersAction->setEnabled(false);
-    auto *analyzeDrillsAction =
+    m_analyzeDrillsAction =
         analyzeMenu->addAction(tr("Analyze visible &drill layers"), this,
                                &MainWindow::analyzeDrills);
-    analyzeDrillsAction->setToolTip(
+    m_analyzeDrillsAction->setToolTip(
         tr("Examine a detailed analysis of the contents of all visible drill "
            "layers"));
-    analyzeDrillsAction->setEnabled(false);
     auto *benchmarkAction = analyzeMenu->addAction(tr("&Benchmark"), this,
                                                    &MainWindow::runBenchmark);
     benchmarkAction->setToolTip(
@@ -847,10 +845,30 @@ void MainWindow::updateLayerDependentState()
     m_hideSelectedAction->setVisible(group);
 }
 
+void MainWindow::updateAnalyzeEnablement()
+{
+    bool anyGerber = false;
+    bool anyDrill = false;
+    for (int i = 0; i <= m_project.last_loaded; ++i) {
+        gerbv_fileinfo_t *file = m_project.file[i].get();
+        if (!file || !file->isVisible || !file->image) {
+            continue;
+        }
+        if (file->image->layertype == GERBV_LAYERTYPE_DRILL) {
+            anyDrill = true;
+        } else {
+            anyGerber = true;
+        }
+    }
+    m_analyzeGerbersAction->setEnabled(anyGerber);
+    m_analyzeDrillsAction->setEnabled(anyDrill);
+}
+
 void MainWindow::refreshLayers()
 {
     m_layerList->reload();
     updateLayerDependentState();
+    updateAnalyzeEnablement();
     updateInspector();
     m_view->refresh();
     syncRulers();
