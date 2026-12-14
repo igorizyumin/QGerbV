@@ -137,12 +137,6 @@ gerbv_drill_stats_t::add_layer(gerbv_drill_stats_t *input_stats,
 	accum_stats->detect = tmps;
     }
 
-    for (const auto &error : input_stats->error_list) {
-	gerbv_stats_printf(accum_stats->error_list, error.type,
-			    this_layer, "%s", error.error_text.c_str());
-    }
-
-
     DPRINTF("<---  .... Leaving gerbv_drill_stats_add_layer.");
 	    
     return;

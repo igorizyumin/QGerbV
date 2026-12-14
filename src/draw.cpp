@@ -46,6 +46,15 @@ using enum gerbv_mirror_state_t;
 using enum gerbv_axis_select_t;
 using enum gerbv_selection_t;
 
+/* Upper bounds for loop iteration counts derived from file data
+ * (polygon sides, moire circles, step-and-repeat grid).  Without
+ * them a tiny malformed file can request billions of iterations
+ * (e.g. %SR X65535 Y65535*%); truncation is logged. */
+static constexpr int GERBV_DRAW_MAX_FILE_LOOPS = 1000000;
+/* Per-axis limit for step and repeat, so the X*Y product stays
+ * within GERBV_DRAW_MAX_FILE_LOOPS. */
+static constexpr int GERBV_DRAW_MAX_SR_PER_AXIS = 1000;
+
 
 static bool draw_do_vector_export_fix(cairo_t *cairoTarget,
 		double *bg_red, double *bg_green, double *bg_blue);
@@ -351,6 +360,15 @@ static void
 gerbv_draw_polygon(cairo_t *cairoTarget, double outsideDiameter,
 		double numberOfSides, double degreesOfRotation)
 {
+	/* Cap the side count from file data; this also avoids the
+	 * undefined behavior of casting a huge double to int. */
+	if (numberOfSides > GERBV_DRAW_MAX_FILE_LOOPS) {
+		GERB_COMPILE_WARNING (_("Ignoring polygon with %g sides, "
+			"capping to %d"), numberOfSides,
+			GERBV_DRAW_MAX_FILE_LOOPS);
+		numberOfSides = GERBV_DRAW_MAX_FILE_LOOPS;
+	}
+
 	int i, numberOfSidesInteger = static_cast<int>(numberOfSides);
 
 	cairo_rotate(cairoTarget, DEG2RAD(degreesOfRotation));
@@ -588,8 +606,22 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 						CAIRO_OPERATOR_OVER);
 			}
 
-			for (int circle = 0; circle < static_cast<int>(ls.parameter[
-					MOIRE_NUMBER_OF_CIRCLES]); circle++) {
+			/* Cap the circle count from file data; this also
+			 * avoids the undefined behavior of casting a huge
+			 * double to int. */
+			double moireCircles = ls.parameter[
+				MOIRE_NUMBER_OF_CIRCLES];
+			if (moireCircles > GERBV_DRAW_MAX_FILE_LOOPS) {
+				GERB_COMPILE_WARNING (_("Ignoring moire with "
+					"%g circles, capping to %d"),
+					moireCircles,
+					GERBV_DRAW_MAX_FILE_LOOPS);
+				moireCircles = GERBV_DRAW_MAX_FILE_LOOPS;
+			}
+
+			for (int circle = 0;
+					circle < static_cast<int>(moireCircles);
+					circle++) {
 				double dia =
 					diameter - diameterDifference * circle;
 
@@ -598,7 +630,12 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 						"with non positive diameter"),
 						gerbv_aperture_type_name (
 								ls.type));
-					continue;
+					/* The diameter decreases with each
+					 * circle, so once it is at or below
+					 * zero all the rest are too.  A
+					 * continue here would never end the
+					 * loop when diameterDifference <= 0. */
+					break;
 				}
 
 				gerbv_draw_circle (cairoTarget, dia);
@@ -1293,6 +1330,9 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
 
 	const char *pnp_net_label_str_prev = nullptr;
 
+	/* Log-once flag for the step-and-repeat cap truncation. */
+	bool sr_cap_logged = false;
+
 	const std::vector<gerbv_net_t> &netlist = image->netlist;
 
 	for (size_t i = 0; i < netlist.size();
@@ -1411,8 +1451,21 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
 		/* step and repeat */
 		gerbv_step_and_repeat_t *sr = &net->layer->stepAndRepeat;
 		int ix, iy;
-		for (ix = 0; ix < sr->X; ix++) {
-			for (iy = 0; iy < sr->Y; iy++) {
+		/* Cap the grid from file data; a malformed file can
+		 * request e.g. %SR X65535 Y65535*% = 4e9 iterations. */
+		int srX = sr->X > GERBV_DRAW_MAX_SR_PER_AXIS ?
+			GERBV_DRAW_MAX_SR_PER_AXIS : sr->X;
+		int srY = sr->Y > GERBV_DRAW_MAX_SR_PER_AXIS ?
+			GERBV_DRAW_MAX_SR_PER_AXIS : sr->Y;
+		if ((srX != sr->X || srY != sr->Y) && !sr_cap_logged) {
+			sr_cap_logged = true;
+			GERB_COMPILE_WARNING (_("Step and repeat %d x %d "
+				"capped to %d x %d"), sr->X, sr->Y,
+				GERBV_DRAW_MAX_SR_PER_AXIS,
+				GERBV_DRAW_MAX_SR_PER_AXIS);
+		}
+		for (ix = 0; ix < srX; ix++) {
+			for (iy = 0; iy < srY; iy++) {
 				double sr_x = ix * sr->dist_X;
 				double sr_y = iy * sr->dist_Y;
 

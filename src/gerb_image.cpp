@@ -292,7 +292,9 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 		err_unknown_aperture = 0,
 		err_unknown_macro_aperture = 0,
 		err_rotate_oval = 0,
-		err_rotate_rect = 0;
+		err_rotate_rect = 0,
+		err_trans_aper_full = 0,
+		err_no_aperture_slot = 0;
 
 	if (trans->mirrorAroundX || trans->mirrorAroundY) {
 		if (sourceImage->layertype != GERBV_LAYERTYPE_DRILL) {
@@ -378,6 +380,16 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 				&newNet->cirseg->cp_y, trans);
 		}
 
+		/* Never index the aperture array with a number that
+		 * could not be copied over (the translation table
+		 * marks those with -1 when the destination image was
+		 * full): drop the net instead. */
+		if (newNet->aperture < 0 || newNet->aperture >= APERTURE_MAX) {
+			err_no_aperture_slot++;
+			destImage->netlist.pop_back();
+			continue;
+		}
+
 		if (destImage->aperture[newNet->aperture] == nullptr)
 			continue;
 
@@ -405,6 +417,12 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 			}
 
 			if (trans->scaleX == trans->scaleY) {
+				/* Bound-check: transformed apertures are
+				 * appended beyond the last used one. */
+				if (aper_last_id + 1 >= APERTURE_MAX) {
+					err_trans_aper_full++;
+					break;
+				}
 				aper = gerbv_image_duplicate_aperture (
 						destImage->aperture[
 							newNet->aperture].get());
@@ -425,6 +443,13 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 						< GERBV_PRECISION_ANGLE_RAD)
 				break;
 
+			/* Bound-check: transformed apertures are appended
+			 * beyond the last used one. */
+			if (aper_last_id + 1 >= APERTURE_MAX) {
+				err_trans_aper_full++;
+				break;
+			}
+
 			aper = gerbv_image_duplicate_aperture (
 					destImage->aperture[newNet->aperture].get());
 			aper->parameter[0] *= trans->scaleX;
@@ -443,6 +468,7 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 				else
 					err_rotate_oval++;
 
+				delete aper;
 				break;
 			}
 
@@ -453,6 +479,13 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 			break;
 
 		case GERBV_APTYPE_MACRO:
+			/* Bound-check: transformed apertures are appended
+			 * beyond the last used one. */
+			if (aper_last_id + 1 >= APERTURE_MAX) {
+				err_trans_aper_full++;
+				break;
+			}
+
 			aper = gerbv_image_duplicate_aperture (
 					destImage->aperture[newNet->aperture].get());
 			for (gerbv_simplified_amacro_t &sam : aper->simplified) {
@@ -679,13 +712,13 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 		GERB_COMPILE_ERROR(ngettext(
 			"Can't scale %u thermal macro!",
 			"Can't scale %u thermal macros!",
-			err_scale_poly_macro), err_scale_poly_macro);
+			err_scale_thermo_macro), err_scale_thermo_macro);
 
 	if (err_scale_moire_macro)
 		GERB_COMPILE_ERROR(ngettext(
 			"Can't scale %u moire macro!",
 			"Can't scale %u moire macros!",
-			err_scale_poly_macro), err_scale_poly_macro);
+			err_scale_moire_macro), err_scale_moire_macro);
 
 	if (err_rotate_oval)
 		GERB_COMPILE_ERROR(ngettext(
@@ -713,6 +746,18 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 			"Skipped %u macro apertures!",
 			err_unknown_macro_aperture),
 				err_unknown_macro_aperture);
+
+	if (err_trans_aper_full)
+		GERB_COMPILE_ERROR(ngettext(
+			"Skipped %u transformed aperture: aperture table full!",
+			"Skipped %u transformed apertures: aperture table full!",
+			err_trans_aper_full), err_trans_aper_full);
+
+	if (err_no_aperture_slot)
+		GERB_COMPILE_ERROR(ngettext(
+			"Skipped %u net: no free aperture slot in destination image!",
+			"Skipped %u nets: no free aperture slot in destination image!",
+			err_no_aperture_slot), err_no_aperture_slot);
 
 	delete[] trans_apers;
 }
@@ -771,9 +816,18 @@ gerbv_image::duplicate_image (const gerbv_user_transformation_t &transform) cons
        moving and apertures less than 10 up to the correct range */
     for (i = 0; i < APERTURE_MAX; i++) {
 	if (sourceImage->aperture[i] != nullptr) {
-	  gerbv_aperture_t *newAperture = gerbv_image_duplicate_aperture (sourceImage->aperture[i].get());
-
 	  lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, newImage.get());
+	  if (lastUsedApertureNumber < 0) {
+	    /* Destination is full: record -1 so that copy_all_nets()
+	       skips the nets using this aperture instead of indexing
+	       with -1. */
+	    GERB_COMPILE_ERROR(_("No free aperture slot in destination image; "
+		"skipping aperture %d"), i);
+	    gerb_translation_entry_t translationEntry={i,-1};
+	    apertureNumberTable.push_back(translationEntry);
+	    continue;
+	  }
+	  gerbv_aperture_t *newAperture = gerbv_image_duplicate_aperture (sourceImage->aperture[i].get());
 	  /* store the aperture numbers (new and old) in the translation table */
 	  gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
 	  apertureNumberTable.push_back(translationEntry);
@@ -808,14 +862,23 @@ gerbv_image::copy_image (const gerbv_user_transformation_t &transform, gerbv_ima
 	  }
 	  /* else, create a new aperture and put it in the destination image */
 	  else {
-	  	gerbv_aperture_t *newAperture = gerbv_image_duplicate_aperture (sourceImage->aperture[i].get());
-	  
-	  	lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, &destination);
-	  	/* store the aperture numbers (new and old) in the translation table */
-	  	gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
-	  	apertureNumberTable.push_back(translationEntry);
+  	  lastUsedApertureNumber = gerbv_image_find_unused_aperture_number (lastUsedApertureNumber + 1, &destination);
+  	  if (lastUsedApertureNumber < 0) {
+	    /* Destination is full: record -1 so that copy_all_nets()
+	       skips the nets using this aperture instead of indexing
+	       with -1. */
+	    GERB_COMPILE_ERROR(_("No free aperture slot in destination image; "
+		"skipping aperture %d"), i);
+	    gerb_translation_entry_t translationEntry={i,-1};
+	    apertureNumberTable.push_back(translationEntry);
+	    continue;
+	  }
+  	  gerbv_aperture_t *newAperture = gerbv_image_duplicate_aperture (sourceImage->aperture[i].get());
+  	  /* store the aperture numbers (new and old) in the translation table */
+  	  gerb_translation_entry_t translationEntry={i,lastUsedApertureNumber};
+  	  apertureNumberTable.push_back(translationEntry);
 
-	  	destination.aperture[lastUsedApertureNumber].reset(newAperture);
+  	  destination.aperture[lastUsedApertureNumber].reset(newAperture);
 	  }
 	}
     }

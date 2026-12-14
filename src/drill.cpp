@@ -69,6 +69,13 @@ using enum gerbv_omit_zeros_t;
 
 constexpr int DRILL_READ_DOUBLE_SIZE = 32;
 
+/* Upper bound for the number of nets (holes / route segments) produced
+   from a single Excellon file.  A tiny malicious file can otherwise
+   request an absurd amount of nets (e.g. R2000000000, or K x M02
+   pattern replays); parsing is truncated when this is reached (logged
+   once). */
+constexpr size_t DRILL_MAX_NETS = 1000000;
+
 enum drill_file_section_t {
     DRILL_NONE, DRILL_HEADER, DRILL_DATA
 };
@@ -657,6 +664,9 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
     gerbv_drill_stats_t *stats;
     std::string tmps;
     unsigned int file_line = 1;
+    /* Log-once flags for the DoS-cap truncations below. */
+    bool net_cap_logged = false;
+    bool repeat_cap_logged = false;
 
     /*
      * many locales redefine "." as "," and so on, so sscanf and strtod
@@ -808,6 +818,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			    "at line %u in file \"%s\""),
 			file_line, fd.name().c_str());
 
+		delete state;
 		return nullptr;
 	    }
 	    
@@ -872,6 +883,10 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		    curr_net->stop_x /= 25.4;
 		    curr_net->stop_y /= 25.4;
 		}
+
+		/* Check if aperture is set. Skip bbox computation if not. */
+		if (image->aperture[state->current_tool] == nullptr)
+			break;
 
 		r = image->aperture[state->current_tool]->parameter[0]/2;
 
@@ -1164,6 +1179,20 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		    saved_tool = state->current_tool;
 
 		    for (unsigned int i = 0; i < state->pattern_buffer.size(); i++) {
+			/* Bound the replay: K M02 lines replaying N
+			 * buffered holes would otherwise produce N*K nets. */
+			if (image->netlist.size() >= DRILL_MAX_NETS) {
+			    if (!net_cap_logged) {
+				net_cap_logged = true;
+				gerbv_stats_printf(stats->error_list,
+				    GERBV_MESSAGE_WARNING, -1,
+				    _("Drill file \"%s\" exceeds %zu nets "
+					"at line %u; truncating"),
+				    fd.name().c_str(), DRILL_MAX_NETS,
+				    file_line);
+			    }
+			    break;
+			}
 			drill_pattern_entry_t *e = &state->pattern_buffer[i];
 			state->current_tool = e->tool;
 			state->curr_x = e->x + offset_x;
@@ -1298,7 +1327,21 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 	      c = fd.get();
 	      rcnt = 0;
 	      while ( '0' <= c && c <= '9') {
-		rcnt = 10*rcnt + (c - '0');
+		/* Clamp while parsing: R2000000000 would overflow int
+		   and request billions of holes. */
+		if (static_cast<size_t>(rcnt) >= DRILL_MAX_NETS) {
+		    rcnt = static_cast<int>(DRILL_MAX_NETS);
+		    if (!repeat_cap_logged) {
+			repeat_cap_logged = true;
+			gerbv_stats_printf(stats->error_list,
+			    GERBV_MESSAGE_WARNING, -1,
+			    _("Repeat count truncated to %zu at line %u "
+				"in drill file \"%s\""),
+			    DRILL_MAX_NETS, file_line, fd.name().c_str());
+		    }
+		} else {
+		    rcnt = 10*rcnt + (c - '0');
+		}
 		c = fd.get();
 	      }
 	      DPRINTF("working on R code (repeat) with a number of reps equal to {}", rcnt);
@@ -1320,6 +1363,17 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 
 	      /* spit out the drills */
 	      for (c = 1 ; c <= rcnt ; c++) {
+		if (image->netlist.size() >= DRILL_MAX_NETS) {
+		    if (!net_cap_logged) {
+			net_cap_logged = true;
+			gerbv_stats_printf(stats->error_list,
+			    GERBV_MESSAGE_WARNING, -1,
+			    _("Drill file \"%s\" exceeds %zu nets "
+				"at line %u; truncating"),
+			    fd.name().c_str(), DRILL_MAX_NETS, file_line);
+		    }
+		    break;
+		}
 		state->curr_x = start_x + c*step_x;
 		state->curr_y = start_y + c*step_y;
 		DPRINTF("    Repeat #{} - new location is ({:.6g}, {:.6g})", c, state->curr_x, state->curr_y);
@@ -1714,7 +1768,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     	if(fd->get() == 'S'){
     	    if (fd->get() == 'T' ){
     	  	fd->back(4);
-    	  	tmps = get_line(fd++);
+    	  	tmps = get_line(fd);
     	  	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_NOTE, -1,
 			_("Tool change stop switch found \"%s\" "
 			    "at line %u in file \"%s\""),
@@ -1874,11 +1928,6 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		    _("Unexpected EOF encountered in header of "
 			"drill file \"%s\""), fd->name().c_str());
-
-	/* Restore new line character for processing */
-	if ('\n' == temp || '\r' == temp) {
-	    fd->unget();
-	}
 	}
     }   /* while(!done) */  /* Done looking at tool definitions */
 
@@ -2733,6 +2782,19 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	     * and append the rest of the digits.
 	     */
 	    size_t const temp_len = strlen(temp);
+
+	    /* The rebuild below writes max(wantdigits, temp_len)
+	       characters plus the inserted decimal point, so a token
+	       longer than the buffer minus the decimal point and the
+	       terminating NUL would fill tmp2 completely and leave it
+	       unterminated. */
+	    if (temp_len > sizeof(tmp2) - 2) {
+	      std::println(std::cerr, "{}", std::vformat(
+		      _("{}():  token length = {} which exceeds the maximum allowed size"),
+		      std::make_format_args(__FUNCTION__, temp_len)));
+	      return 0;
+	    }
+
 	    DPRINTF("{}():  wantdigits = {}, strlen(\"{}\") = {}",
 		    __FUNCTION__, wantdigits, temp, static_cast<long>(temp_len));
 	    for (i = 0 ; i < wantdigits && i < temp_len ; i++) {
@@ -2784,7 +2846,7 @@ read_double(gerb_file_t *fd, number_fmt_t fmt, gerbv_omit_zeros_t omit_zeros, in
 	    std::println(std::cerr, "{}", std::vformat(
 		    _("{}(): Unhandled fmt ` {}"),
 		    std::make_format_args(__FUNCTION__, fmt_num)));
-	    exit (1);
+	    return 0;
 	  }
 	}
 
