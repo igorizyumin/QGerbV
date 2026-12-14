@@ -785,6 +785,9 @@ void MainWindow::createMenus()
 void MainWindow::createToolBar()
 {
     m_toolBar = addToolBar(tr("Main Toolbar"));
+    // Stable, untranslated key: QMainWindow::saveState() uses objectName as
+    // the state key and warns for every unnamed persisted widget.
+    m_toolBar->setObjectName(QStringLiteral("mainToolBar"));
     m_toolBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     auto *newAction = m_toolBar->addAction(tr("New"), this,
