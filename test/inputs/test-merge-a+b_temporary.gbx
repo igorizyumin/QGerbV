@@ -1,5 +1,5 @@
 G04 This is an RS-274x file exported by *
-G04 gerbv version v2.13.0-134-g3776c41a-dirty *
+G04 gerbv version v2.13.0-197-g2ab5cd1d-dirty *
 G04 More information is available about gerbv at *
 G04 https://gerbv.github.io/ *
 G04 --End of header info--*
@@ -84,7 +84,6 @@ G54D22*
 G01X2657400Y1141700D03*
 G01X1555100Y1141700D03*
 %LPD*%
-G01X0000000Y0000000D02*
 G54D28*
 G01X0346400Y1389700D02*
 G01X0346400Y1385800D01*
