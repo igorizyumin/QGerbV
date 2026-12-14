@@ -90,8 +90,9 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 		return false;
 	}
 
-	/* Output decimals as dots for all locales */
-	setlocale(LC_NUMERIC, "C");
+	/* Output decimals as dots for all locales; the guard restores the
+	   caller's locale on every exit path */
+	const CLocaleGuard cLocaleGuard;
 
 	/* Duplicate the image, cleaning it in the process */
 	img = input_img.duplicate_image(trans);
@@ -251,9 +252,12 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 				dxf->writePolyline(*dw,
 					DL_PolylineData(4, 0, 0, DL_CLOSED_PLINE),
 					*attr);
-				for (i = 0; i < 4; i++)
+				/* NOTE: a distinct loop variable - reusing the
+				   netlist loop's `i` here would skip the next
+				   four nets after every rectangle flash */
+				for (size_t v = 0; v < 4; v++)
 					dxf->writeVertex(*dw,
-						DL_VertexData(x[i], y[i], 0, 0));
+						DL_VertexData(x[v], y[v], 0, 0));
 				dxf->writePolylineEnd(*dw);
 				break;
 			case GERBV_APTYPE_OVAL:
@@ -392,8 +396,6 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 	delete attr;
 	delete dw;
 	delete dxf;
-
-	setlocale(LC_NUMERIC, "");	/* Return to the default locale */
 
 	return true;
 }

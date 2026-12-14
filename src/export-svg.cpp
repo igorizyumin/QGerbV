@@ -377,8 +377,19 @@ svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
 			for (int c = 0; c < numCircles; c++) {
 				double dia = diameter - diaDiff * c;
 
-				if (dia <= 0)
+				if (dia <= 0) {
+					/* dia shrinks monotonically whenever diaDiff >= 0
+					   (any sane aperture), so one non-positive
+					   diameter means every later circle is
+					   invisible too: stop instead of spinning
+					   through the absurd count a corrupt
+					   file could carry.  (With diaDiff < 0
+					   the diameter grows again, so keep
+					   scanning as before.) */
+					if (diaDiff >= 0)
+						break;
 					continue;
+				}
 
 				svg_indent (ctx->body, ctx->indent);
 				ctx->body += gerbv_format(

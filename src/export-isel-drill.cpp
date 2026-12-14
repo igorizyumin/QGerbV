@@ -46,8 +46,10 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, const gerbv_
 	std::ofstream fd(filenameStr);
 	std::vector<int> apertureTable;
 
-	/* force gerbv to output decimals as dots (not commas for other locales) */
-	setlocale(LC_NUMERIC, "C");
+	/* force gerbv to output decimals as dots (not commas for other locales);
+	   the guard restores the caller's locale on every exit path, including
+	   the failed-open return below */
+	const CLocaleGuard cLocaleGuard;
 
 	if (!fd) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
@@ -151,7 +153,5 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, const gerbv_
 	/* write footer */
 	fd << "PROGEND\r\n";
 
-	/* return to the default locale */
-	setlocale(LC_NUMERIC, "");
 	return true;
 }

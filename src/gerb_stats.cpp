@@ -148,6 +148,22 @@ gerbv_stats_printf(std::vector<gerbv_error_list_t> &list, gerbv_message_type_t t
     gerbv_stats_add_error(list, layer, str.c_str(), type);
 }
 
+/* Upper bound for the number of distinct errors kept in one error list.
+   Entries cost ~150-200 bytes each, so without a cap a corrupt or hostile
+   file could grow the list to millions of entries (a 10 MB junk file
+   yields ~10^7 distinct errors -> gigabytes) and make the linear
+   duplicate scan below quadratic in that size.  Beyond the cap, unique
+   errors are folded into a single trailing summary entry; every one of
+   them is still logged through the GERB_* channel at the top of
+   gerbv_stats_add_error(), so no message is lost from the log. */
+static constexpr size_t GERBV_STATS_ERROR_LIST_MAX = 10000;
+
+/* Text of the trailing entry that stands in for further unique errors
+   once the cap is reached.  It is compared verbatim against list
+   entries, so it must stay a fixed, untranslated literal. */
+static constexpr const char GERBV_STATS_SUPPRESSED_TEXT[] =
+	"Further errors suppressed (error list full)";
+
 /* ------------------------------------------------------- */
 void
 gerbv_stats_add_error(std::vector<gerbv_error_list_t> &error_list_in,
@@ -168,6 +184,19 @@ gerbv_stats_add_error(std::vector<gerbv_error_list_t> &error_list_in,
         case GERBV_MESSAGE_NOTE:
             GERB_NOTE("%s", error_text);
             break;
+    }
+
+    /* Cap the list before the duplicate scan: once it is full, unique
+       errors are summarized by one trailing entry and the scan is
+       skipped entirely, so both the memory use and the scan stay
+       bounded (the scan is linear, but never longer than the cap). */
+    if (error_list_in.size() >= GERBV_STATS_ERROR_LIST_MAX) {
+        if (error_list_in.empty()
+        ||  error_list_in.back().error_text != GERBV_STATS_SUPPRESSED_TEXT) {
+            error_list_in.push_back(gerbv_error_list_t{layer,
+                    GERBV_STATS_SUPPRESSED_TEXT, type});
+        }
+        return;
     }
 
     /* Next check to see if this error is already in the list */

@@ -237,7 +237,10 @@ pick_and_place_parse_file(gerb_file_t *fd)
     char          buf[MAXL+2], buf0[MAXL+2];
     char          def_unit[41] = {0,};
     double        tmp_x, tmp_y;
-    gerbv_transf_t *tr_rot = gerb_transf_new();
+    /* RAII: the early returns below (G54/G04 sniffing, unreadable rotation
+       fields) must not leak the transformation */
+    std::unique_ptr<gerbv_transf_t, decltype(&gerb_transf_free)> tr_rot(
+	    gerb_transf_new(), gerb_transf_free);
     std::vector<PnpPartData> pnpParseDataArray;
     bool foundValidDataRow = false;
     /* Unit declaration for "PcbXY Version 1.0" files as exported by pcb */
@@ -382,10 +385,10 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	    pnpPartData.width = 0.01 * i_width;
 	    pnpPartData.shape = PART_SHAPE_RECTANGLE;
 	} else { 
-	    gerb_transf_reset(tr_rot);
-	    gerb_transf_rotate(tr_rot, -DEG2RAD(pnpPartData.rotation));/* rotate it back to get dimensions */
+	    gerb_transf_reset(tr_rot.get());
+	    gerb_transf_rotate(tr_rot.get(), -DEG2RAD(pnpPartData.rotation));/* rotate it back to get dimensions */
 	    gerb_transf_apply( pnpPartData.pad_x -  pnpPartData.mid_x, 
-			       pnpPartData.pad_y - pnpPartData.mid_y, tr_rot, &tmp_x, &tmp_y);
+			       pnpPartData.pad_y - pnpPartData.mid_y, tr_rot.get(), &tmp_x, &tmp_y);
 	    if ((fabs(tmp_y) > fabs(tmp_x/100)) && (fabs(tmp_x) > fabs(tmp_y/100))){
 		pnpPartData.length = 2 * fabs(tmp_x);/* get dimensions*/
 		pnpPartData.width = 2 * fabs(tmp_y);
@@ -399,7 +402,6 @@ pick_and_place_parse_file(gerb_file_t *fd)
 	pnpParseDataArray.push_back(pnpPartData);
 	parsedLines += 1;
     }   
-    gerb_transf_free(tr_rot);
     /* fd->ptr=0; */
     /* rewind(fd->fd); */
 	
@@ -577,7 +579,9 @@ pick_and_place_convert_pnp_data_to_image(
 		const std::vector<PnpPartData> &parsedPickAndPlaceData, int boardSide)
 {
     gerbv_net_t *curr_net = nullptr;
-    gerbv_transf_t *tr_rot = gerb_transf_new();
+    /* RAII: the "no element on this side" return below must not leak */
+    std::unique_ptr<gerbv_transf_t, decltype(&gerb_transf_free)> tr_rot(
+	    gerb_transf_new(), gerb_transf_free);
     bool foundElement = false;
     const double draw_width = 0.01;
 
@@ -622,9 +626,13 @@ pick_and_place_convert_pnp_data_to_image(
 	PnpPartData partData = parsedPickAndPlaceData[i];
 	float radius,labelOffset;  
 
-	curr_net = pnp_new_net(image->netlist);
-	curr_net->layer = image->layers.front().get();
-	curr_net->state = image->states.front().get();
+	/* check if the entry is on the specified layer; this must run before
+	   any net is created for the part, or every filtered-out part would
+	   leave an orphaned, uninitialized net in the image */
+	if ((boardSide == 0) && !((partData.layer[0]=='b') || (partData.layer[0]=='B')))
+		continue;
+	if ((boardSide == 1) && !((partData.layer[0]=='t') || (partData.layer[0]=='T')))
+		continue;
 
 	if ((partData.rotation > 89) && (partData.rotation < 91))
 		labelOffset = fabs(partData.length/2);
@@ -642,12 +650,6 @@ pick_and_place_convert_pnp_data_to_image(
 
 	partData.rotation = DEG2RAD(partData.rotation);
 
-	/* check if the entry is on the specified layer */
-	if ((boardSide == 0) && !((partData.layer[0]=='b') || (partData.layer[0]=='B')))
-		continue;
-	if ((boardSide == 1) && !((partData.layer[0]=='t') || (partData.layer[0]=='T')))
-		continue;
-
 	curr_net = pnp_new_net(image->netlist);
 	pnp_init_net(curr_net, image.get(), partData.designator.c_str(),
 			GERBV_APERTURE_STATE_OFF,
@@ -659,9 +661,9 @@ pick_and_place_convert_pnp_data_to_image(
 	curr_net->start_y = curr_net->stop_y =
 		partData.mid_y + labelOffset + draw_width;   
 
-	gerb_transf_reset(tr_rot);
-	gerb_transf_shift(tr_rot, partData.mid_x, partData.mid_y);
-	gerb_transf_rotate(tr_rot, -partData.rotation);
+	gerb_transf_reset(tr_rot.get());
+	gerb_transf_shift(tr_rot.get(), partData.mid_x, partData.mid_y);
+	gerb_transf_rotate(tr_rot.get(), -partData.rotation);
 	    
 	if ((partData.shape == PART_SHAPE_RECTANGLE) ||
 	    (partData.shape == PART_SHAPE_STD)) {
@@ -672,9 +674,9 @@ pick_and_place_convert_pnp_data_to_image(
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
-	    gerb_transf_apply(partData.length/2, partData.width/2, tr_rot, 
+	    gerb_transf_apply(partData.length/2, partData.width/2, tr_rot.get(), 
 			      &curr_net->start_x, &curr_net->start_y);
-	    gerb_transf_apply(-partData.length/2, partData.width/2, tr_rot, 
+	    gerb_transf_apply(-partData.length/2, partData.width/2, tr_rot.get(), 
 			      &curr_net->stop_x, &curr_net->stop_y);
 	    
 /* TODO: write unifying function */
@@ -684,9 +686,9 @@ pick_and_place_convert_pnp_data_to_image(
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
-	    gerb_transf_apply(-partData.length/2, partData.width/2, tr_rot, 
+	    gerb_transf_apply(-partData.length/2, partData.width/2, tr_rot.get(), 
 			      &curr_net->start_x, &curr_net->start_y);
-	    gerb_transf_apply(-partData.length/2, -partData.width/2, tr_rot, 
+	    gerb_transf_apply(-partData.length/2, -partData.width/2, tr_rot.get(), 
 			      &curr_net->stop_x, &curr_net->stop_y);
 
 	    curr_net = pnp_new_net(image->netlist);
@@ -694,9 +696,9 @@ pick_and_place_convert_pnp_data_to_image(
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
-	    gerb_transf_apply(-partData.length/2, -partData.width/2, tr_rot, 
+	    gerb_transf_apply(-partData.length/2, -partData.width/2, tr_rot.get(), 
 			      &curr_net->start_x, &curr_net->start_y);
-	    gerb_transf_apply(partData.length/2, -partData.width/2, tr_rot, 
+	    gerb_transf_apply(partData.length/2, -partData.width/2, tr_rot.get(), 
 			      &curr_net->stop_x, &curr_net->stop_y);
 
 	    curr_net = pnp_new_net(image->netlist);
@@ -704,9 +706,9 @@ pick_and_place_convert_pnp_data_to_image(
 			    GERBV_APERTURE_STATE_ON,
 			    GERBV_INTERPOLATION_LINEARx1);
 
-	    gerb_transf_apply(partData.length/2, -partData.width/2, tr_rot, 
+	    gerb_transf_apply(partData.length/2, -partData.width/2, tr_rot.get(), 
 			      &curr_net->start_x, &curr_net->start_y);
-	    gerb_transf_apply(partData.length/2, partData.width/2, tr_rot, 
+	    gerb_transf_apply(partData.length/2, partData.width/2, tr_rot.get(), 
 			      &curr_net->stop_x, &curr_net->stop_y);
 
 	    curr_net = pnp_new_net(image->netlist);
@@ -715,14 +717,14 @@ pick_and_place_convert_pnp_data_to_image(
 			    GERBV_INTERPOLATION_LINEARx1);
 
 	    if (partData.shape == PART_SHAPE_RECTANGLE) {
-		gerb_transf_apply(partData.length/4, -partData.width/2, tr_rot, 
+		gerb_transf_apply(partData.length/4, -partData.width/2, tr_rot.get(), 
 				  &curr_net->start_x, &curr_net->start_y);
-		gerb_transf_apply(partData.length/4, partData.width/2, tr_rot, 
+		gerb_transf_apply(partData.length/4, partData.width/2, tr_rot.get(), 
 				  &curr_net->stop_x, &curr_net->stop_y);
 	    } else {
-		gerb_transf_apply(partData.length/4, partData.width/2, tr_rot, 
+		gerb_transf_apply(partData.length/4, partData.width/2, tr_rot.get(), 
 				  &curr_net->start_x, &curr_net->start_y);
-		gerb_transf_apply(partData.length/4, partData.width/4, tr_rot, 
+		gerb_transf_apply(partData.length/4, partData.width/4, tr_rot.get(), 
 				  &curr_net->stop_x, &curr_net->stop_y);
 
 		curr_net = pnp_new_net(image->netlist);
@@ -730,9 +732,9 @@ pick_and_place_convert_pnp_data_to_image(
 				GERBV_APERTURE_STATE_ON,
 				GERBV_INTERPOLATION_LINEARx1);
 
-		gerb_transf_apply(partData.length/2, partData.width/4, tr_rot, 
+		gerb_transf_apply(partData.length/2, partData.width/4, tr_rot.get(), 
 				  &curr_net->start_x, &curr_net->start_y);
-		gerb_transf_apply(partData.length/4, partData.width/4, tr_rot, 
+		gerb_transf_apply(partData.length/4, partData.width/4, tr_rot.get(), 
 				  &curr_net->stop_x, &curr_net->stop_y);     
 	    }
 
@@ -748,7 +750,7 @@ pick_and_place_convert_pnp_data_to_image(
 	    curr_net->start_x = partData.mid_x;
 	    curr_net->start_y = partData.mid_y;
 	    gerb_transf_apply( partData.pad_x -  partData.mid_x, 
-			       partData.pad_y - partData.mid_y, tr_rot, &tmp_x, &tmp_y);
+			       partData.pad_y - partData.mid_y, tr_rot.get(), &tmp_x, &tmp_y);
 			       
 	    curr_net->stop_x = tmp_x;
 	    curr_net->stop_y = tmp_y;
@@ -787,7 +789,6 @@ pick_and_place_convert_pnp_data_to_image(
 	image->info.max_y = std::max(image->info.max_y, (partData.mid_y + radius + 0.02));
     }
     
-    gerb_transf_free(tr_rot);
     return image;
 } /* pick_and_place_convert_pnp_data_to_image */
 

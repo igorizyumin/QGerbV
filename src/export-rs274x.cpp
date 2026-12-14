@@ -36,6 +36,8 @@
 
 #include "common.h"
 using enum gerbv_image_justify_type_t;
+using enum gerbv_mirror_state_t;
+using enum gerbv_axis_select_t;
 
 
 void
@@ -181,12 +183,89 @@ export_rs274x_write_layer_change (gerbv_layer_t *oldLayer, gerbv_layer_t *newLay
 			fd << "%LPD*%\n";
 		}
 	}
+	if (oldLayer->rotation != newLayer->rotation) {
+		/* layer rotation changed; re-emit it in degrees, the unit
+		   the parser expects (the struct stores radians) */
+		fd << std::format("%RO{}*%\n", RAD2DEG(newLayer->rotation));
+	}
+}
+
+/* Compare two netstates for the fields that actually affect the rendered
+   geometry.  The unit field is deliberately ignored: the parser normalizes
+   every coordinate to inches at parse time and this exporter declares
+   %MOIN in the header, so a mid-file unit switch has no geometric effect -
+   and re-declaring it would mis-scale the %OF offsets below when the file
+   is re-imported. */
+static bool
+export_rs274x_netstate_geometry_equal (const gerbv_netstate_t &a,
+		const gerbv_netstate_t &b) {
+	return (a.offsetA == b.offsetA)
+	&& (a.offsetB == b.offsetB)
+	&& (a.scaleA == b.scaleA)
+	&& (a.scaleB == b.scaleB)
+	&& (a.mirrorState == b.mirrorState)
+	&& (a.rotation == b.rotation)
+	&& (a.axisSelect == b.axisSelect);
 }
 
 void
 export_rs274x_write_state_change (gerbv_netstate_t *oldState, gerbv_netstate_t *newState, std::ostream &fd) {
+	/* Only emit what actually differs: the states of a well-formed file
+	   often differ just by pointer (e.g. a %MOIN at the top of the file
+	   clones the default state), and emitting redundant mode commands
+	   would churn the export without changing the geometry. */
+	if (export_rs274x_netstate_geometry_equal (*oldState, *newState))
+		return;
 
+	/* scale factor (%SF): sets both axes at once, so one command covers
+	   a change of either or both */
+	if ((newState->scaleA != oldState->scaleA)
+	||  (newState->scaleB != oldState->scaleB)) {
+		fd << std::format("%SFA{}B{}*%\n", newState->scaleA, newState->scaleB);
+	}
 
+	/* offset (%OF): the parser applies %OF to the *current* state in
+	   place, so emitting it where the state changes reproduces gerbv's
+	   own rendering of the source file on re-import */
+	if ((newState->offsetA != oldState->offsetA)
+	||  (newState->offsetB != oldState->offsetB)) {
+		fd << std::format("%OFA{}B{}*%\n", newState->offsetA, newState->offsetB);
+	}
+
+	/* mirror: the classic %MI command only toggles axes and cannot return
+	   to NOMIRROR, so use the deterministic %LM setter instead */
+	if (newState->mirrorState != oldState->mirrorState) {
+		switch (newState->mirrorState) {
+		case GERBV_MIRROR_STATE_NOMIRROR:
+			fd << "%LMN*%\n";
+			break;
+		case GERBV_MIRROR_STATE_FLIPA:
+			fd << "%LMX*%\n";
+			break;
+		case GERBV_MIRROR_STATE_FLIPB:
+			fd << "%LMY*%\n";
+			break;
+		case GERBV_MIRROR_STATE_FLIPAB:
+			fd << "%LMXY*%\n";
+			break;
+		}
+	}
+
+	/* per-state rotation (%LR): re-emit in degrees, the unit the parser
+	   expects (the struct stores radians) */
+	if (newState->rotation != oldState->rotation) {
+		fd << std::format("%LR{}*%\n", RAD2DEG(newState->rotation));
+	}
+
+	/* axis select (%AS): this parser reads TWO axis pairs per command and
+	   lets the second one win, so emit the wanted pair twice to land on
+	   it ("%ASAYAY*%" -> SWAPAB, "%ASAXAX*%" -> NOSELECT) */
+	if (newState->axisSelect != oldState->axisSelect) {
+		if (newState->axisSelect == GERBV_AXIS_SELECT_SWAPAB)
+			fd << "%ASAYAY*%\n";
+		else
+			fd << "%ASAXAX*%\n";
+	}
 }
 
 bool
@@ -201,8 +280,10 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, const gerbv_imag
 	bool insidePolygon=false;
 	const gerbv_user_transformation_t *const thisTransform = &transform;
 
-	// force gerbv to output decimals as dots (not commas for other locales)
-	setlocale(LC_NUMERIC, "C");
+	// force gerbv to output decimals as dots (not commas for other locales);
+	// the guard restores the caller's locale on every exit path, including
+	// the failed-open return below
+	const CLocaleGuard cLocaleGuard;
 
 	if (!fd) {
 		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
@@ -376,8 +457,5 @@ gerbv_export_rs274x_file_from_image (std::string_view filename, const gerbv_imag
 	
 	fd << "M02*\n";
 	
-	
-	// return to the default locale
-	setlocale(LC_NUMERIC, "");
 	return true;
 }

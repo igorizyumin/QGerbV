@@ -293,8 +293,11 @@ gerbv_project::save_layer_from_index(int index, std::string_view filename)
 			return false;
 		}
 
-		gerbv_export_rs274x_file_from_image (filename,
-				*file->image, trans);
+		/* Propagate the exporter's failure: the file must not be
+		   reported as saved (or marked clean) when the write failed */
+		if (!gerbv_export_rs274x_file_from_image (filename,
+				*file->image, trans))
+			return false;
 		break;
 
 	case GERBV_LAYERTYPE_DRILL:
@@ -305,8 +308,11 @@ gerbv_project::save_layer_from_index(int index, std::string_view filename)
 			return false;
 		}
 
-		gerbv_export_drill_file_from_image (filename,
-				*file->image, trans);
+		/* Propagate the exporter's failure: the file must not be
+		   reported as saved (or marked clean) when the write failed */
+		if (!gerbv_export_drill_file_from_image (filename,
+				*file->image, trans))
+			return false;
 		break;
 	default:
 		return false;
@@ -731,6 +737,15 @@ gerbv_project::get_boundingbox(gerbv_render_size_t *boundingbox)
 			y2 = std::max(y2, maxY);
 		}
 	}
+	/* NOTE: y1 tracks the minimum Y and y2 the maximum, so "top" is given
+	   the minimum here - the opposite of the bottom=min/top=max convention
+	   that gerber_update_min_and_max() enforces for per-net boxes.  Every
+	   consumer of this function (zoom_to_fit_display and
+	   translate_to_fit_display here, autoscale() in export-image.cpp,
+	   qt/Export.cpp and qt/main.cpp) is written against this inverted
+	   layout and computes heights as bottom-top, so swapping the two
+	   assignments would break all of them; a real convention fix has to
+	   change the consumers in the same commit. */
 	boundingbox->left    = x1;
 	boundingbox->right   = x2;
 	boundingbox->top    = y1;
