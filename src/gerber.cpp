@@ -109,7 +109,7 @@ gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,
 	int i;
 	
 	/* search for an available aperture spot */
-	for (i = 0; i <= APERTURE_MAX; i++) {
+	for (i = 0; i < APERTURE_MAX; i++) {
 		if (image->aperture[i] == nullptr) {
 			image->aperture[i] = std::make_unique<gerbv_aperture_t>();
 			image->aperture[i]->type = apertureType;
@@ -1098,7 +1098,7 @@ parse_G_code(gerb_file_t *fd, gerb_state_t *state,
 	/* XXX Maybe uneccesary??? */
 	if (fd->get() == 'D') {
 	    int a = fd->read_int(nullptr);
-	    if ((a >= 0) && (a <= APERTURE_MAX)) {
+	    if ((a >= 0) && (a < APERTURE_MAX)) {
 		state->curr_aperture = a;
 	    } else { 
 		gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1, 
@@ -1199,7 +1199,7 @@ parse_D_code(gerb_file_t *fd, gerb_state_t *state,
 	stats->D3++;
 	break;
     default: /* Aperture in use */
-	if ((a >= 0) && (a <= APERTURE_MAX)) {
+	if ((a >= 0) && (a < APERTURE_MAX)) {
 	    state->curr_aperture = a;
 	    
 	} else {
@@ -1256,7 +1256,6 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
     int op[2];
     char str[3];
     int tmp;
-    gerbv_aperture_t *a = nullptr;
     int ano;
     double scale = 1.0;
     std::vector<gerbv_error_list_t> &error_list = stats->error_list;
@@ -1281,7 +1280,12 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    int c;
 	    while (((c = fd->get()) != EOF) && (c != '*')) {
 		if ((c >= '0') && (c <= '9')) {
-		    ap_num = ap_num * 10 + (c - '0');
+		    /* Guard against signed overflow on absurd digit strings;
+		     * anything that large is out of range for the check below. */
+		    if (ap_num > (INT_MAX - 9) / 10)
+			ap_num = INT_MAX;
+		    else
+			ap_num = ap_num * 10 + (c - '0');
 		}
 	    }
 	    if (state->in_block) {
@@ -1746,24 +1750,24 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
 	
 	/* Aperture parameters */
-    case a2i('A','D'): /* Aperture Description */
-	a = (gerbv_aperture_t *) new gerbv_aperture_t{};
+    case a2i('A','D'): { /* Aperture Description */
+	std::unique_ptr<gerbv_aperture_t> a = std::make_unique<gerbv_aperture_t>();
 
-	ano = parse_aperture_definition(fd, a, image, scale, line_num_p);
+	ano = parse_aperture_definition(fd, a.get(), image, scale, line_num_p);
 	if (ano == -1) {
 		/* error with line parse, so just quietly ignore */
 	}
-	else if ((ano >= 0) && (ano <= APERTURE_MAX)) {
+	else if ((ano >= 0) && (ano < APERTURE_MAX)) {
 	    a->unit = state->state->unit;
-	    image->aperture[ano].reset(a);
 	    DPRINTF("     In {}, adding new aperture to aperture list ...",
-			    __func__);
+			__func__);
 	    gerbv_stats_add_aperture(stats->aperture_list,
 				    -1, ano, 
 				    a->type,
 				    a->parameter);
 	    gerbv_stats_add_to_D_list(stats->D_code_list,
 				     ano);
+	    image->aperture[ano] = std::move(a);
 	    if (ano < APERTURE_MIN) {
 		    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
 			    _("Aperture number out of bounds %d "
@@ -1779,6 +1783,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	/* Add aperture info to stats->aperture_list here */
 	
 	break;
+    }
     case a2i('A','M'): { /* Aperture Macro */
 	std::unique_ptr<gerbv_amacro_t> am(parse_aperture_macro(fd));
 	if (am) {
@@ -2035,6 +2040,21 @@ pop(macro_stack_t &s, double *value)
 } /* pop */
 
 
+/*
+ * Upper bounds for the point/side/circle counts the VM stores into
+ * parameter[] (OUTLINE_NUMBER_OF_POINTS, POLYGON_NUMBER_OF_POINTS,
+ * MOIRE_NUMBER_OF_CIRCLES). Consumers (draw.cpp, gerb_image.cpp,
+ * export-rs274x.cpp, export-svg.cpp) cast them to int and index or loop
+ * parameter[] with them. An outline count additionally addresses points
+ * 0..count and the rotation at index 2*count + OUTLINE_ROTATION, so it
+ * must satisfy 2*count + OUTLINE_ROTATION <= APERTURE_PARAMETERS_MAX-1.
+ * Polygon sides / moire circles only drive consumer loops; 1e6 is a sane
+ * ceiling for those.
+ */
+static constexpr int OUTLINE_MAX_POINTS =
+	(APERTURE_PARAMETERS_MAX - 1 - OUTLINE_ROTATION) / 2;
+static constexpr double MACRO_COUNT_MAX = 1000000.0;
+
 /* ------------------------------------------------------------------ */
 static int
 simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
@@ -2046,11 +2066,15 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
     double tmp[2] = {0.0, 0.0};
     gerbv_aperture_type_t type = GERBV_APTYPE_NONE;
 
-    if (aperture == nullptr)
+    if (aperture == nullptr) {
 	GERB_FATAL_ERROR(_("aperture NULL in simplify aperture macro"));
+	return 0;
+    }
 
-    if (aperture->amacro == nullptr)
+    if (aperture->amacro == nullptr) {
 	GERB_FATAL_ERROR(_("aperture->amacro NULL in simplify aperture macro"));
+	return 0;
+    }
 
     /* Allocate stack for VM; resize value-initializes, like the old
      * new double[stack_size]() did */
@@ -2070,49 +2094,62 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	    break;
         case GERBV_OPCODE_PPUSH : {
 	    ssize_t const idx = std::get<int>(ip.data) - 1;
-	    if ((idx < 0) || (idx >= APERTURE_PARAMETERS_MAX))
+	    if ((idx < 0) || (idx >= APERTURE_PARAMETERS_MAX)) {
+		/* The log call does not stop execution: skip the access. */
 		GERB_FATAL_ERROR(_("Tried to access oob aperture"));
+		break;
+	    }
 	    push(s, lp[idx]);
 	    break;
 	}
 	case GERBV_OPCODE_PPOP: {
-	    if (pop(s, &tmp[0]) < 0)
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
 	    ssize_t const idx = std::get<int>(ip.data) - 1;
-	    if ((idx < 0) || (idx >= APERTURE_PARAMETERS_MAX))
+	    if ((idx < 0) || (idx >= APERTURE_PARAMETERS_MAX)) {
+		/* The log call does not stop execution: skip the access. */
 		GERB_FATAL_ERROR(_("Tried to access oob aperture"));
+		break;
+	    }
+	    if (pop(s, &tmp[0]) < 0) {
+		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		break;
+	    }
 	    lp[idx] = tmp[0];
 	    break;
 	}
 	case GERBV_OPCODE_ADD :
-	    if (pop(s, &tmp[0]) < 0)
+	    if ((pop(s, &tmp[0]) < 0) || (pop(s, &tmp[1]) < 0)) {
+		/* The log call does not stop execution: skip the operation. */
 		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
-	    if (pop(s, &tmp[1]) < 0)
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		break;
+	    }
 	    push(s, tmp[1] + tmp[0]);
 	    break;
 	case GERBV_OPCODE_SUB :
-	    if (pop(s, &tmp[0]) < 0)
+	    if ((pop(s, &tmp[0]) < 0) || (pop(s, &tmp[1]) < 0)) {
+		/* The log call does not stop execution: skip the operation. */
 		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
-	    if (pop(s, &tmp[1]) < 0)
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		break;
+	    }
 	    push(s, tmp[1] - tmp[0]);
 	    break;
 	case GERBV_OPCODE_MUL :
-	    if (pop(s, &tmp[0]) < 0)
+	    if ((pop(s, &tmp[0]) < 0) || (pop(s, &tmp[1]) < 0)) {
+		/* The log call does not stop execution: skip the operation. */
 		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
-	    if (pop(s, &tmp[1]) < 0)
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		break;
+	    }
 	    push(s, tmp[1] * tmp[0]);
 	    break;
 	case GERBV_OPCODE_DIV :
-	    if (pop(s, &tmp[0]) < 0)
+	    if ((pop(s, &tmp[0]) < 0) || (pop(s, &tmp[1]) < 0)) {
+		/* The log call does not stop execution: skip the operation. */
 		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
-	    if (pop(s, &tmp[1]) < 0)
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		break;
+	    }
 	    push(s, tmp[1] / tmp[0]);
 	    break;
-	case GERBV_OPCODE_PRIM :
+	case GERBV_OPCODE_PRIM : {
+	    bool skip_primitive = false;
 	    /* 
 	     * This handles the exposure thing in the aperture macro
 	     * The exposure is always the first element on stack independent
@@ -2141,27 +2178,65 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 *
 		 * @see CVE-2021-40394
 		 */
-		int const sstack = static_cast<int>(s.stack[1]);
-		if ((sstack < 0) || (sstack >= INT_MAX / 4)) {
-			GERB_COMPILE_ERROR(_("Possible signed integer overflow "
-					"in calculating number of parameters "
-					"to aperture macro, will clamp to "
-					"(%d)"), APERTURE_PARAMETERS_MAX);
-			nuf_parameters = APERTURE_PARAMETERS_MAX;
+		double const count = s.stack[1];
+		/* Validate the point count at the source: consumers cast it
+		 * to int and index parameter[] with it (draw.cpp,
+		 * gerb_image.cpp, export-rs274x.cpp, export-svg.cpp), so a
+		 * negative, non-finite or huge value is an OOB access, and
+		 * static_cast<int> of those is UB. Reject the primitive
+		 * instead of storing the count. */
+		if (!isfinite(count) || (count < 0.0)
+			|| (count > OUTLINE_MAX_POINTS)) {
+			GERB_COMPILE_ERROR(_("Outline aperture macro point count %f "
+				"out of range [0, %d]; skipping primitive"), count,
+				OUTLINE_MAX_POINTS);
+			skip_primitive = true;
 		} else {
-			nuf_parameters = (sstack + 1) * 2 + 3;
+			int const sstack = static_cast<int>(count);
+			if ((sstack < 0) || (sstack >= INT_MAX / 4)) {
+				GERB_COMPILE_ERROR(_("Possible signed integer overflow "
+						"in calculating number of parameters "
+						"to aperture macro, will clamp to "
+						"(%d)"), APERTURE_PARAMETERS_MAX);
+				nuf_parameters = APERTURE_PARAMETERS_MAX;
+			} else {
+				nuf_parameters = (sstack + 1) * 2 + 3;
+			}
 		}
 		}
 		break;
 	    case 5 :
+		{
 		if (DEBUG) std::print("  Aperture macro polygon [5] (");
 		type = GERBV_APTYPE_MACRO_POLYGON;
 		nuf_parameters = 6;
+		/* Side count is stored raw into parameter[] and used as a
+		 * loop bound by the consumers (parameter[] layout == stack
+		 * layout for this primitive); reject non-finite, negative
+		 * or absurd values — see OUTLINE_MAX_POINTS above. */
+		double const sides = s.stack[POLYGON_NUMBER_OF_POINTS];
+		if (!isfinite(sides) || (sides < 0.0) || (sides > MACRO_COUNT_MAX)) {
+			GERB_COMPILE_ERROR(_("Polygon aperture macro side count %f "
+				"out of range [0, %f]; skipping primitive"), sides,
+				MACRO_COUNT_MAX);
+			skip_primitive = true;
+		}
+		}
 		break;
 	    case 6 :
+		{
 		if (DEBUG) std::print("  Aperture macro moire [6] (");
 		type = GERBV_APTYPE_MACRO_MOIRE;
 		nuf_parameters = 9;
+		/* Circle count: same reasoning as the polygon side count. */
+		double const circles = s.stack[MOIRE_NUMBER_OF_CIRCLES];
+		if (!isfinite(circles) || (circles < 0.0) || (circles > MACRO_COUNT_MAX)) {
+			GERB_COMPILE_ERROR(_("Moire aperture macro circle count %f "
+				"out of range [0, %f]; skipping primitive"), circles,
+				MACRO_COUNT_MAX);
+			skip_primitive = true;
+		}
+		}
 		break;
 	    case 7 :
 		if (DEBUG) std::print("  Aperture macro thermal [7] (");
@@ -2188,7 +2263,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		handled = 0;
 	    }
 
-	    if (type != GERBV_APTYPE_NONE) { 
+	    if (!skip_primitive && (type != GERBV_APTYPE_NONE)) { 
 		if (nuf_parameters > APERTURE_PARAMETERS_MAX) {
 			GERB_COMPILE_ERROR(_("Number of parameters to aperture macro (%d) "
 					"are more than gerbv is able to store (%d)"),
@@ -2301,6 +2376,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	     */
 	    s.sp = 0;
 	    break;
+	}
 	default :
 	    break;
 	}
@@ -2403,11 +2479,23 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	 * In aperture definition, point to the aperture macro 
 	 * used in the defintion
 	 */
+	bool macro_found = false;
 	for (auto &am : image->amacro) {
 	    if (am->name == token) {
 		aperture->amacro = am.get();
+		macro_found = true;
 		break;
 	    }
+	}
+	if (!macro_found) {
+	    /* Nothing later can resolve this name: report and drop the
+	     * aperture (the caller ignores a -1 return). */
+	    gerbv_stats_printf(error_list, GERBV_MESSAGE_ERROR, -1,
+		_("Aperture macro \"%.*s\" used by aperture %d is not "
+		    "defined at line %ld in file \"%s\""),
+		    static_cast<int>(std::min(token.length(), (std::size_t) 64)),
+		    token.data(), ano, *line_num_p, fd->name().c_str());
+	    return -1;
 	}
     }
     
@@ -2812,8 +2900,17 @@ add_trailing_zeros_if_omitted(int *coord, int omitted_num,
 	if (format
 	&&  format->omit_zeros == GERBV_OMIT_ZEROS_TRAILING
 	&&  omitted_num > 0) {
+		/* coord * 10^omitted_num can exceed int range (e.g. 6:6
+		 * format with many omitted digits). Accumulate in unsigned
+		 * so the arithmetic is defined; conversion back to int is
+		 * modular (C++20), reproducing the legacy two's-complement
+		 * wraparound for out-of-range results. In-range results are
+		 * unchanged. */
+		unsigned long long scaled = static_cast<unsigned long long>(*coord);
 		for (int i = 0; i < omitted_num; i++)
-			*coord *= 10;
+			scaled *= 10;
+
+		*coord = static_cast<int>(scaled);
 
 		return true;
 	}

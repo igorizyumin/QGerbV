@@ -33,6 +33,8 @@
 #include <string.h>
 #include <string_view>
 #include <unistd.h>
+#include <limits.h>
+#include <sys/stat.h>
 
 #include <filesystem>
 #include <fstream>
@@ -44,6 +46,9 @@
 #include "common.h"
 #include "gerbv.h"
 #include "gerb_file.h"
+
+/* Largest file gerb_fopen() will slurp into memory; see gerb_fopen(). */
+constexpr long long GERB_FILE_MAX_SIZE = 256LL * 1024 * 1024;
 
 int
 gerb_file_t::get(void)
@@ -104,8 +109,20 @@ gerb_file_t::read_int(std::size_t *len)
 
     errno = 0;
     result = strtol(data_.data() + ptr, &end, 10);
-    if (errno) {
+    /* Reject ERANGE and values that do not fit in int: callers store the
+     * result in an int, so a silent truncation (D4294967306 -> aperture
+     * 10) or a stale *len would corrupt the parse. Consume the token
+     * anyway so its digits are not re-read, and keep *len consistent
+     * with the consumed length (sign character excluded, as on the
+     * success path). */
+    if (errno || (result < INT_MIN) || (result > INT_MAX)) {
 	GERB_COMPILE_ERROR(_("Failed to read integer"));
+	if (len) {
+	    *len = end - (data_.data() + ptr);
+	    if (result < 0)
+		*len -= 1;
+	}
+	ptr = end - data_.data();
 	return 0;
     }
 
@@ -177,6 +194,25 @@ std::unique_ptr<gerb_file_t>
 gerb_fopen(char const * filename)
 {
     DPRINTF("---> Entering gerb_fopen, filename = {}", filename);
+
+    /* Refuse non-regular files (devices such as /dev/zero, FIFOs —
+     * opening a FIFO can even block) and cap the size before slurping:
+     * %IF can pull in arbitrary paths, and an endless or oversized
+     * input would OOM or hang the parser. stat()'s errno (typically
+     * ENOENT/EACCES) is preserved for the caller's error report;
+     * regular files at or below the cap behave exactly as before. */
+    struct stat st;
+    if (stat(filename, &st) != 0) {
+        return nullptr;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        errno = EINVAL;
+        return nullptr;
+    }
+    if (st.st_size > GERB_FILE_MAX_SIZE) {
+        errno = EFBIG;
+        return nullptr;
+    }
 
     std::ifstream in(filename, std::ios::binary);
     if (!in) {

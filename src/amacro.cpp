@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <limits.h>
 
 #include <array>
 #include <cstddef>
@@ -246,7 +247,12 @@ parse_aperture_macro(gerb_file_t *fd)
 	     * as a numerical value
 	     */
 	    if (!found_primitive) {
-		primitive = (primitive * 10) + (c - '0');
+		/* Guard against signed overflow on absurd digit strings;
+		 * the VM rejects unknown primitive numbers downstream. */
+		if (primitive > (INT_MAX - 9) / 10)
+		    primitive = INT_MAX;
+		else
+		    primitive = (primitive * 10) + (c - '0');
 		break;
 	    }
 	    (void)fd->unget();
