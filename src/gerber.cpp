@@ -103,6 +103,22 @@ gerbv_layer_t *knockoutLayer = nullptr;
 cairo_matrix_t currentMatrix;
 
 /* --------------------------------------------------------- */
+/* gerbv_stats_add_aperture() still takes the fixed 5-slot snapshot the
+   stats aperture list stores; copy the (now dynamically sized) aperture
+   parameters into it, zero-padding past the end exactly like the old
+   fixed array did. */
+static void
+stats_aperture_parameter_snapshot(const std::vector<double> &parameter,
+		double snapshot[5])
+{
+	snapshot[0] = snapshot[1] = snapshot[2] = snapshot[3] = snapshot[4] = 0.0;
+	const size_t n = std::min<size_t>(5, parameter.size());
+	for (size_t k = 0; k < n; k++) {
+		snapshot[k] = parameter[k];
+	}
+}
+
+/* --------------------------------------------------------- */
 bool
 gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,
 		gerbv_aperture_type_t apertureType, double parameter1, double parameter2){
@@ -113,6 +129,7 @@ gerber_create_new_aperture (gerbv_image_t *image, int *indexNumber,
 		if (image->aperture[i] == nullptr) {
 			image->aperture[i] = std::make_unique<gerbv_aperture_t>();
 			image->aperture[i]->type = apertureType;
+			image->aperture[i]->parameter.resize(std::max(2, gerbv_aperture_parameter_min_slots(apertureType)));
 			image->aperture[i]->parameter[0] = parameter1;
 			image->aperture[i]->parameter[1] = parameter2;
 			*indexNumber = i;
@@ -1316,11 +1333,15 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 		/* Allocate the aperture and set its type */
 		image->aperture[ap_num] = std::make_unique<gerbv_aperture_t>();
 		image->aperture[ap_num]->type = GERBV_APTYPE_BLOCK;
+		image->aperture[ap_num]->parameter.resize(gerbv_aperture_parameter_min_slots(GERBV_APTYPE_BLOCK));
 		/* Register in stats so D-code usage tracking works */
+		double stats_parameter[5];
+		stats_aperture_parameter_snapshot(image->aperture[ap_num]->parameter,
+				stats_parameter);
 		gerbv_stats_add_aperture(stats->aperture_list,
 					-1, ap_num,
 					GERBV_APTYPE_BLOCK,
-					image->aperture[ap_num]->parameter);
+					stats_parameter);
 		gerbv_stats_add_to_D_list(stats->D_code_list, ap_num);
 		/* Start with an empty block net list; the parser passes
 		 * state->layer/state->state explicitly for every net, so no
@@ -1761,10 +1782,12 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	    a->unit = state->state->unit;
 	    DPRINTF("     In {}, adding new aperture to aperture list ...",
 			__func__);
+	    double stats_parameter[5];
+	    stats_aperture_parameter_snapshot(a->parameter, stats_parameter);
 	    gerbv_stats_add_aperture(stats->aperture_list,
 				    -1, ano, 
 				    a->type,
-				    a->parameter);
+				    stats_parameter);
 	    gerbv_stats_add_to_D_list(stats->D_code_list,
 				     ano);
 	    image->aperture[ano] = std::move(a);
@@ -2062,7 +2085,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
     const int extra_stack_size = 10;
     macro_stack_t s{};
     int handled = 1, nuf_parameters = 0, i, j, clearOperatorUsed = false;
-    double *lp; /* Local copy of parameters */
+    std::vector<double> lp; /* Local copy of parameters */
     double tmp[2] = {0.0, 0.0};
     gerbv_aperture_type_t type = GERBV_APTYPE_NONE;
 
@@ -2080,10 +2103,11 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
      * new double[stack_size]() did */
     s.stack.resize(aperture->amacro->nuf_push + extra_stack_size);
 
-    /* Make a copy of the parameter list that we can rewrite if necessary */
-    lp = new double[APERTURE_PARAMETERS_MAX];
-
-    memcpy(lp, aperture->parameter, sizeof(double) * APERTURE_PARAMETERS_MAX);
+    /* Make a copy of the parameter list that we can rewrite if necessary.
+     * The fixed-array era copy was zero past nuf_parameters; PPUSH/PPPOP
+     * below zero-fill on demand so $n references outside the parsed range
+     * read (and write-then-discard) zeros exactly as before. */
+    lp = aperture->parameter;
     
     for (gerbv_instruction_t &ip : aperture->amacro->program) {
 	switch(ip.opcode) {
@@ -2099,6 +2123,9 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		GERB_FATAL_ERROR(_("Tried to access oob aperture"));
 		break;
 	    }
+	    /* Zero-fill like the old fixed array did past the parsed range */
+	    if (idx >= static_cast<ssize_t>(lp.size()))
+		lp.resize(static_cast<size_t>(idx) + 1, 0.0);
 	    push(s, lp[idx]);
 	    break;
 	}
@@ -2113,6 +2140,9 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
 		break;
 	    }
+	    /* Zero-fill like the old fixed array did past the parsed range */
+	    if (idx >= static_cast<ssize_t>(lp.size()))
+		lp.resize(static_cast<size_t>(idx) + 1, 0.0);
 	    lp[idx] = tmp[0];
 	    break;
 	}
@@ -2278,8 +2308,13 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		aperture->simplified.emplace_back();
 		gerbv_simplified_amacro_t &sam = aperture->simplified.back();
 		sam.type = type;
-		memset(sam.parameter, 0,
-		       sizeof(double) * APERTURE_PARAMETERS_MAX);
+		/* Zero-fill the primitive's nominal parameter count — the
+		 * nuf_parameters value at dispatch, before the stack/sp caps
+		 * below shrink it.  The caps only limit how many stack
+		 * doubles get copied; slots past the copy stay 0.0 exactly
+		 * like the old memset did, and every consumer (including the
+		 * scale conversion below) indexes at most nominal-1. */
+		sam.parameter.assign(nuf_parameters, 0.0);
 
 		/* CVE-2021-40400
 		 */
@@ -2296,7 +2331,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 * default to 0. */
 		if (nuf_parameters > s.sp)
 			nuf_parameters = s.sp;
-		memcpy(sam.parameter, s.stack.data(),
+		memcpy(sam.parameter.data(), s.stack.data(),
 		       sizeof(double) *  nuf_parameters);
 		
 		/* convert any mm values to inches */
@@ -2381,8 +2416,6 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	    break;
 	}
     }
-    delete[] lp;
-
     /* store a flag to let the renderer know if it should expect any "clear"
        primatives */
     aperture->parameter[0]= static_cast<double>(clearOperatorUsed);
@@ -2534,17 +2567,21 @@ parse_aperture_definition(gerb_file_t *fd, gerbv_aperture_t *aperture,
 	    tempHolder /= scale;
 	}
 	
-	aperture->parameter[i] = tempHolder;
+	aperture->parameter.push_back(tempHolder);
 	if (errno) {
 	    gerbv_stats_printf(error_list, GERBV_MESSAGE_WARNING, -1,
 		    _("Failed to read all parameters exceeded in "
 			"aperture %d at line %ld in file \"%s\""),
 		    ano, *line_num_p, fd->name().c_str());
-            aperture->parameter[i] = 0.0;
+            aperture->parameter.back() = 0.0;
         }
     }
     
     aperture->nuf_parameters = i;
+    /* Cover the type-specific maximum indexes consumers read (hole
+      dimensions, macro exposure, generic line-width reads) with zeros,
+      like the old fixed array did past nuf_parameters. */
+    aperture->parameter.resize(std::max(i, gerbv_aperture_parameter_min_slots(aperture->type)));
     
     fd->unget();
 

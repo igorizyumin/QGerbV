@@ -1234,7 +1234,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, const gerbv_image_t *image,
 
 				case GERBV_APERTURE_STATE_FLASH: {
 					gerbv_aperture_t *ap = image->aperture[net->aperture].get();
-					double *p = ap->parameter;
+					double *p = ap->parameter.data();
 					const char *cls;
 
 					if (isClearOp)

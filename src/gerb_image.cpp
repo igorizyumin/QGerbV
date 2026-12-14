@@ -764,7 +764,7 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 
 int
 gerbv_image_find_existing_aperture_match (gerbv_aperture_t *checkAperture, gerbv_image_t *imageToSearch) {
-    int i,j;
+    int i;
     bool isMatch;
     
     for (i = 0; i < APERTURE_MAX; i++) {
@@ -772,11 +772,36 @@ gerbv_image_find_existing_aperture_match (gerbv_aperture_t *checkAperture, gerbv
 	  if ((imageToSearch->aperture[i]->type == checkAperture->type) &&
 	      (imageToSearch->aperture[i]->simplified.empty()) &&
 	      (imageToSearch->aperture[i]->unit == checkAperture->unit)) {
-	    /* check all parameters match too */
-	    isMatch=true;
-	    for (j=0; j<APERTURE_PARAMETERS_MAX; j++){
-	      if (imageToSearch->aperture[i]->parameter[j] != checkAperture->parameter[j])
-	        isMatch = false;
+	    /* check all parameters match too.  The vectors hold the parsed
+	       prefix and are zero past it (the old fixed array was zero past
+	       nuf_parameters), so comparing the common prefix and requiring
+	       the longer vector's tail to be all zeros reproduces the
+	       full-array compare. */
+	    {
+	      const std::vector<double> &pa =
+	          imageToSearch->aperture[i]->parameter;
+	      const std::vector<double> &pb = checkAperture->parameter;
+	      const size_t n_common =
+	          (pa.size() < pb.size()) ? pa.size() : pb.size();
+	      isMatch = true;
+	      for (size_t k = 0; k < n_common; k++) {
+	        if (pa[k] != pb[k]) {
+	          isMatch = false;
+	          break;
+	        }
+	      }
+	      for (size_t k = n_common; isMatch && k < pa.size(); k++) {
+	        if (pa[k] != 0.0) {
+	          isMatch = false;
+	          break;
+	        }
+	      }
+	      for (size_t k = n_common; isMatch && k < pb.size(); k++) {
+	        if (pb[k] != 0.0) {
+	          isMatch = false;
+	          break;
+	        }
+	      }
 	    }
 	    if (isMatch)
 	      return i;
@@ -1118,6 +1143,7 @@ gerbv_image::create_dummy_apertures() {
 		if (parsed_image->aperture[currentNet.aperture] == nullptr) {
 			parsed_image->aperture[currentNet.aperture] = std::make_unique<gerbv_aperture_t>();
 			parsed_image->aperture[currentNet.aperture]->type = GERBV_APTYPE_CIRCLE;
+			parsed_image->aperture[currentNet.aperture]->parameter.resize(gerbv_aperture_parameter_min_slots(GERBV_APTYPE_CIRCLE));
 			parsed_image->aperture[currentNet.aperture]->parameter[0] = 0;
 			parsed_image->aperture[currentNet.aperture]->parameter[1] = 0;
 		}

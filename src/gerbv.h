@@ -418,7 +418,7 @@ using gerbv_amacro_t = amacro;
 
 struct gerbv_simplified_amacro {
     gerbv_aperture_type_t type;
-    double parameter[APERTURE_PARAMETERS_MAX];
+    std::vector<double> parameter;
 };
 using gerbv_simplified_amacro_t = gerbv_simplified_amacro;
 
@@ -432,13 +432,35 @@ struct gerbv_aperture {
     gerbv_amacro_t *amacro; /*!< borrowed: owned by gerbv_image::amacro
 	(may be null; set at aperture-add time) */
     std::vector<gerbv_simplified_amacro_t> simplified;
-    double parameter[APERTURE_PARAMETERS_MAX];
+    std::vector<double> parameter;
     int nuf_parameters;
     gerbv_unit_t unit;
     std::vector<gerbv_net_t> block_netlist; /*!< net list for block apertures (AB command) */
   ~gerbv_aperture();
 };
 using gerbv_aperture_t = gerbv_aperture;
+
+/* Minimum parameter[] slots that consumers index for each aperture type:
+   hole dimensions (draw.cpp flashes, gerb_image.cpp transforms), the macro
+   exposure at [0], and the type-agnostic parameter[0] line-width reads
+   (draw.cpp). The old fixed array was zero past nuf_parameters; the
+   dynamically sized vector must cover at least these reads to preserve
+   that behavior. */
+inline constexpr int
+gerbv_aperture_parameter_min_slots(gerbv_aperture_type_t type)
+{
+    switch (type) {
+    case GERBV_APTYPE_CIRCLE:
+        return 3;     /* diameter + hole width/height */
+    case GERBV_APTYPE_RECTANGLE:
+    case GERBV_APTYPE_OVAL:
+        return 4;     /* width, height + hole width/height */
+    case GERBV_APTYPE_POLYGON:
+        return 5;     /* sides, center, diameter + hole width/height */
+    default:
+        return 1;     /* macro exposure; generic [0] line-width reads */
+    }
+}
 
 /* the gerb_aperture_list is used to keep track of
  * apertures used in stats reporting */

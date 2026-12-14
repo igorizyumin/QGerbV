@@ -520,9 +520,8 @@ cross-file API changes without main-thread sign-off. Findings priority: C = crit
       (GERBV_STATS_ERROR_LIST_MAX=10000 + one trailing summary entry; O(1) past cap; log
       channel untouched. Persistent hash-set needs a gerbv.h struct change — deferred).
         summarize) and/or hash-set dedup; 10 MB junk file currently ~GB of entries.
-  - [ ] Deferred (decision needed, not scheduled): dynamic parameter arrays — 80 KB per
-        aperture + macro primitive, ~13 000x amplification for macro bodies (gerbv.h:421,
-        :435); cairo user-data stack pointers (gerbv.cpp:824-826, theoretical — read side
+  - [ ] Deferred (decision needed, not scheduled): cairo user-data stack pointers
+        (gerbv.cpp:824-826, theoretical — read side
         lives in draw.cpp, cross-slice); drill-export arcs flattened to G85 chords
         (export-drill.cpp:78-105) + O(tools x nets) rescan; `%IF` include path confinement
         (absolute/`..` accepted, gerber.cpp:1561-1580 — behavior change, needs a decision);
@@ -537,6 +536,7 @@ cross-file API changes without main-thread sign-off. Findings priority: C = crit
         → exit 1; `gerbv_project_t.last_loaded = -1` default member initializer
         (gerbv.h:869-871 — fixes uninitialized bare-declaration garbage that crashed a
         probe). MainWindow.cpp:1199/:1258 checks were already correct and now fire.
+        Dynamic parameter arrays LANDED 2026-12-13 — see Wave 3 below.
 - [x] **QtLogsProject** — owns `qt/main.cpp`, `qt/LogHub.cpp`, `qt/MessagesPane.cpp`,
       `qt/ProjectFile.cpp`. LANDED 2026-12-13 (uncommitted). `-l` chain verified headless
       (file log + Messages-pane replay both fire); LogHub probe 12000→5000 cap exact;
@@ -651,3 +651,35 @@ cross-file API changes without main-thread sign-off. Findings priority: C = crit
       regression 115/115, project_file_roundtrip, export_goldens 8/8 honest, safety 18/18;
       baseline attribution shows zero wave-1/2 regressions. GUI/API-only gaps (not
       fixture-able headlessly): aperture-table-full merge (C6), gerb_stats cap.
+
+## Wave 3 — dynamic parameter arrays (2026-12-13)
+
+- [x] **ParamVectorRefactor** — `gerbv_aperture::parameter` and
+      `gerbv_simplified_amacro::parameter` (gerbv.h:421,435) → `std::vector<double>`
+      sized to the actual parameter count; `APERTURE_PARAMETERS_MAX = 10006` survives
+      only as the parse-time validation bound (parse cap, VM idx guards, outline clamp,
+      nuf clamps — all byte-unchanged). 8 files, +115/−27.
+      - Macro VM: `lp` = vector copy with on-demand zero-fill resize inside the existing
+        MAX guards; out-of-nuf `$n` references keep reading/writing discarded zeros
+        exactly as the fat array did (zero-invariant proven: value-init at every
+        allocation site; `lp` never copied back).
+      - Simplified vectors sized to the NOMINAL per-type nuf, not the post-cap nuf:
+        the scale-conversion switch and consumers read/write up to nominal−1
+        unconditionally, so post-cap sizing would be a heap OOB write (e.g. LINE20 with
+        2 pushes: nuf capped 7→2, then `parameter[5] /= scale`). Caps kept verbatim;
+        memcpy length ≤ size since caps only shrink.
+      - New additive inline helper `gerbv_aperture_parameter_min_slots()` (CIRCLE 3,
+        RECT/OVAL 4, POLYGON 5, default 1) closes the per-type over-read class
+        structurally: malformed defs (`%ADD10C*%`) and type-agnostic `parameter[0]`
+        reads land on zero-filled slots as before — not just ASan-covered.
+      - `find_existing_aperture_match`: full-MAX compare → common-prefix + all-zero-tail
+        compare, proven equivalent under the zero invariant (NaN/−0.0 semantics kept).
+      - `gerbv_aperture_list::parameter[5]` (stats) and qt/AnalyzeDialog.cpp untouched.
+      - Verified: ctest 4/4 goldens byte-identical (regression 115/115, roundtrip,
+        export 8/8, safety 18/18); ASan+UBSan full ctest 4/4 + stress beyond the suite
+        (beyond-nuf PPUSH/PPOP macro, 10-point outline, big1000, bigmac) clean; zero new
+        warnings vs stash baseline; /tmp/big1000.svg + bigmac.svg cmp-identical old vs
+        new. Peak footprint big1000: 93.8 → 11.7 MB (−87.5%; Qt-library floor ~11.0 MB)
+        — the ~65 MB RSS is library mappings, footprint is the allocation signal.
+      - ABI note: struct layout changed (fixed array → 24-byte vector); prebuilt
+        libgerbv consumers must recompile. No public function signatures changed.

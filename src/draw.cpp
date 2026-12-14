@@ -1132,7 +1132,7 @@ draw_render_block_nets (cairo_t *cairoTarget, const gerbv_image_t *image,
 			if (block_net->aperture >= 0 &&
 					image->aperture[block_net->aperture] != nullptr) {
 				double *bp =
-					image->aperture[block_net->aperture]->parameter;
+					image->aperture[block_net->aperture]->parameter.data();
 				/* Mirrors skip_shared_fill in draw_image_to_cairo_target():
 				 * MACRO and BLOCK do their own fills internally, so we
 				 * must not run draw_fill() on the empty current path
@@ -1691,7 +1691,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
 				case GERBV_APERTURE_STATE_OFF :
 					break;
 				case GERBV_APERTURE_STATE_FLASH :
-					p = image->aperture[net->aperture]->parameter;
+					p = image->aperture[net->aperture]->parameter.data();
 
 					cairo_save (cairoTarget);
 					draw_cairo_translate_adjust(cairoTarget, x2, y2, pixelOutput);

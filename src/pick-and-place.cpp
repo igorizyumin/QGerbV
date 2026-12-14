@@ -619,6 +619,7 @@ pick_and_place_convert_pnp_data_to_image(
     image->aperture[0] = std::make_unique<gerbv_aperture_t>();
     image->aperture[0]->type = GERBV_APTYPE_CIRCLE;
     image->aperture[0]->amacro = nullptr;
+    image->aperture[0]->parameter.resize(gerbv_aperture_parameter_min_slots(GERBV_APTYPE_CIRCLE));
     image->aperture[0]->parameter[0] = draw_width;
     image->aperture[0]->nuf_parameters = 1;
 

@@ -76,7 +76,7 @@ void apertureReport(QStringList &out, const ReportState &state,
                     const gerbv_image_t &img, const gerbv_project_t &prj)
 {
     const gerbv_aperture_type_t type = img.aperture[apertureNum]->type;
-    double *params = img.aperture[apertureNum]->parameter;
+    double *params = img.aperture[apertureNum]->parameter.data();
     const std::vector<gerbv_simplified_amacro_t> &simp = img.aperture[apertureNum]->simplified;
     const gerbv_simplified_amacro_t *sam = simp.empty() ? nullptr : &simp.front();
     LineBuilder msg(out);
@@ -229,7 +229,7 @@ void drillReport(QStringList &out, const ReportState &state,
                  const gerbv_image_t &img, int apertureNum)
 {
     const gerbv_aperture_type_t type = img.aperture[apertureNum]->type;
-    double *params = img.aperture[apertureNum]->parameter;
+    double *params = img.aperture[apertureNum]->parameter.data();
     LineBuilder msg(out);
 
     msg("    Tool used: T%d", apertureNum);

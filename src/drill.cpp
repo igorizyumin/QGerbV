@@ -1892,6 +1892,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 		    /* There's really no way of knowing what unit the tools
 		       are defined in without sneaking a peek in the rest of
 		       the file first. That's done in drill_guess_format() */
+		    apert->parameter.resize(gerbv_aperture_parameter_min_slots(GERBV_APTYPE_CIRCLE));
 		    apert->parameter[0] = size;
 		    apert->type = GERBV_APTYPE_CIRCLE;
 		    apert->nuf_parameters = 1;
@@ -1964,6 +1965,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
 	apert->type = GERBV_APTYPE_CIRCLE;
 	apert->nuf_parameters = 1;
+	apert->parameter.resize(gerbv_aperture_parameter_min_slots(GERBV_APTYPE_CIRCLE));
 	apert->parameter[0] = dia;
 
 	/* Add the tool whose definition we just found into the list
