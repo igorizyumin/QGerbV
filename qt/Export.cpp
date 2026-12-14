@@ -35,8 +35,6 @@ const char *const kDefaultFileNames[] = {"output.png", "output.pdf",
                                          "output.svg", "output.ps",
                                          "output.gbx", "output.cnc",
                                          "output.ncp", "output.dxf"};
-constexpr int kNumTypes =
-    int(sizeof(kTypeNames) / sizeof(const char *));
 
 } // namespace
 
@@ -140,27 +138,26 @@ int exportProject(gerbv_project_t *project, Type type,
             }
         }
 
+        /* Propagate the exporters' failure as a non-zero status, like
+           gerbv_project::save_layer_from_index does; the reason is
+           already logged by the exporter itself. */
         switch (type) {
         case Type::Rs274x:
-            gerbv_export_rs274x_file_from_image(
+            return gerbv_export_rs274x_file_from_image(
                 fileNameUtf8.constData(), *exportImage,
-                project->file[0]->transform);
-            break;
+                project->file[0]->transform) ? 0 : 1;
         case Type::Drill:
-            gerbv_export_drill_file_from_image(
+            return gerbv_export_drill_file_from_image(
                 fileNameUtf8.constData(), *exportImage,
-                project->file[0]->transform);
-            break;
+                project->file[0]->transform) ? 0 : 1;
         case Type::IdRill:
-            gerbv_export_isel_drill_file_from_image(
+            return gerbv_export_isel_drill_file_from_image(
                 fileNameUtf8.constData(), *exportImage,
-                project->file[0]->transform);
-            break;
+                project->file[0]->transform) ? 0 : 1;
         case Type::Dxf:
-            gerbv_export_dxf_file_from_image(
+            return gerbv_export_dxf_file_from_image(
                 fileNameUtf8.constData(), *exportImage,
-                project->file[0]->transform);
-            break;
+                project->file[0]->transform) ? 0 : 1;
         default:
             break;
         }

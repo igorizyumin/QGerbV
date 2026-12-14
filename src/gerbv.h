@@ -866,7 +866,9 @@ struct gerbv_project {
      non-null (unload_layer erases; open_image may grow in pairs for PNP
      files, leaving a null tail above last_loaded). */
   std::vector<std::unique_ptr<gerbv_fileinfo_t>> file; /*!< the vector holding the child fileinfos */
-  int last_loaded; /*!< the (number-1) of fileinfos currently in the project */
+  int last_loaded = -1; /*!< the (number-1) of fileinfos currently in the project;
+			    matches the value gerbv_create_project() installs, so a
+			    default-constructed project never carries a garbage index */
   int renderType; /*!< the type of renderer to use */
   bool check_before_delete;  /*!< true to ask before deleting objects */
   bool show_invisible_selection; /*!< true to show selected objects on invisible files */
