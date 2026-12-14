@@ -23,6 +23,16 @@
 
 #include <cstdlib>
 
+namespace {
+
+/// Cap on the replay buffer (keep the newest messages, drop the oldest).
+/// Trimmed in batches — once the buffer doubles past the cap, it is cut
+/// back down to the cap — so a heavy parse session cannot grow it for the
+/// whole process lifetime without per-message O(n) shifting.
+constexpr int kMaxBufferedMessages = 5000;
+
+} // namespace
+
 LogHub &LogHub::instance()
 {
     static LogHub hub;
@@ -44,12 +54,20 @@ void LogHub::install()
     gerbv_log_set_handler(&LogHub::logBridge, nullptr);
 }
 
+void LogHub::clearBuffer()
+{
+    m_buffer.clear();
+}
+
 void LogHub::logBridge(void * /*userData*/, int level,
                       const char *message)
 {
     LogHub &hub = instance();
     const QString text = QString::fromUtf8(message ? message : "");
     hub.m_buffer.append(LogMessage{level, text});
+    if (hub.m_buffer.size() > 2 * kMaxBufferedMessages) {
+        hub.m_buffer.remove(0, hub.m_buffer.size() - kMaxBufferedMessages);
+    }
 
     if (level & GERBV_LOG_FATAL_FLAG) {
         QMessageBox::critical(

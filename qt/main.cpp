@@ -147,6 +147,16 @@ void fileLogHandler(void * /*userData*/, int level, const char *message)
     g_logFile.flush();
 }
 
+/// GUI-mode sink for --log: writes the file and forwards to LogHub's
+/// bridge. gerbv_log_set_handler() is a single-slot sink, so the file
+/// handler must chain into LogHub instead of replacing it (otherwise the
+/// Messages pane stays empty and the startup buffer is never replayed).
+void chainedLogHandler(void *userData, int level, const char *message)
+{
+    fileLogHandler(userData, level, message);
+    LogHub::logBridge(userData, level, message);
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -302,7 +312,14 @@ int main(int argc, char *argv[])
                          qUtf8Printable(parser.value(logOption)));
             return 1;
         }
-        gerbv_log_set_handler(&fileLogHandler, nullptr);
+        if (parser.isSet(exportOption)) {
+            // Export mode has no LogHub sink; the file is the only handler.
+            gerbv_log_set_handler(&fileLogHandler, nullptr);
+        } else {
+            // GUI mode: chain the file sink into LogHub's bridge (installed
+            // above) instead of replacing it.
+            gerbv_log_set_handler(&chainedLogHandler, nullptr);
+        }
     }
     g_quiet = parser.isSet(quietOption);
 
@@ -357,8 +374,17 @@ int main(int argc, char *argv[])
     // Open command line files, cycling the palette exactly like the old
     // main.c did (and remembering the last directory for file dialogs).
     int loadedIndex = 0;
+    bool missingInput = false;
     for (const QString &argument : parser.positionalArguments()) {
         const QByteArray path = argument.toUtf8();
+        if (!std::filesystem::exists(path.constData())) {
+            /* A missing input file used to export silently with status 0;
+               headless callers need the failure in the exit status.  (A
+               file that exists but fails to parse keeps the historic
+               warn-and-continue behavior -- only missing files are fatal
+               here.) */
+            missingInput = true;
+        }
         const LayerColor &color = palette[loadedIndex % kNumDefaultColors];
         project->open_layer_from_filename_with_color(path.constData(), color.red * 257, color.green * 257,
             color.blue * 257, color.alpha * 257);
@@ -397,6 +423,12 @@ int main(int argc, char *argv[])
     }
 
     if (parser.isSet(exportOption)) {
+        if (missingInput) {
+            std::println(std::cerr,
+                         "Error: input file does not exist; aborting "
+                         "export.");
+            return 1;
+        }
         const QString typeName = parser.value(exportOption);
         int exportType = -1;
         for (int i = 0; i < gerbvExport::kTypeCount; ++i) {

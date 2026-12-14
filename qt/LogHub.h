@@ -43,12 +43,19 @@ public:
     /// Messages emitted before any pane connected (replayed on demand).
     const QVector<LogMessage> &buffered() const { return m_buffer; }
 
+    /// Drop the replay buffer (MessagesPane::clearLog() uses this so a
+    /// re-created pane does not replay cleared messages).
+    void clearBuffer();
+
+    /// libgerbv sink callback; public so main.cpp's --log file handler can
+    /// chain into it (gerbv_log_set_handler() is a single-slot sink).
+    static void logBridge(void *userData, int level, const char *message);
+
 signals:
     void messageLogged(int level, const QString &text);
 
 private:
     explicit LogHub(QObject *parent = nullptr);
-    static void logBridge(void *userData, int level, const char *message);
 
     QVector<LogMessage> m_buffer;
 };

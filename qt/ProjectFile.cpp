@@ -102,6 +102,27 @@ bool colorFromJson(const QJsonValue &value, gerbv_color_t *color,
     return true;
 }
 
+//! Layer alpha from the project JSON, validated like colorFromJson():
+//! an absent value keeps the default, an out-of-range or non-integer value
+//! is rejected (the old TinyScheme parser logged "Illegal alpha value in
+//! projectfile"). Without this check, values above 65535 would silently
+//! wrap on the uint16_t assignment.
+bool alphaFromJson(const QJsonValue &value, int *alpha, QString *error)
+{
+    if (value.isUndefined()) {
+        *alpha = kDefaultAlpha;
+        return true;
+    }
+    const int parsed = value.toInt(-1);
+    if (parsed < 0 || parsed > 65535) {
+        *error = QStringLiteral("layer alpha must be an integer between "
+                                "0 and 65535");
+        return false;
+    }
+    *alpha = parsed;
+    return true;
+}
+
 QString relativeLayerPath(const QString &file, const QString &dir)
 {
     if (dir.isEmpty()) {
@@ -369,8 +390,14 @@ bool open(gerbv_project_t &project, const QString &filename, QString *error)
                            "default.",
                          qUtf8Printable(filename));
         }
-        fileInfo->alpha = layerObject.value(QStringLiteral("alpha")).toInt(
-            kDefaultAlpha);
+        int alpha = kDefaultAlpha;
+        if (!alphaFromJson(layerObject.value(QStringLiteral("alpha")),
+                           &alpha, error)) {
+            GERB_MESSAGE("Illegal alpha value in project file \"%s\"; "
+                         "keeping the default.",
+                         qUtf8Printable(filename));
+        }
+        fileInfo->alpha = uint16_t(alpha);
         fileInfo->transform.inverted =
             layerObject.value(QStringLiteral("inverted")).toBool() ? 1 : 0;
         fileInfo->isVisible =
