@@ -261,7 +261,15 @@ void apertureStateReport(QStringList &out, ReportState &state,
     const gerbv_image_t &img = *loc.image;
     const gerbv_layertype_t layerType = img.layertype;
     bool showLength = false;
-    bool apertureIsValid = net.aperture > 0;
+    /* Tool 0 is a legal drill tool (T0 may be defined with a C diameter),
+       so the plain "> 0" test hid valid T0 holes.  But 0 is also the
+       "no aperture selected" value for Gerber and pick-and-place nets and
+       for deleted nets, and apertureReport()/drillReport() dereference
+       the table entry unguarded -- so validity is "in range and the
+       aperture table actually has it" (same pattern as draw.cpp's flash
+       path). */
+    bool apertureIsValid = net.aperture >= 0
+	&& img.aperture[net.aperture] != nullptr;
     double x = 0, y = 0, len = 0;
     LineBuilder msg(out);
 

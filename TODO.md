@@ -683,3 +683,41 @@ cross-file API changes without main-thread sign-off. Findings priority: C = crit
         — the ~65 MB RSS is library mappings, footprint is the allocation signal.
       - ABI note: struct layout changed (fixed array → 24-byte vector); prebuilt
         libgerbv consumers must recompile. No public function signatures changed.
+
+## Wave 4 — Excellon T0 attribution bug (2026-12-13, user-reported)
+
+- [x] **ExcellonT0Fix** — `drill.cpp` special-cased `tool_num == 0` as "nominally an
+      unload-tool command" (comment even named ekf2): a header `T0C0.006` was consumed
+      without creating aperture[0] or a stats entry, and a data `T0` early-returned
+      leaving `current_tool` stale — T0 holes were attributed to whatever tool was
+      current at that point (T27 after the header → inspector showed T27/0.126" for a
+      0.006" hole; T1 after any `T1`). Long-standing since the C++ conversion
+      (cd37702), NOT a review-wave regression — pre-wave baseline byte-identical.
+      `TOOL_MIN = 1` ("T00 reserved for unload") was why the special case existed.
+      - Fix: T0 flows through the normal path (definition incl. unit conversion +
+        redefinition guard, stats entry, selectable `current_tool = 0`); bare T0
+        never defined → diagnostic + keep current tool (no crash, no hole loss —
+        true unload usage still works).
+      - Inspector: `net.aperture` has NO -1 sentinel (0 is the de-facto unset value —
+        gerber.cpp:496, deletion markers gerb_image.cpp:920/928, PnP), and
+        drillReport dereferenced `img.aperture[num]` unguarded → a bare-T0 file
+        would SEGV the inspector. Gate now `>= 0 && != nullptr`
+        (qt/ObjectReport.cpp:264, the draw.cpp:1132 anchor pattern). Audit of
+        sibling `> 0` patterns: only this one was wrong; the gerb_image.cpp:884
+        dedup convention left alone deliberately (cosmetic-only impact,
+        high blast radius).
+      - Verified: example/ekf2/drill30.exc export attribution 17 holes @T27/0.126 +
+        56 @T10/0.012 (pre-fix) → 70 @0.006 + 3 @0.012, 73/73 no loss (post-fix;
+        independently re-verified by Main). Teeth via DYLD_LIBRARY_PATH-forced
+        pre-fix dylib — the saved pre-fix exe's rpath resolved to the FIXED dylib,
+        so bare saved binaries are untrustworthy for before/after comparisons.
+      - Coverage: test-drill-t0-zero (export golden; sub-pixel diameters) +
+        test-drill-t0-large (render golden, T0C0.050 visible at 640x480; pre-fix
+        MAE 45.18 = 4.5x tolerance, post-fix 0) — both fail pre-fix, pass post.
+        The two ekf2 render goldens were REGENERATED: they were bit-identical
+        characterizations of the buggy render (md5-proven vs pre-fix binary);
+        correct 0.006"/0.012" holes are sub-pixel at 640x480 so the new goldens
+        are near-black — they catch the bug's return (oversized holes paint ink)
+        but not total hole loss; the large fixture closes that gap.
+      - ctest 4/4: regression 117/117 (115 + 2 new), project_file_roundtrip,
+        export_goldens 9/9, safety 18/18. Zero new warnings.

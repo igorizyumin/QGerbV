@@ -249,6 +249,15 @@ test-drill-routed-circle | test-drill-routed-circle.exc
 # Excellon arc routing with A (radius) parameter
 test-drill-arc-radius | test-drill-arc-radius.exc
 
+# T0 defined with a C diameter in the header (ekf2 style) and used in the
+# data section, including across an intervening T5 selection
+test-drill-t0-zero | test-drill-t0-zero.exc
+
+# Same pattern with a large T0 diameter so the holes are clearly visible
+# at the 640x480 render size (guards against hole loss / wrong-size holes,
+# which export goldens cannot see)
+test-drill-t0-large | test-drill-t0-large.exc
+
 # Gerber X2 attribute commands (TF, TA, TO, TD) should be silently ignored
 test-gerber-x2-attributes | test-gerber-x2-attributes.gbx
 

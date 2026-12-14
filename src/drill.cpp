@@ -1800,29 +1800,6 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
     tool_num = static_cast<int>(fd->read_int(nullptr));
     DPRINTF("  Handling tool T{} at line {}", tool_num, file_line);
 
-    if (tool_num == 0) {
-	/* T0 is nominally an unload-tool command, but some CAD tools
-	   (e.g. ekf2) define T0 with a C diameter parameter in the
-	   header.  Consume any trailing parameters so they don't get
-	   mis-parsed as unknown header codes, then return. */
-	temp = fd->get();
-	while (temp != EOF && temp != '\n' && temp != '\r') {
-	    if (temp == 'C') {
-		read_double(fd, state->header_number_format,
-			    GERBV_OMIT_ZEROS_TRAILING, state->decimals);
-	    } else if (temp == 'F' || temp == 'S') {
-		fd->read_int(nullptr);
-	    } else {
-		fd->unget();
-		break;
-	    }
-	    temp = fd->get();
-	}
-	if (temp == '\n' || temp == '\r')
-	    fd->unget();
-	return tool_num;
-    }
-
     if (tool_num < TOOL_MIN || tool_num >= TOOL_MAX) {
 	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
 		_("Out of bounds drill number %d "
@@ -1831,8 +1808,6 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	return -1;
     }
 
-    /* Set the current tool to the correct one */
-    state->current_tool = tool_num;
     apert = image->aperture[tool_num].get();
 
     /* Check for a size definition */
@@ -1932,6 +1907,25 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 	}
     }   /* while(!done) */  /* Done looking at tool definitions */
 
+    /* T0 is nominally an unload-tool command: files that never define T0
+       use it to signal the end of drilling.  CAD tools that define T0 with
+       a C diameter parameter in the header (e.g. ekf2) have gone through
+       the ordinary definition path above, including its trailing-parameter
+       handling (C/F/S scanning, junk text).  For a T0 that is still
+       undefined here, keep the currently selected tool -- holes following
+       such a T0 belong to it -- and warn instead of silently dropping the
+       holes or misattributing them to a stale tool. */
+    if (tool_num == 0 && apert == nullptr) {
+	gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_WARNING, -1,
+		_("T0 used but not defined at line %u in file \"%s\"; "
+		  "keeping tool %d selected"),
+		file_line, fd->name().c_str(), state->current_tool);
+	return -1;
+    }
+
+    /* Set the current tool to the correct one */
+    state->current_tool = tool_num;
+
     /* Catch the tools that aren't defined.
        This isn't strictly a good thing, but at least something is shown */
     if (apert == nullptr) {
@@ -1948,19 +1942,12 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
              * This size calculation is, of course, totally bogus.
              */
             dia = static_cast<double>(16 + 8 * tool_num) / 1000;
-            /*
-             * Oooh, this is sooo ugly. But some CAD systems seem to always
-             * use T00 at the end of the file while others that don't have
-             * tool definitions inside the file never seem to use T00 at all.
-             */
-            if (tool_num != 0) {
-		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
-			_("Tool %02d used without being defined "
-			    "at line %u in file \"%s\""),
-			tool_num, file_line, fd->name().c_str());
-		gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_WARNING, -1,
-			_("Setting a default size of %g\""), dia);
-            }
+	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_ERROR, -1,
+		_("Tool %02d used without being defined "
+		    "at line %u in file \"%s\""),
+		tool_num, file_line, fd->name().c_str());
+	    gerbv_stats_printf(stats->error_list, GERBV_MESSAGE_WARNING, -1,
+		_("Setting a default size of %g\""), dia);
 	}
 
 	apert->type = GERBV_APTYPE_CIRCLE;
@@ -1970,15 +1957,12 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
 	/* Add the tool whose definition we just found into the list
 	 * of tools for this layer used to generate statistics. */
-	if (tool_num != 0) {  /* Only add non-zero tool nums.  
-			       * Zero = unload command. */
-	    stats = &image->drill_stats;
-	    string = state->unit == GERBV_UNIT_MM ? _("mm") : _("inch");
-	    drill_stats_add_to_drill_list(stats->drill_list, 
-					  tool_num, 
-					  state->unit == GERBV_UNIT_MM ? dia*25.4 : dia,
-					  string.c_str());
-	}
+	stats = &image->drill_stats;
+	string = state->unit == GERBV_UNIT_MM ? _("mm") : _("inch");
+	drill_stats_add_to_drill_list(stats->drill_list, 
+				      tool_num, 
+				      state->unit == GERBV_UNIT_MM ? dia*25.4 : dia,
+				      string.c_str());
     } /* if(image->aperture[tool_num] == nullptr) */	
     
     DPRINTF("<----  ...leaving {}", __FUNCTION__);

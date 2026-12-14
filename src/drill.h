@@ -34,7 +34,11 @@
 #include "gerb_image.h"
 #include "gerbv.h"
 
-constexpr int TOOL_MIN = 1;  /* T00 code is reserved for unload tool command */
+constexpr int TOOL_MIN = 0;  /* T0 is a legal tool number: some CAD tools
+				(e.g. ekf2) define T0 with a C diameter in the
+				header.  A T0 that is used but never defined
+				(the legacy unload-tool command) is diagnosed
+				in drill_parse_T_code(). */
 constexpr int TOOL_MAX = 9999;
 
 /*! Parse an Excellon drill file.  `toolTable`, when non-null, supplies drill

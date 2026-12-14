@@ -29,4 +29,5 @@ export-dxf-gerber     | dxf    | test-aperture-polygon-flash-1.gbx |
 export-rs274x-gerber  | rs274x | test-aperture-polygon-flash-1.gbx |
 export-drill-excellon | drill  | test-drill-spaces.exc |
 export-idrill         | idrill | test-drill-spaces.exc |
+export-drill-t0-zero  | drill  | test-drill-t0-zero.exc |
 export-svg-project    | svg    | | -p inputs/test-drill-trailing-zero-suppression.gvp
