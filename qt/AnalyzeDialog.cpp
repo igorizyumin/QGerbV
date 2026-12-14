@@ -28,6 +28,7 @@
 #include "drill.h"
 #include "gerber.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 using enum gerbv_layertype_t;
@@ -61,13 +62,68 @@ QTableWidget *makeTable(const QStringList &headers)
     return table;
 }
 
-void addRow(QTableWidget *table, const QStringList &cells)
+// A cell that displays fixed text but sorts numerically. Used for columns
+// holding doubles (e.g. drill diameters, aperture parameters): a
+// QVariant(double) in the DisplayRole would render through
+// QVariant::toString(), which uses a higher precision than QString::number()
+// and could change the displayed digits, so the DisplayRole keeps the
+// original string instead. The virtual operator<() below — the comparator
+// QTableWidget's sorting calls — then compares the stored values.
+class NumericItem : public QTableWidgetItem
+{
+public:
+    NumericItem(const QString &text, double value)
+        : QTableWidgetItem(text), value(value)
+    {
+    }
+
+    bool operator<(const QTableWidgetItem &other) const override
+    {
+        return value < numericValueOf(other);
+    }
+
+private:
+    static double numericValueOf(const QTableWidgetItem &item)
+    {
+        if (const auto *numeric = dynamic_cast<const NumericItem *>(&item)) {
+            return numeric->value;
+        }
+        return item.data(Qt::DisplayRole).toDouble();
+    }
+
+    double value;
+};
+
+// QTableWidgetItem::operator<() compares the DisplayRole value, so a cell
+// built from a QString sorts numbers lexicographically ("13" before "5").
+// Columns holding pure numbers list their indices here: int cells get a
+// qint64 DisplayRole (rendered identically through QVariant::toString()),
+// double cells a NumericItem that keeps the exact text and compares
+// numerically. The displayed text is unchanged either way.
+void addRow(QTableWidget *table, const QStringList &cells,
+            std::initializer_list<int> intColumns = {},
+            std::initializer_list<int> doubleColumns = {})
 {
     const int row = table->rowCount();
     table->insertRow(row);
     for (int col = 0; col < cells.size() && col < table->columnCount();
          ++col) {
-        table->setItem(row, col, new QTableWidgetItem(cells[col]));
+        QTableWidgetItem *item;
+        if (std::find(intColumns.begin(), intColumns.end(), col)
+            != intColumns.end()) {
+            // The qint64 sort key is set as the DisplayRole explicitly;
+            // default-constructing first keeps that intent visible
+            // (constructing from the text and overwriting it here with
+            // setData() would be equivalent).
+            item = new QTableWidgetItem();
+            item->setData(Qt::DisplayRole, qint64(cells[col].toLongLong()));
+        } else if (std::find(doubleColumns.begin(), doubleColumns.end(), col)
+                   != doubleColumns.end()) {
+            item = new NumericItem(cells[col], cells[col].toDouble());
+        } else {
+            item = new QTableWidgetItem(cells[col]);
+        }
+        table->setItem(row, col, item);
     }
 }
 
@@ -126,7 +182,7 @@ void fillGeneralErrors(QTableWidget *table,
         }
         addRow(table, {QString::number(err.layer),
                        errorTypeString(err.type),
-                       QString::fromUtf8(err.error_text)});
+                       QString::fromUtf8(err.error_text)}, {0});
     }
 }
 
@@ -173,9 +229,10 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                 continue;
             }
             addRow(general, {QString::number(i + 1), tr("RS-274X file"),
-                             QString::fromUtf8(file->fullPathname.c_str())});
+                             QString::fromUtf8(file->fullPathname.c_str())},
+                   {0});
             addRow(general, {QString::number(i + 1), tr("Bounding size"),
-                             boundingSize(*file->image, unit)});
+                             boundingSize(*file->image, unit)}, {0});
             if (stat.layer_count > 0 && !stat.error_list.empty()) {
                 fillGeneralErrors(general, stat.error_list, i);
             }
@@ -204,46 +261,48 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             addRow(gTable, {QString::fromLatin1(code.title),
                             QString::number(code.count),
                             QString::fromUtf8(
-                                gerber_g_code_name(atoi(code.title + 1)))});
+                                gerber_g_code_name(atoi(code.title + 1)))},
+                   {1});
         }
         addRow(gTable, {QString(), QString::number(stat.G_unknown),
-                        tr("unknown G-codes")});
+                        tr("unknown G-codes")}, {1});
         finalizeTable(gTable);
         tabs->addTab(scrollFor(gTable), tr("G codes"));
 
         auto *dTable = makeTable({tr("Code"), tr("Count"), tr("Note")});
         addRow(dTable, {"D01", QString::number(stat.D1),
-                        QString::fromUtf8(gerber_d_code_name(1))});
+                        QString::fromUtf8(gerber_d_code_name(1))}, {1});
         addRow(dTable, {"D02", QString::number(stat.D2),
-                        QString::fromUtf8(gerber_d_code_name(2))});
+                        QString::fromUtf8(gerber_d_code_name(2))}, {1});
         addRow(dTable, {"D03", QString::number(stat.D3),
-                        QString::fromUtf8(gerber_d_code_name(3))});
+                        QString::fromUtf8(gerber_d_code_name(3))}, {1});
         addRow(dTable, {QString(), QString::number(stat.D_unknown),
-                        tr("unknown D-codes")});
+                        tr("unknown D-codes")}, {1});
         addRow(dTable, {QString(), QString::number(stat.D_error),
-                        tr("D-code errors")});
+                        tr("D-code errors")}, {1});
         finalizeTable(dTable);
         tabs->addTab(scrollFor(dTable), tr("D codes"));
 
         auto *mTable = makeTable({tr("Code"), tr("Count"), tr("Note")});
         addRow(mTable, {"M00", QString::number(stat.M0),
-                        QString::fromUtf8(gerber_m_code_name(0))});
+                        QString::fromUtf8(gerber_m_code_name(0))}, {1});
         addRow(mTable, {"M01", QString::number(stat.M1),
-                        QString::fromUtf8(gerber_m_code_name(1))});
+                        QString::fromUtf8(gerber_m_code_name(1))}, {1});
         addRow(mTable, {"M02", QString::number(stat.M2),
-                        QString::fromUtf8(gerber_m_code_name(2))});
+                        QString::fromUtf8(gerber_m_code_name(2))}, {1});
         addRow(mTable, {QString(), QString::number(stat.M_unknown),
-                        tr("unknown M-codes")});
+                        tr("unknown M-codes")}, {1});
         finalizeTable(mTable);
         tabs->addTab(scrollFor(mTable), tr("M codes"));
 
         auto *miscTable = makeTable({tr("Code"), tr("Count")});
-        addRow(miscTable, {"X", QString::number(stat.X)});
-        addRow(miscTable, {"Y", QString::number(stat.Y)});
-        addRow(miscTable, {"I", QString::number(stat.I)});
-        addRow(miscTable, {"J", QString::number(stat.J)});
-        addRow(miscTable, {"*", QString::number(stat.star)});
-        addRow(miscTable, {tr("Unknown"), QString::number(stat.unknown)});
+        addRow(miscTable, {"X", QString::number(stat.X)}, {1});
+        addRow(miscTable, {"Y", QString::number(stat.Y)}, {1});
+        addRow(miscTable, {"I", QString::number(stat.I)}, {1});
+        addRow(miscTable, {"J", QString::number(stat.J)}, {1});
+        addRow(miscTable, {"*", QString::number(stat.star)}, {1});
+        addRow(miscTable, {tr("Unknown"), QString::number(stat.unknown)},
+               {1});
         finalizeTable(miscTable);
         tabs->addTab(scrollFor(miscTable), tr("Misc. codes"));
 
@@ -271,7 +330,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
                     QString::number(ap.parameter[0]),
                     QString::number(ap.parameter[1]),
                     QString::number(ap.parameter[2]),
-                });
+                }, {0}, {3, 4, 5});
             }
             finalizeTable(apTable);
             tabs->addTab(scrollFor(apTable), tr("Aperture definitions"));
@@ -289,10 +348,10 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             unsigned int total = 0;
             for (const auto &ap : stat.D_code_list) {
                 addRow(useTable, {QStringLiteral("D%1").arg(ap.number),
-                                  QString::number(ap.count)});
+                                  QString::number(ap.count)}, {1});
                 total += ap.count;
             }
-            addRow(useTable, {tr("Total"), QString::number(total)});
+            addRow(useTable, {tr("Total"), QString::number(total)}, {1});
             finalizeTable(useTable);
             tabs->addTab(scrollFor(useTable), tr("Aperture usage"));
         }
@@ -330,9 +389,10 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             continue;
         }
         addRow(general, {QString::number(i + 1), tr("Excellon file"),
-                         QString::fromUtf8(file->fullPathname.c_str())});
+                         QString::fromUtf8(file->fullPathname.c_str())},
+               {0});
         addRow(general, {QString::number(i + 1), tr("Bounding size"),
-                         boundingSize(*file->image, unit)});
+                         boundingSize(*file->image, unit)}, {0});
         if (stat.layer_count > 0 && !stat.error_list.empty()) {
             fillGeneralErrors(general, stat.error_list, i);
         }
@@ -355,12 +415,13 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         addRow(gTable, {QString::fromLatin1(code.title),
                         QString::number(code.count),
                         QString::fromUtf8(drill_g_code_name(
-                            static_cast<drill_g_code_t>(atoi(code.title + 1))))});
+                            static_cast<drill_g_code_t>(atoi(code.title + 1))))},
+               {1});
     }
     addRow(gTable, {QString(), QString::number(stat.G_machine_only),
-                    tr("machine-only G-codes (ignored)")});
+                    tr("machine-only G-codes (ignored)")}, {1});
     addRow(gTable, {QString(), QString::number(stat.G_unknown),
-                    tr("unknown G-codes")});
+                    tr("unknown G-codes")}, {1});
     finalizeTable(gTable);
     tabs->addTab(scrollFor(gTable), tr("G codes"));
 
@@ -380,20 +441,22 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
         addRow(mTable, {QString::fromLatin1(code.title),
                         QString::number(code.count),
                         QString::fromUtf8(drill_m_code_name(
-                            static_cast<drill_m_code_t>(atoi(code.title + 1))))});
+                            static_cast<drill_m_code_t>(atoi(code.title + 1))))},
+               {1});
     }
     addRow(mTable, {QString(), QString::number(stat.M_machine_only),
-                    tr("machine-only M-codes (ignored)")});
+                    tr("machine-only M-codes (ignored)")}, {1});
     addRow(mTable, {QString(), QString::number(stat.M_unknown),
-                    tr("unknown M-codes")});
+                    tr("unknown M-codes")}, {1});
     finalizeTable(mTable);
     tabs->addTab(scrollFor(mTable), tr("M codes"));
 
     auto *miscTable =
         makeTable({tr("Count"), tr("Code")});
-    addRow(miscTable, {QString::number(stat.comment), tr("Comments")});
-    addRow(miscTable, {QString::number(stat.unknown), tr("Unknown codes")});
-    addRow(miscTable, {QString::number(stat.R), tr("Repeat hole (R)")});
+    addRow(miscTable, {QString::number(stat.comment), tr("Comments")}, {0});
+    addRow(miscTable, {QString::number(stat.unknown), tr("Unknown codes")},
+           {0});
+    addRow(miscTable, {QString::number(stat.R), tr("Repeat hole (R)")}, {0});
     if (!stat.detect.empty()) {
         // No count for this row: leave the Count cell unset. An empty-string
         // item would mix types in the column; null cells sort to the end
@@ -415,7 +478,7 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
             QString::number(drill.drill_size),
             QString::fromUtf8(drill.drill_unit.c_str()),
             QString::number(drill.drill_count),
-        });
+        }, {0, 3}, {1});
     }
     finalizeTable(usageTable);
     tabs->addTab(scrollFor(usageTable), tr("Drill usage"));
