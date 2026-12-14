@@ -34,12 +34,10 @@ jobs:
 
   ci-ubuntu-22-04:
     runs-on: ubuntu-22.04
-    strategy:
-      matrix:
-        coverage: [""] # Only regular build, no coverage
-        include:
-          - coverage: ""
-            code_coverage: "" # Always empty, so matrix.code_coverage is always false
+    # NOTE: the former coverage/valgrind matrix was hardwired to an empty
+    # include, so none of its steps ever ran (and its run_tests.sh call
+    # lacked GERBV); it was removed in the 2026-12-13 code review.  See
+    # the deferred items in TODO.md before reviving coverage.
 
     steps:
     - uses: actions/checkout@v6
@@ -47,77 +45,64 @@ jobs:
     - name: Get number of jobs for compiling
       run: echo "NUM_BUILD_JOBS=$((`nproc --all` * 4))" >> $GITHUB_ENV
 
-    - name: Set a local install path
-      run: echo "LOCAL_INSTALL_PATH=${HOME}/.local" >> $GITHUB_ENV
-
     - name: Get requirements for configure and build
       run: |
         sudo apt-get update
         sudo apt-get install cmake desktop-file-utils libc6-dbg imagemagick
 
-    - name: Install coverage specific programs
-      if: matrix.code_coverage
-      run: |
-        sudo apt-get install libperlio-gzip-perl libjson-perl
-        pushd ~
-        git clone --depth=1 --branch=v1.16 https://github.com/linux-test-project/lcov.git
-        pushd lcov
-        make PREFIX=${LOCAL_INSTALL_PATH} install
-        hash -r
-        lcov --version
-
-    - name: Install valgrind
-      if: matrix.code_coverage
-      run: |
-        pushd ~
-        git clone --depth=1 --branch=master https://github.com/eyal0/valgrind.git
-        pushd valgrind
-        sh autogen.sh
-        ./configure --prefix=${LOCAL_INSTALL_PATH}
-        make -j ${NUM_BUILD_JOBS}
-        make install
-        popd
-        popd
-
     - name: Configure
       run: cmake --preset linux-gnu-gcc
-
-    - name: Remove debug and optimization and valgrind from coverage builds
-      if: matrix.code_coverage
-      run: |
-        find . -name Makefile | xargs sed -i 's/-O[0-9]/-O0/g' # No optimizations
-        find . -name Makefile | xargs sed -i 's/-g /-g0 /g' # No debugging
-        : > test/run_valgrind_tests.sh # No valgrind tests.
 
     - name: Build
       run: cmake --build build -j ${NUM_BUILD_JOBS}
 
+    # continue-on-error: per-platform golden images are not stable yet
+    # (different Cairo versions).  Make this step blocking again once the
+    # goldens are stable - see the deferred items in TODO.md.
     - name: Run tests
-      if: "!matrix.code_coverage"
       continue-on-error: true
       run: ctest --preset linux-gnu-gcc -V
 
-    - name: Reset coverage
-      if: matrix.code_coverage
-      continue-on-error: true
-      run: lcov --directory . -z
+  ci-sanitizers:
+    # Blocking ASan+UBSan job.  The golden-image ctest steps in the native
+    # jobs keep continue-on-error while per-platform goldens are unstable;
+    # this job is the one that must fail on regressions.
+    runs-on: ubuntu-24.04
+    env:
+      # LeakSanitizer is disabled until the pre-existing leaks in the code
+      # base are triaged (see TODO.md); ASan still fails on memory errors.
+      ASAN_OPTIONS: detect_leaks=0
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+    - uses: actions/checkout@v6
 
-    - name: Run unit tests
-      if: matrix.code_coverage
-      run: cd test && ./run_tests.sh
+    - name: Get number of jobs for compiling
+      run: echo "NUM_BUILD_JOBS=$((`nproc --all` * 4))" >> $GITHUB_ENV
 
-    - name: Gather coverage
-      if: matrix.code_coverage
+    - name: Install requirements
       run: |
-        lcov --rc lcov_branch_coverage=1 -rc lcov_function_coverage=1 --directory . --capture --no-external --output-file "gerbv-lcov.info"
+        sudo apt-get update
+        sudo apt-get install clang ninja-build pkg-config gettext qt6-base-dev libcairo2-dev imagemagick
 
-    - name: Upload coverage to coveralls
-      if: matrix.code_coverage
-      uses: coverallsapp/github-action@master
-      with:
-        github-token: ${{ secrets.GITHUB_TOKEN }}
-        path-to-lcov: gerbv-lcov.info
+    - name: Configure
+      run: |
+        cmake -S . -B build-asan -G Ninja \
+          -DCMAKE_BUILD_TYPE=Debug \
+          -DCMAKE_C_COMPILER=clang \
+          -DCMAKE_CXX_COMPILER=clang++ \
+          -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+          -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
 
+    - name: Build
+      run: cmake --build build-asan -j ${NUM_BUILD_JOBS}
+
+    # ctest runs the same four tests (regression suite, project file
+    # round trip, export goldens, safety fixtures) with the
+    # GERBV/library-path environment that test/CMakeLists.txt sets up.
+    - name: Run tests
+      run: ctest --test-dir build-asan --output-on-failure -V
 
   ci-fedora:
     runs-on: ubuntu-22.04
@@ -226,6 +211,9 @@ jobs:
     - name: Build
       run: cmake --build --preset macos-clang --parallel ${NUM_BUILD_JOBS}
 
+    # continue-on-error: per-platform golden images are not stable yet
+    # (different Cairo versions).  Make this step blocking again once the
+    # goldens are stable - see the deferred items in TODO.md.
     - name: Run tests
       continue-on-error: true
       run: ctest --preset macos-clang -V
@@ -270,6 +258,9 @@ jobs:
     - name: Build
       run: cmake --build --preset msys2-ucrt64-gcc --parallel $(nproc)
 
+    # continue-on-error: per-platform golden images are not stable yet
+    # (different Cairo versions).  Make this step blocking again once the
+    # goldens are stable - see the deferred items in TODO.md.
     - name: Run tests
       continue-on-error: true
       run: ctest --preset msys2-ucrt64-gcc -V

@@ -1,0 +1,79 @@
+# No-crash regression fixtures for the file-triggerable memory-safety bugs
+# fixed in the 2026-12 code review (see run_safety_tests.sh for the suite).
+#
+# Format:
+#
+# test_name | input file (relative to inputs/) | export format | expected stderr diagnostic | required file
+#
+# test_name              - identifies the fixture; also the base name of the
+#                          output and captured-stderr files in OUTDIR
+# input file             - the crafted trigger, relative to the inputs
+#                          directory (all fixtures live under inputs/safety/)
+# export format          - one of the -x/--export type names; the fixture is
+#                          run headless with --export=<format> -o <OUTDIR>/<name>.<format>
+# expected diagnostic    - substring that must appear in the captured stderr;
+#                          empty when the fixed code path logs nothing (the
+#                          no-crash assertion still applies)
+# required file          - optional absolute path that must exist for the
+#                          fixture to run (e.g. /dev/zero); the fixture is
+#                          skipped when it is missing
+#
+# Bugs fixed by the 2026-12 review that are NOT covered here because they
+# cannot be triggered from a file alone: the aperture-table-full merge
+# (GUI multi-layer export path) and the error-list cap (library API).
+#
+# --- Gerber parser ---------------------------------------------------------
+# %ADD with aperture index 9999 wrote past the 9999-slot aperture array
+# (index 9999 does not exist; valid range is 0..9998).
+aperture-index-oob     | safety/aperture-index-oob.gbr     | png | Aperture number out of bounds |
+# D-code selecting the same out-of-bounds aperture index without a
+# preceding %ADD (same array overrun, different entry point).
+dcode-index-oob        | safety/dcode-index-oob.gbr        | png | out of bounds aperture |
+# Aperture macro VM: $20000=1 pops far outside the VM stack; the bounds
+# check used to log and then perform the access anyway.
+vm-pop-oob             | safety/vm-pop-oob.gbr             | png | oob aperture |
+# OUTLINE primitive point count 1e8: consumers allocated/looped over the
+# unvalidated count (SIGBUS on the 80 MB parameter array walk).
+outline-count-oob      | safety/outline-count-oob.gbr      | png | Outline aperture macro point count |
+# POLYGON primitive side count 1e9: same unvalidated-count class.
+polygon-sides-oob      | safety/polygon-sides-oob.gbr      | png | Polygon aperture macro side count |
+# P-aperture with 2e9 sides: polygon loop bound unvalidated on the
+# image/draw side (capped with a logged warning).
+polygon-aperture-sides | safety/polygon-aperture-sides.gbr | png | Ignoring polygon with |
+# %ADD referencing an undefined macro name left amacro == nullptr, which
+# the render path then dereferenced.
+undefined-macro        | safety/undefined-macro.gbr        | png | NOSUCH |
+# D4294967306 / X4294967306: long->int truncation wrapped the aperture
+# index and coordinates; out-of-int-range tokens are now rejected.
+dcode-int-truncation   | safety/dcode-int-truncation.gbr   | png | Failed to read integer |
+# 22-digit %ABD aperture-block number: signed-overflow UB in the digit
+# accumulation; now saturates and is rejected as out of range.
+abd-number-oob         | safety/abd-number-oob.gbr         | png | Aperture block D-code |
+# %IF include of /dev/zero: the file slurp had no cap and no regular-file
+# check, so including an endless device hung/OOMed the parser.
+include-devzero        | safety/include-devzero.gbr        | png | cannot be found | /dev/zero
+# 2000 invalid (empty) %ADD definitions: every error path used to leak
+# the ~80 KB aperture struct; now released.  Asserts exit 0 only.
+empty-add-flood        | safety/empty-add-flood.gbr        | png | |
+# --- Excellon drill parser --------------------------------------------------
+# G85 slot cycle with no tool selected: the only add_*-style site missing
+# the null-aperture check, dereferencing aperture[current_tool] == null.
+g85-null-aperture      | safety/g85-null-aperture.drl      | png | |
+# METRIC,LZ with a 31-digit coordinate token: the trailing-zero rebuild
+# filled tmp2 without a NUL terminator (stack OOB read/write).
+lz-31digit-oob         | safety/lz-31digit-oob.drl         | png | exceeds the maximum allowed size |
+# R2000000000 repeat: ~2e9 nets from a 20-byte file; the netlist is now
+# capped (fixture must finish well inside the timeout).
+r-code-flood           | safety/r-code-flood.drl           | png | Repeat count truncated |
+# 2000-hole pattern buffer replayed by 1000 M02 lines: N*K net explosion
+# (2e6 nets); capped with a logged truncation.
+m02-replay-flood       | safety/m02-replay-flood.drl       | png | nets at line |
+# %SR step-and-repeat 65535 x 65535: 4e9 render iterations; capped to
+# 1000 x 1000 with a logged warning.
+step-repeat-cap        | safety/step-repeat-cap.gbr        | png | capped to |
+# Moire primitive with circle count 2e9 and ring gap == -thickness: the
+# worst-case circle loop; count is validated/clamped at parse time.
+moire-negative-gap     | safety/moire-negative-gap.gbr     | png | Moire aperture macro circle count |
+# FMAT,1: unsupported-format early return leaked the parser state; the
+# path now returns cleanly (asserts exit 0).
+fmat1-early-return     | safety/fmat1-early-return.drl     | png | unsupported format |

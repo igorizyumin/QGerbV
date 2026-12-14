@@ -7,7 +7,11 @@
 # runs gerbv headless with -x <format> and compares the result byte for
 # byte with golden_export/. These exports are deterministic, so exact
 # comparison is appropriate here (the PNG suite compares Cairo output
-# instead, which varies with the Cairo version).
+# instead, which varies with the Cairo version).  PDF is the one
+# exception: cairo embeds the creation timestamp inside a FlateDecode
+# object stream (line-based timestamp stripping cannot see it) and the
+# compressed bytes track the cairo/zlib build, so the pdf test runs the
+# export and structure-checks the result instead of byte-comparing it.
 #
 # Usage:
 #   run_export_tests.sh [-h|--help] [-r|--regen] [testname ...]
@@ -16,12 +20,13 @@
 #   GERBV      gerbv executable (required)
 #   INDIR      input directory (default: <script dir>/inputs)
 #   GOLDENDIR  golden directory (default: <script dir>/golden_export)
-#   OUTDIR     scratch directory (default: <script dir>/outputs)
+#   OUTDIR     scratch directory (default: ./outputs, i.e. inside the build
+#              tree when run via CTest)
 
 srcdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 if test "x$1" = "x-h" -o "x$1" = "x--help" ; then
-    sed -n '2,18p' "$0"
+    sed -n '2,24p' "$0"
     exit 0
 fi
 
@@ -41,14 +46,16 @@ fi
 
 INDIR=${INDIR:-${srcdir}/inputs}
 GOLDENDIR=${GOLDENDIR:-${srcdir}/golden_export}
-OUTDIR=${OUTDIR:-${srcdir}/outputs}
+OUTDIR=${OUTDIR:-outputs}
 LIST=${srcdir}/exports.list
 
 mkdir -p "${OUTDIR}" "${GOLDENDIR}"
 
-# Cairo embeds creation/modification timestamps in PS and PDF output, so
-# those two formats are compared with the timestamp lines stripped; every
-# other export is deterministic and compared byte for byte.
+# Cairo embeds creation/modification timestamps in PS output; strip those
+# lines there.  (PDF timestamps live inside compressed streams and cannot
+# be stripped line-wise; the pdf format never reaches this function -- see
+# the file header.)  Every other export is deterministic and compared byte
+# for byte.
 cmp_normalized()
 {
     # The rs274x export embeds "G04 gerbv version <git describe> *", which
@@ -59,9 +66,6 @@ cmp_normalized()
         ps)
             sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' "${OUTDIR}/.cmp_fa" > "${OUTDIR}/.cmp_a"
             sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' "${OUTDIR}/.cmp_fb" > "${OUTDIR}/.cmp_b" ;;
-        pdf)
-            sed -e '\|/CreationDate|d' -e '\|/ModDate|d' -e '\|/ID|d' "${OUTDIR}/.cmp_fa" > "${OUTDIR}/.cmp_a"
-            sed -e '\|/CreationDate|d' -e '\|/ModDate|d' -e '\|/ID|d' "${OUTDIR}/.cmp_fb" > "${OUTDIR}/.cmp_b" ;;
         *)
             cp "${OUTDIR}/.cmp_fa" "${OUTDIR}/.cmp_a"
             cp "${OUTDIR}/.cmp_fb" "${OUTDIR}/.cmp_b" ;;
@@ -111,7 +115,16 @@ while IFS= read -r line || test -n "${line}" ; do
 
     extra_resolved=$(echo "$extra" | sed "s|inputs/|${INDIR}/|g")
 
-    if test "x$regen" = "xyes" ; then
+    if test "x$format" = "xpdf" ; then
+        # PDF is structure-checked, not byte-compared (see header), so its
+        # golden is not required to exist; --regen still refreshes the
+        # golden file as a human-inspectable reference snapshot.
+        if test "x$regen" = "xyes" ; then
+            target="${GOLDENDIR}/${name}.${format}"
+        else
+            target="${OUTDIR}/${name}.${format}"
+        fi
+    elif test "x$regen" = "xyes" ; then
         target="${GOLDENDIR}/${name}.${format}"
     else
         target="${OUTDIR}/${name}.${format}"
@@ -131,6 +144,27 @@ while IFS= read -r line || test -n "${line}" ; do
     if test "x$regen" = "xyes" ; then
         echo "  Regenerated"
         pass=$((pass + 1))
+        continue
+    fi
+
+    if test "x$format" = "xpdf" ; then
+        # Structure check in place of the byte comparison: the export must
+        # have produced a non-empty, well-formed PDF document.
+        pdf_ok=yes
+        if test ! -s "${target}" ; then
+            pdf_ok=no
+        elif test "x$(head -c 5 "${target}")" != "x%PDF-" ; then
+            pdf_ok=no
+        elif ! tail -c 16 "${target}" | grep -q '%%EOF' ; then
+            pdf_ok=no
+        fi
+        if test "x$pdf_ok" = "xyes" ; then
+            echo "  PASS (structure-checked; pdf bytes are not stable across timestamps/cairo builds)"
+            pass=$((pass + 1))
+        else
+            echo "  FAILED: output is not a structurally sane PDF"
+            fail=$((fail + 1))
+        fi
         continue
     fi
 

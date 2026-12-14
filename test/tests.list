@@ -37,6 +37,12 @@
 # set of options. If preceded with !, then gerbv will be only executed with
 # optional arguments (can be used for merging Gerber files).
 #
+# Within the arguments field, "inputs/" is resolved against the source
+# inputs/ directory.  Files written by "!" entries (--output=inputs/...) are
+# redirected into the build tree (outputs/generated/) and later entries that
+# list them as layout files find them there first, so a test run never
+# modifies the source tree.
+#
 # [mismatch] If specified as "mismatch" (no quotes), then the given layout
 # should *not* match the reference layout.  This can be thought of as a test
 # on the testsuite to make sure we can properly detect when two PNG files
@@ -245,6 +251,9 @@ test-drill-arc-radius | test-drill-arc-radius.exc
 
 # Gerber X2 attribute commands (TF, TA, TO, TD) should be silently ignored
 test-gerber-x2-attributes | test-gerber-x2-attributes.gbx
+
+# RS274X %IF include-file support
+test-include-file-1 | test-include-file-1.gbx
 
 # XNC files
 empty_xnc | empty.xnc
