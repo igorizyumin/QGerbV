@@ -83,7 +83,7 @@ Qt::DropActions LayerListModel::supportedDropActions() const
     return Qt::MoveAction;
 }
 
-bool LayerListModel::dropMimeData(const QMimeData *data, Qt::DropAction action,
+bool LayerListModel::dropMimeData(const QMimeData *data, Qt::DropAction /*action*/,
                                  int row, int /*column*/,
                                  const QModelIndex &parent)
 {
@@ -355,6 +355,22 @@ void LayerList::keyPressEvent(QKeyEvent *event)
         if (current.isValid() && current.column() == 1) {
             emit colorRequested(current.row());
             return;
+        }
+    }
+    // QTreeView has no built-in check toggle: Space/Enter on the checkbox
+    // column flips the check state so itemCheckChanged() runs (a11y parity
+    // with the GTK tree).
+    if (event->key() == Qt::Key_Space || event->key() == Qt::Key_Return
+        || event->key() == Qt::Key_Enter) {
+        const QModelIndex current = selectionModel()->currentIndex();
+        if (current.isValid() && current.column() == 0) {
+            if (QStandardItem *item = m_model->item(current.row(), 0)) {
+                item->setCheckState(item->checkState() == Qt::Checked
+                                        ? Qt::Unchecked
+                                        : Qt::Checked);
+                event->accept();
+                return;
+            }
         }
     }
     QTreeView::keyPressEvent(event);

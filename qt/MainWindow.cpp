@@ -638,6 +638,11 @@ void MainWindow::createMenus()
         item->setChecked(i == 1);
         m_renderGroup->addAction(item);
         connect(item, &QAction::triggered, this, [this, i] {
+            // Block the combo signal: setCurrentIndex() fires
+            // currentIndexChanged -> renderComboChanged() as well, and the
+            // explicit call would then run the handler twice (double
+            // QSettings write). One trigger, one handler run.
+            const QSignalBlocker blocker(m_renderCombo);
             m_renderCombo->setCurrentIndex(i);
             renderComboChanged(i);
         });
@@ -652,6 +657,9 @@ void MainWindow::createMenus()
         item->setChecked(i == 0);
         m_unitGroup->addAction(item);
         connect(item, &QAction::triggered, this, [this, i] {
+            // Block the combo signal so the handler runs exactly once per
+            // trigger (see the rendering menu above).
+            const QSignalBlocker blocker(m_unitCombo);
             m_unitCombo->setCurrentIndex(i);
             unitComboChanged(i);
         });
@@ -1041,10 +1049,25 @@ void MainWindow::openFiles(const QStringList &filenames)
 
     for (const QString &filename : filenames) {
         if (projectfile::isGerbvProject(filename)) {
+            if (m_project.last_loaded >= 0) {
+                // Opening a project over loaded layers would merge the two
+                // sets, and the next Save project would then overwrite the
+                // freshly opened file; the GTK original asked and unloaded
+                // all layers first.
+                const auto answer = QMessageBox::question(
+                    this, tr("QGerbV Alert"),
+                    tr("Close any open layers and load an existing project? "
+                       "Unsaved changes will be lost."));
+                if (answer != QMessageBox::Yes) {
+                    return;
+                }
+                m_project.unload_all_layers();
+            }
             QString error;
             if (projectfile::open(m_project, filename, &error)) {
                 m_project.path = QFileInfo(filename).path().toStdString();
                 applyProjectRenderType();
+                updateTitle();
             } else {
                 QMessageBox::warning(this, tr("QGerbV Alert"), error);
             }
@@ -1090,7 +1113,11 @@ void MainWindow::newProject()
         }
     }
     m_project.unload_all_layers();
+    // A new project must not keep the previous file's name: Save project
+    // would otherwise silently overwrite it (the GTK original cleared it).
+    m_project.project.clear();
     refreshLayers();
+    updateTitle();
 }
 
 void MainWindow::saveLayer()
@@ -1117,18 +1144,24 @@ void MainWindow::saveLayerAs()
         return;
     }
     gerbv_fileinfo_t *file = m_project.file[index].get();
+    // Suggest an extension matching the layer kind: drill layers export as
+    // Excellon (.drill), everything else as Gerber (.gbr).
+    const bool drill =
+        file->image && file->image->layertype == GERBV_LAYERTYPE_DRILL;
     const QString suggested =
         QString::fromUtf8(file->name.c_str())
-        + QStringLiteral(".gbr");
+        + (drill ? QStringLiteral(".drill") : QStringLiteral(".gbr"));
     const QString filename = QFileDialog::getSaveFileName(
         this, tr("Save layer as..."), suggested);
     if (filename.isEmpty()) {
         return;
     }
     const QString suffix = QFileInfo(filename).suffix().toLower();
-    gerbvExport::Type type = gerbvExport::Type::Png;
+    gerbvExport::Type type;
     bool geometry = false;
-    if (suffix == QStringLiteral("pdf")) {
+    if (suffix == QStringLiteral("png")) {
+        type = gerbvExport::Type::Png;
+    } else if (suffix == QStringLiteral("pdf")) {
         type = gerbvExport::Type::Pdf;
     } else if (suffix == QStringLiteral("svg")) {
         type = gerbvExport::Type::Svg;
@@ -1152,6 +1185,11 @@ void MainWindow::saveLayerAs()
                || suffix == QStringLiteral("ger")) {
         type = gerbvExport::Type::Rs274x;
         geometry = true;
+    } else {
+        // Unknown or missing suffix: reject instead of silently writing PNG.
+        QMessageBox::warning(this, tr("QGerbV Alert"),
+                             tr("QGerbV cannot export this file type"));
+        return;
     }
 
     if (geometry) {
@@ -1225,16 +1263,29 @@ void MainWindow::exportRender(gerbvExport::Type type)
 
 void MainWindow::exportGeometry(gerbvExport::Type type, bool merge)
 {
-    const int index = activeLayer();
-    if (index < 0 || index > m_project.last_loaded) {
-        return;
+    int index = -1;
+    QString suggested;
+    if (merge) {
+        // The merged export uses all visible layers of the type, so no
+        // active layer is required; suggest the shared export name.
+        suggested = suggestedExportName(
+            m_project,
+            QStringLiteral(".")
+                + QString::fromLatin1(gerbvExport::typeName(type)));
+    } else {
+        index = activeLayer();
+        if (index < 0 || index > m_project.last_loaded) {
+            return;
+        }
+        suggested =
+            QString::fromUtf8(m_project.file[index]->name.c_str())
+            + QStringLiteral(".")
+            + QString::fromLatin1(gerbvExport::typeName(type));
     }
-    const QString suggested =
-        QString::fromUtf8(m_project.file[index]->name.c_str())
-        + QStringLiteral(".")
-        + QString::fromLatin1(gerbvExport::typeName(type));
     const QString filename = QFileDialog::getSaveFileName(
-        this, tr("Export layer as..."), suggested);
+        this,
+        merge ? tr("Export merged as...") : tr("Export layer as..."),
+        suggested);
     if (filename.isEmpty()) {
         return;
     }
@@ -1254,25 +1305,29 @@ void MainWindow::exportGeometryForLayer(gerbvExport::Type type, int index,
     }
     const QByteArray name = filename.toUtf8();
     auto image = file->image->duplicate_image(file->transform);
+    bool ok = false;
     switch (type) {
     case gerbvExport::Type::Rs274x:
-        gerbv_export_rs274x_file_from_image(name.constData(), *image,
-                                            file->transform);
+        ok = gerbv_export_rs274x_file_from_image(name.constData(), *image,
+                                                 file->transform);
         break;
     case gerbvExport::Type::Drill:
-        gerbv_export_drill_file_from_image(name.constData(), *image,
-                                           file->transform);
-        break;
-    case gerbvExport::Type::IdRill:
-        gerbv_export_isel_drill_file_from_image(name.constData(), *image,
+        ok = gerbv_export_drill_file_from_image(name.constData(), *image,
                                                 file->transform);
         break;
+    case gerbvExport::Type::IdRill:
+        ok = gerbv_export_isel_drill_file_from_image(name.constData(), *image,
+                                                     file->transform);
+        break;
     case gerbvExport::Type::Dxf:
-        gerbv_export_dxf_file_from_image(name.constData(), *image,
-                                         file->transform);
+        ok = gerbv_export_dxf_file_from_image(name.constData(), *image,
+                                              file->transform);
         break;
     default:
         break;
+    }
+    if (!ok) {
+        QMessageBox::warning(this, tr("QGerbV Alert"), tr("Export failed."));
     }
 }
 
@@ -1303,17 +1358,21 @@ void MainWindow::exportMergedGeometry(gerbvExport::Type type,
     const gerbv_user_transformation_t identity = {0, 0, 1, 1, 0, false, false,
                                                   false};
     const QByteArray name = filename.toUtf8();
+    bool ok = false;
     switch (type) {
     case gerbvExport::Type::Rs274x:
-        gerbv_export_rs274x_file_from_image(name.constData(), *merged,
-                                            identity);
+        ok = gerbv_export_rs274x_file_from_image(name.constData(), *merged,
+                                                 identity);
         break;
     case gerbvExport::Type::Drill:
-        gerbv_export_drill_file_from_image(name.constData(), *merged,
-                                           identity);
+        ok = gerbv_export_drill_file_from_image(name.constData(), *merged,
+                                                identity);
         break;
     default:
         break;
+    }
+    if (!ok) {
+        QMessageBox::warning(this, tr("QGerbV Alert"), tr("Export failed."));
     }
 }
 
@@ -2147,9 +2206,14 @@ void MainWindow::restoreSettings()
     if (settings.value(QStringLiteral("window/maximized"), false).toBool()) {
         showMaximized();
     }
-    m_unit = static_cast<DisplayUnit>(
-        settings.value(QStringLiteral("visual/unit"), 0).toInt());
-    m_unitCombo->setCurrentIndex(static_cast<int>(m_unit));
+    // Clamp: a corrupted settings value must not leave m_unit out of range
+    // (the combo would show nothing and coordinates would fall through).
+    const int savedUnit = std::clamp(
+        settings.value(QStringLiteral("visual/unit"), 0).toInt(),
+        static_cast<int>(DisplayUnit::Mils),
+        static_cast<int>(DisplayUnit::Inches));
+    m_unit = static_cast<DisplayUnit>(savedUnit);
+    m_unitCombo->setCurrentIndex(savedUnit);
     // Render quality: the saved setting seeds the project unless a project
     // file was loaded at startup (its renderType wins; applied by
     // applyProjectRenderType() right after this call). The key itself is

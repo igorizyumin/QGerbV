@@ -54,7 +54,17 @@ public:
     template <typename... Args>
     void operator()(const char *fmt, Args... args) const
     {
+        // fmt is a caller-supplied printf format by design (every call site
+        // passes a literal); for argument-less calls clang's
+        // -Wformat-security fires on the wrapper itself, so silence it here.
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wformat-security"
+#endif
         m_out.append(QString::asprintf(fmt, args...));
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
     }
 
 private:
@@ -73,7 +83,7 @@ void apertureReport(QStringList &out, const ReportState &state,
 
     msg("    Aperture used: D%d", apertureNum);
     msg("    Aperture type: %s",
-        type == GERBV_APTYPE_MACRO
+        type == GERBV_APTYPE_MACRO && sam
             ? gerbv_aperture_type_name(sam->type)
             : gerbv_aperture_type_name(type));
 
@@ -87,6 +97,12 @@ void apertureReport(QStringList &out, const ReportState &state,
             qUtf8Printable(ustr(state)));
         break;
     case GERBV_APTYPE_MACRO:
+        // An aperture the parser could not simplify has an empty
+        // `simplified` vector (sam == nullptr); the core tolerates it, the
+        // report has nothing to show beyond the type line above.
+        if (!sam) {
+            break;
+        }
         switch (sam->type) {
         case GERBV_APTYPE_MACRO_CIRCLE:
             msg("    Diameter: %g %s", su(state, sam->parameter[CIRCLE_DIAMETER]),

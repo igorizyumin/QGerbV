@@ -395,7 +395,14 @@ AnalyzeDialog::AnalyzeDialog(Kind kind, gerbv_project_t *project,
     addRow(miscTable, {QString::number(stat.unknown), tr("Unknown codes")});
     addRow(miscTable, {QString::number(stat.R), tr("Repeat hole (R)")});
     if (!stat.detect.empty()) {
-        addRow(miscTable, {QString(), QString::fromUtf8(stat.detect.c_str())});
+        // No count for this row: leave the Count cell unset. An empty-string
+        // item would mix types in the column; null cells sort to the end
+        // deterministically (QTableModel::sort) and render the same.
+        const int row = miscTable->rowCount();
+        miscTable->insertRow(row);
+        miscTable->setItem(
+            row, 1,
+            new QTableWidgetItem(QString::fromUtf8(stat.detect.c_str())));
     }
     finalizeTable(miscTable);
     tabs->addTab(scrollFor(miscTable), tr("Misc. codes"));

@@ -374,8 +374,11 @@ void BoardView::applyZoomOutline(const QPointF &endPos)
         (m_renderInfo.displayWidth) / (dx * dpr),
         (m_renderInfo.displayHeight) / (dy * dpr));
 
-    m_renderInfo.scaleFactorX = std::min(
-        static_cast<double>(GERBV_SCALE_MAX), m_renderInfo.scaleFactorX * scale);
+    // Same bounds as zoomAtViewport(): clamp the minimum as well.
+    m_renderInfo.scaleFactorX = std::clamp(
+        m_renderInfo.scaleFactorX * scale,
+        static_cast<double>(GERBV_SCALE_MIN),
+        static_cast<double>(GERBV_SCALE_MAX));
     m_renderInfo.scaleFactorY = m_renderInfo.scaleFactorX;
     m_renderInfo.lowerLeftX =
         center.x() - m_renderInfo.displayWidth / 2.0 / m_renderInfo.scaleFactorX;
