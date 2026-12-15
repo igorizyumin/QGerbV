@@ -1184,9 +1184,10 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 				net_cap_logged = true;
 				gerbv_stats_printf(stats->error_list,
 				    GERBV_MESSAGE_WARNING, -1,
-				    _("Drill file \"%s\" exceeds %zu nets "
+				    _("Drill file \"%s\" exceeds %llu nets "
 					"at line %u; truncating"),
-				    fd.name().c_str(), DRILL_MAX_NETS,
+				    fd.name().c_str(),
+				    static_cast<unsigned long long>(DRILL_MAX_NETS),
 				    file_line);
 			    }
 			    break;
@@ -1333,9 +1334,10 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			repeat_cap_logged = true;
 			gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_WARNING, -1,
-			    _("Repeat count truncated to %zu at line %u "
+			    _("Repeat count truncated to %llu at line %u "
 				"in drill file \"%s\""),
-			    DRILL_MAX_NETS, file_line, fd.name().c_str());
+			    static_cast<unsigned long long>(DRILL_MAX_NETS),
+			    file_line, fd.name().c_str());
 		    }
 		} else {
 		    rcnt = 10*rcnt + (c - '0');
@@ -1366,9 +1368,11 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 			net_cap_logged = true;
 			gerbv_stats_printf(stats->error_list,
 			    GERBV_MESSAGE_WARNING, -1,
-			    _("Drill file \"%s\" exceeds %zu nets "
+			    _("Drill file \"%s\" exceeds %llu nets "
 				"at line %u; truncating"),
-			    fd.name().c_str(), DRILL_MAX_NETS, file_line);
+			    fd.name().c_str(),
+			    static_cast<unsigned long long>(DRILL_MAX_NETS),
+			    file_line);
 		    }
 		    break;
 		}

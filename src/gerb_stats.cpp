@@ -31,6 +31,7 @@
 #include <string.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdarg.h>
 
 #include "common.h"
 #include "gerb_stats.h"

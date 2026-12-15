@@ -2319,8 +2319,9 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 */
 		if (static_cast<size_t>(nuf_parameters) > s.stack.size()) {
 			GERB_COMPILE_ERROR(_("Number of parameters to aperture macro (%d) "
-					"capped to stack capacity (%zu)"),
-					nuf_parameters, s.stack.size());
+					"capped to stack capacity (%llu)"),
+					nuf_parameters,
+					static_cast<unsigned long long>(s.stack.size()));
 			nuf_parameters = s.stack.size();
 		}
 		/* Don't read beyond what was actually pushed for this
