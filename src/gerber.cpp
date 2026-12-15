@@ -88,8 +88,7 @@ static void calc_cirseg_bbox(const gerbv_cirseg_t *cirseg,
 			double apert_size_x, double apert_size_y,
 			gerbv_render_size_t *bbox);
 
-static void gerber_update_any_running_knockout_measurements(
-							gerbv_image_t *image);
+static void gerber_update_any_running_knockout_measurements(void);
 
 static void gerber_calculate_final_justify_effects (gerbv_image_t *image);
 
@@ -819,7 +818,7 @@ parse_gerb(gerb_file_t &fd, const char *directoryPath)
     delete state;
     
     DPRINTF("               ... done parsing Gerber file");
-    gerber_update_any_running_knockout_measurements (image.get());
+    gerber_update_any_running_knockout_measurements ();
     gerber_calculate_final_justify_effects(image.get());
 
     return image;
@@ -1877,7 +1876,7 @@ parse_rs274x(int levelOfRecursion, gerb_file_t *fd, gerbv_image_t *image,
 	break;
     case a2i('K','O'): /* Knock Out */
         state->layer = gerbv_image_return_new_layer (image->layers, state->layer);
-        gerber_update_any_running_knockout_measurements (image);
+        gerber_update_any_running_knockout_measurements ();
         /* reset any previous knockout measurements */
         knockoutMeasure = false;
         op[0] = fd->get();
@@ -2318,7 +2317,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 
 		/* CVE-2021-40400
 		 */
-		if (nuf_parameters > s.stack.size()) {
+		if (static_cast<size_t>(nuf_parameters) > s.stack.size()) {
 			GERB_COMPILE_ERROR(_("Number of parameters to aperture macro (%d) "
 					"capped to stack capacity (%zu)"),
 					nuf_parameters, s.stack.size());
@@ -2329,7 +2328,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 * parameters (e.g. circle rotation) to be omitted;
 		 * sam.parameter is already zeroed so omitted values
 		 * default to 0. */
-		if (nuf_parameters > s.sp)
+		if (static_cast<size_t>(nuf_parameters) > s.sp)
 			nuf_parameters = s.sp;
 		memcpy(sam.parameter.data(), s.stack.data(),
 		       sizeof(double) *  nuf_parameters);
@@ -2842,7 +2841,7 @@ calc_cirseg_bbox(const gerbv_cirseg_t *cirseg,
 }
 
 static void
-gerber_update_any_running_knockout_measurements (gerbv_image_t *image)
+gerber_update_any_running_knockout_measurements (void)
 {
     if (knockoutMeasure) {
 	knockoutLayer->knockout.lowerLeftX = knockoutLimitXmin;

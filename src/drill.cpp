@@ -164,7 +164,7 @@ using drill_state_t = drill_state;
 /* Local function prototypes */
 static drill_g_code_t drill_parse_G_code(gerb_file_t *fd,
 				gerbv_image_t *image, unsigned int file_line);
-static drill_m_code_t drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
+static drill_m_code_t drill_parse_M_code(gerb_file_t *fd,
 				gerbv_image_t *image, unsigned int file_line);
 static int drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 				gerbv_image_t *image, unsigned int file_line,
@@ -176,7 +176,7 @@ static int drill_parse_header_is_metric_comment(gerb_file_t *fd, drill_state_t *
 static int drill_parse_header_is_inch(gerb_file_t *fd, drill_state_t *state,
 				gerbv_image_t *image, unsigned int file_line);
 static int drill_parse_header_is_ici(gerb_file_t *fd, drill_state_t *state,
-				gerbv_image_t *image, unsigned int file_line);
+				gerbv_image_t *image);
 static void drill_parse_coordinate(gerb_file_t *fd, char firstchar,
 				gerbv_image_t *image, drill_state_t *state,
 				unsigned int file_line);
@@ -190,7 +190,6 @@ static gerbv_net_t *drill_add_arc_segment(gerbv_image_t *image,
 				double prev_x, double prev_y);
 static gerbv_net_t *drill_add_circle_segment(gerbv_image_t *image,
 				drill_state_t *state,
-				gerbv_drill_stats_t *stats,
 				double start_x, double start_y,
 				double center_x, double center_y,
 				bool cw);
@@ -574,7 +573,6 @@ drill_add_arc_segment(gerbv_image_t *image, drill_state_t *state,
  * center_x/y is the circle center. Both in file units. */
 static gerbv_net_t *
 drill_add_circle_segment(gerbv_image_t *image, drill_state_t *state,
-	gerbv_drill_stats_t *stats,
 	double start_x, double start_y,
 	double center_x, double center_y, bool cw)
 {
@@ -941,7 +939,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		drill_parse_coordinate(&fd, read, image.get(), state, file_line);
 
 		/* curr_x/y now holds the center; start is on the circle */
-		curr_net = drill_add_circle_segment(image.get(), state, stats,
+		curr_net = drill_add_circle_segment(image.get(), state,
 			circ_start_x, circ_start_y,
 			state->curr_x, state->curr_y,
 			g_code == DRILL_G_ROUTCIRCLE);
@@ -1032,7 +1030,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 		break;
 	    }
 
-	    if (drill_parse_header_is_ici(&fd, state, image.get(), file_line)) {
+	    if (drill_parse_header_is_ici(&fd, state, image.get())) {
 		break;
 	    }
 
@@ -1048,7 +1046,7 @@ parse_drillfile(gerb_file_t &fd, std::span<const gerbv_HID_Attribute> attr_list,
 	case 'M': {
 	    drill_m_code_t m_code;
 
-	    switch (m_code = drill_parse_M_code(&fd, state, image.get(), file_line)) {
+	    switch (m_code = drill_parse_M_code(&fd, image.get(), file_line)) {
 	    case DRILL_M_HEADER :
 		state->curr_section = DRILL_HEADER;
 		break;
@@ -1973,7 +1971,7 @@ drill_parse_T_code(gerb_file_t *fd, drill_state_t *state,
 
 /* -------------------------------------------------------------- */
 static drill_m_code_t
-drill_parse_M_code(gerb_file_t *fd, drill_state_t *state,
+drill_parse_M_code(gerb_file_t *fd,
 	gerbv_image_t *image, unsigned int file_line)
 {
     gerbv_drill_stats_t *stats = &image->drill_stats;
@@ -2435,7 +2433,7 @@ drill_parse_header_is_inch(gerb_file_t *fd, drill_state_t *state,
 /* Check "ICI" incremental input of coordinates */
 static int
 drill_parse_header_is_ici(gerb_file_t *fd, drill_state_t *state,
-			gerbv_image_t *image, unsigned int file_line)
+			gerbv_image_t *image)
 {
     gerbv_drill_stats_t *stats = &image->drill_stats;
 

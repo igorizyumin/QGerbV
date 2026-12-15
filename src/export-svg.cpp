@@ -225,7 +225,7 @@ svg_emit_style_block (svg_writer_ctx_t *ctx)
  */
 static void
 svg_draw_amacro (svg_writer_ctx_t *ctx, const char *fill_class,
-		std::span<gerbv_simplified_amacro_t const> s, int usesClearPrimitive)
+		std::span<gerbv_simplified_amacro_t const> s)
 {
 	for (const gerbv_simplified_amacro_t &ls : s) {
 		bool isClear = false;
@@ -1475,8 +1475,7 @@ svg_render_layer (svg_writer_ctx_t *ctx, const gerbv_image_t *image,
 						ctx->indent++;
 
 						svg_draw_amacro (ctx, currentFillClass,
-							ap->simplified,
-							static_cast<int>(p[0]));
+							ap->simplified);
 
 						ctx->indent--;
 						svg_indent (ctx->body, ctx->indent);

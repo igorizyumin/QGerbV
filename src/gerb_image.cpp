@@ -1044,8 +1044,7 @@ gerb_image_return_aperture_index (gerbv_image_t *image, double lineWidth, int *a
 
 void
 gerbv_image::create_arc_object (double centerX, double centerY,
-		double radius, double startAngle, double endAngle, double lineWidth,
-		gerbv_aperture_type_t apertureType) {
+		double radius, double startAngle, double endAngle, double lineWidth) {
 	gerbv_image_t *const image = this;
 	int apertureIndex;
 	gerbv_net_t *currentNet;
@@ -1086,7 +1085,7 @@ gerbv_image::create_arc_object (double centerX, double centerY,
 
 void
 gerbv_image::create_line_object (double startX, double startY,
-		double endX, double endY, double lineWidth, gerbv_aperture_type_t apertureType) {
+		double endX, double endY, double lineWidth) {
 	gerbv_image_t *const image = this;
 	int apertureIndex;
 	gerbv_net_t *currentNet;

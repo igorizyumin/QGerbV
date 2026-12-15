@@ -178,6 +178,7 @@ jobs:
           gettext-tools:p
           imagemagick:p
           qt6-base:p
+          cairo:p
 
     - name: Configure
       run: cmake --preset msys2-ucrt64-gcc

@@ -798,10 +798,9 @@ struct gerbv_image {
   gerbv_drill_stats_t drill_stats{};  /*!< Excellon drill statistics for the layer (value member, filled by the parser) */
   ~gerbv_image(); /*!< RAII: releases apertures, macros, format, layers, states */
   void create_line_object(double startX, double startY, double endX,
-		double endY, double lineWidth, gerbv_aperture_type_t apertureType);
+		double endY, double lineWidth);
   void create_arc_object(double centerX, double centerY, double radius,
-		double startAngle, double endAngle, double lineWidth,
-		gerbv_aperture_type_t apertureType);
+		double startAngle, double endAngle, double lineWidth);
   void create_rectangle_object(double coordinateX, double coordinateY,
 		double width, double height);
   void create_dummy_apertures();
