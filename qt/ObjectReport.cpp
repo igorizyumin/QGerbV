@@ -51,20 +51,21 @@ class LineBuilder
 {
 public:
     explicit LineBuilder(QStringList &out) : m_out(out) {}
+
+    // fmt is a caller-supplied printf format by design (every call site
+    // passes a literal).  Argument-less calls use the non-template overload
+    // below and append verbatim: routing them through QString::asprintf
+    // would pass a non-literal format string with no format arguments,
+    // which -Wformat-security (GCC and clang) flags as a dangerous pattern.
     template <typename... Args>
     void operator()(const char *fmt, Args... args) const
     {
-        // fmt is a caller-supplied printf format by design (every call site
-        // passes a literal); for argument-less calls clang's
-        // -Wformat-security fires on the wrapper itself, so silence it here.
-#if defined(__clang__)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wformat-security"
-#endif
         m_out.append(QString::asprintf(fmt, args...));
-#if defined(__clang__)
-#pragma clang diagnostic pop
-#endif
+    }
+
+    void operator()(const char *text) const
+    {
+        m_out.append(text);
     }
 
 private:

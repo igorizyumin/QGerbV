@@ -37,6 +37,13 @@ add_library(compilation-flags INTERFACE)
 target_compile_options(compilation-flags INTERFACE -Wall -Wextra -Wimplicit-fallthrough -Wno-deprecated-declarations)
 target_compile_options(compilation-flags INTERFACE $<$<CONFIG:Debug>:-g3>)
 target_link_libraries(compilation-flags INTERFACE PkgConfig::CAIRO m)
+if(MINGW)
+    # MSYS2's MinGW libstdc++ keeps the std::print terminal-handling
+    # implementation (print.cc: __open_terminal / __write_to_terminal) in
+    # libstdc++exp instead of the core library (msys2/MINGW-packages#31938);
+    # link it explicitly so std::println resolves when linking on Windows.
+    target_link_libraries(compilation-flags INTERFACE stdc++exp)
+endif()
 if(Intl_FOUND)
     target_link_libraries(compilation-flags INTERFACE Intl::Intl)
 endif()
