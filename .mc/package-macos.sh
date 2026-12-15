@@ -77,12 +77,30 @@ EOF
 # Deploy Qt frameworks/plugins and rewrite install names.  macdeployqt
 # resolves @rpath/libgerbv.1.dylib through the build-tree rpath embedded
 # in QGerbV and places it into Contents/Frameworks, adding an
-# @executable_path/../Frameworks rpath to the executable.  Unresolvable
-# optional plugins (QtVirtualKeyboard & co.) may print ERROR lines; the
-# tool still exits 0 and the bundle remains functional.
+# @executable_path/../Frameworks rpath to the executable.
 macdeployqt "${APP_BUNDLE}" -no-strip
 
-# Re-sign ad-hoc so the bundle launches on arm64 after the rewrites.
+# macdeployqt also copies every plugin found in the Qt installation tree,
+# including plugins whose Qt frameworks belong to modules that are not
+# installed here (QtSvg, QtPdf, QtVirtualKeyboard are separate Homebrew
+# formulas).  For those it prints "Cannot resolve rpath" ERROR lines and
+# still exits 0.  Such plugins can never load, so drop them instead of
+# shipping dead weight in the release zip.
+PLUGIN_ROOT="${APP_BUNDLE}/Contents/"
+find "${APP_BUNDLE}/Contents/PlugIns" -name '*.dylib' -print0 |
+while IFS= read -r -d '' plugin; do
+	for fw in $(otool -L "${plugin}" | awk '$1 ~ /^@rpath\/Qt/ {split($1, a, "/"); print a[2]}' | sort -u); do
+		if [ ! -d "${APP_BUNDLE}/Contents/Frameworks/${fw}" ]; then
+			echo "Dropped plugin (missing ${fw}): ${plugin#${PLUGIN_ROOT}}"
+			rm -f "${plugin}"
+			break
+		fi
+	done
+done
+find "${APP_BUNDLE}/Contents/PlugIns" -depth -type d -empty -delete 2> /dev/null || true
+
+# Re-sign ad-hoc so the bundle launches on arm64 after the rewrites and
+# the plugin removals.
 codesign --force --deep --sign - "${APP_BUNDLE}"
 
 

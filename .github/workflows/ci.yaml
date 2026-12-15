@@ -32,7 +32,8 @@ jobs:
           echo "Version check passed: ${CMAKE_VERSION} matches tag ${TAG_VERSION}"
 
   ci-ubuntu:
-    runs-on: ubuntu-24.04
+    # GCC 13 on 24.04 lacks C++23 <print>; 26.04 ships GCC 15.
+    runs-on: ubuntu-26.04
     steps:
     - uses: actions/checkout@v6
       with:
@@ -61,7 +62,8 @@ jobs:
     # Blocking ASan+UBSan job.  The golden-image ctest steps in the native
     # jobs keep continue-on-error while per-platform goldens are unstable;
     # this job is the one that must fail on regressions.
-    runs-on: ubuntu-24.04
+    # GCC 13 on 24.04 lacks C++23 <print>; 26.04 ships GCC 15 + Clang 20.
+    runs-on: ubuntu-26.04
     env:
       # LeakSanitizer is disabled until the pre-existing leaks in the code
       # base are triaged (see TODO.md); ASan still fails on memory errors.
@@ -175,7 +177,7 @@ jobs:
           pkgconf:p
           gettext-tools:p
           imagemagick:p
-          mingw-w64-ucrt-x86_64-qt6-base:p
+          qt6-base:p
 
     - name: Configure
       run: cmake --preset msys2-ucrt64-gcc
