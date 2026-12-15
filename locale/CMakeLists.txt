@@ -7,7 +7,6 @@ get_filename_component(GERBV_BINARY_DIR "${CMAKE_BINARY_DIR}" ABSOLUTE)
 
 set(GETTEXT_SOURCES
      ${GERBV_BINARY_DIR}/config/authors.c
-     ${GERBV_BINARY_DIR}/config/bugs.c
      ../src/csv.cpp
      ../src/draw.cpp
      ../src/drill.cpp

@@ -107,9 +107,10 @@ ctest --test-dir build-macos-clang -C Debug             # run all 3 CTest tests
   `build/config/config.h` (`HAVE_*`, `DEBUG`).
 - `TODO.md` — the living migration/task audit (very valuable; records the maintainer's own
   build/test commands).
-- `AUTHORS`, `BUGS` — compiled into the binary at build time
-  (`cmake/generate/generate_headers.cmake` → `authors.c`/`bugs.c`, shown in the About/bugs
-  dialogs and fed to xgettext). Editing them changes the binary.
+- `AUTHORS` — source of the generated `config/authors.c` (`cmake/generate/generate_headers.cmake`),
+  fed to xgettext as a translation source; nothing compiles it into the binary (the GTK-era
+  About/bugs dialogs are gone). The old `BUGS` file was removed with the website cleanup —
+  do not re-add a `bugs.c` generation step.
 - `BUILD.md` — authoritative build doc. `HACKING` — contribution workflow + style (its
   "INTERNAL WORKINGS" half is stale GTK-era notes — ignore it).
 

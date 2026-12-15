@@ -1,7 +1,7 @@
 name: CI
 
-# Controls when the action will run. Triggers the workflow on push or pull
-# request events but only for the develop branch. Also allows manual trigger.
+# Controls when the action will run. Triggers on push or pull request events
+# for the develop branch, on version tags, and manually.
 on:
   push:
     branches:
@@ -12,10 +12,9 @@ on:
     branches: [ develop ]
   workflow_dispatch:
 
-
 jobs:
   check-version:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v6
@@ -32,33 +31,28 @@ jobs:
           fi
           echo "Version check passed: ${CMAKE_VERSION} matches tag ${TAG_VERSION}"
 
-  ci-ubuntu-22-04:
-    runs-on: ubuntu-22.04
-    # NOTE: the former coverage/valgrind matrix was hardwired to an empty
-    # include, so none of its steps ever ran (and its run_tests.sh call
-    # lacked GERBV); it was removed in the 2026-12-13 code review.  See
-    # the deferred items in TODO.md before reviving coverage.
-
+  ci-ubuntu:
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0  # git-describe based version parsing needs tags
 
-    - name: Get number of jobs for compiling
-      run: echo "NUM_BUILD_JOBS=$((`nproc --all` * 4))" >> $GITHUB_ENV
-
-    - name: Get requirements for configure and build
+    - name: Install requirements
       run: |
         sudo apt-get update
-        sudo apt-get install cmake desktop-file-utils libc6-dbg imagemagick
+        sudo apt-get install cmake ninja-build pkg-config gettext qt6-base-dev libcairo2-dev imagemagick
 
     - name: Configure
       run: cmake --preset linux-gnu-gcc
 
     - name: Build
-      run: cmake --build build -j ${NUM_BUILD_JOBS}
+      run: cmake --build build -j $(nproc)
 
     # continue-on-error: per-platform golden images are not stable yet
     # (different Cairo versions).  Make this step blocking again once the
-    # goldens are stable - see the deferred items in TODO.md.
+    # goldens are stable - see the deferred items in TODO.md.  The
+    # ci-sanitizers job is the one that must fail on regressions.
     - name: Run tests
       continue-on-error: true
       run: ctest --preset linux-gnu-gcc -V
@@ -75,9 +69,8 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
     - uses: actions/checkout@v6
-
-    - name: Get number of jobs for compiling
-      run: echo "NUM_BUILD_JOBS=$((`nproc --all` * 4))" >> $GITHUB_ENV
+      with:
+        fetch-depth: 0
 
     - name: Install requirements
       run: |
@@ -96,81 +89,13 @@ jobs:
           -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
 
     - name: Build
-      run: cmake --build build-asan -j ${NUM_BUILD_JOBS}
+      run: cmake --build build-asan -j $(nproc)
 
     # ctest runs the same four tests (regression suite, project file
     # round trip, export goldens, safety fixtures) with the
     # GERBV/library-path environment that test/CMakeLists.txt sets up.
     - name: Run tests
       run: ctest --test-dir build-asan --output-on-failure -V
-
-  ci-fedora:
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
-
-    - name: Rebuild Fedora 43
-      run: npx --package mini-cross@0.15.2 mc --no-tty fedora_43 .mc/rebuild.sh
-
-    - name: Upload artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: gerbv-fedora
-        path: gerbv.github.io/ci/
-        if-no-files-found: error
-
-  ci-ubuntu:
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
-
-    - name: Rebuild Ubuntu 22.04
-      run: npx --package mini-cross@0.15.2 mc --no-tty ubuntu_22.04 .mc/rebuild.sh
-
-    - name: Upload artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: gerbv-ubuntu
-        path: gerbv.github.io/ci/
-        if-no-files-found: error
-
-  ci-debian:
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
-
-    - name: Rebuild Debian 13
-      run: npx --package mini-cross@0.15.2 mc --no-tty debian_13 .mc/rebuild.sh
-
-    - name: Upload artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: gerbv-debian
-        path: gerbv.github.io/ci/
-        if-no-files-found: error
-
-  ci-windows_amd64-cross:
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
-
-    - name: Rebuild Windows amd64 cross compilation
-      run: npx --package mini-cross@0.15.2 mc --no-tty windows_amd64 .mc/rebuild-win.sh
-
-    - name: Upload artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: gerbv-windows_amd64
-        path: gerbv.github.io/ci/
-        if-no-files-found: error
 
   ci-macos:
     runs-on: macos-15
@@ -184,9 +109,8 @@ jobs:
 
     - name: Install build dependencies
       run: |
-        # These packages are already installed. We comment them out to avoid warnings
-        # brew install cmake ninja pkgconf libpng gettext
-        brew install libffi zlib bzip2 expat imagemagick
+        # cmake, ninja, pkgconf, libpng and gettext are already on the runner.
+        brew install libffi zlib bzip2 expat imagemagick qt
         echo "PATH=$(brew --prefix gettext)/bin:${PATH}" >> $GITHUB_ENV
         mkdir -p "${HOME}/.local/lib/pkgconfig"
         BZIP_PREFIX="$(brew --prefix bzip2)"
@@ -225,7 +149,7 @@ jobs:
       uses: actions/upload-artifact@v6
       with:
         name: gerbv-macos
-        path: gerbv.github.io/ci/
+        path: dist/
         if-no-files-found: error
 
   ci-windows:
@@ -251,6 +175,7 @@ jobs:
           pkgconf:p
           gettext-tools:p
           imagemagick:p
+          mingw-w64-ucrt-x86_64-qt6-base:p
 
     - name: Configure
       run: cmake --preset msys2-ucrt64-gcc
@@ -272,50 +197,12 @@ jobs:
       uses: actions/upload-artifact@v6
       with:
         name: gerbv-windows-msys2
-        path: gerbv.github.io/ci/
+        path: dist/
         if-no-files-found: error
 
-  ci-website:
-    runs-on: ubuntu-22.04
-    needs: [ci-fedora, ci-debian, ci-ubuntu, ci-windows_amd64-cross, ci-macos, ci-windows]
-    if: ${{ github.ref == 'refs/heads/develop' && github.event_name == 'push' }}
-    steps:
-    - uses: actions/checkout@v6
-
-    - name: Download all platform artifacts
-      uses: actions/download-artifact@v6
-      with:
-        pattern: gerbv-*
-        path: gerbv.github.io/ci/
-        merge-multiple: true
-
-    - name: Install doxygen
-      run: |
-        sudo apt-get update
-        sudo apt-get install doxygen
-
-    - name: Build website
-      run: make -C gerbv.github.io
-
-    - name: Deploy gerbv.github.io
-      uses: JamesIves/github-pages-deploy-action@v4
-      with:
-        repository-name: gerbv/gerbv.github.io
-        branch: gh-pages
-        folder: gerbv.github.io
-        ssh-key: ${{ secrets.PAGES_DEPLOY_KEY }}
-        git-config-name: gerbv-buildbot
-        git-config-email: gerbv-buildbot@users.noreply.github.com
-        single-commit: true
-      env:
-        PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
-      # Guard: step is skipped (not failed) when deploy key secret is absent
-      if: ${{ env.PAGES_DEPLOY_KEY != '' }}
-
-
   release:
-    runs-on: ubuntu-22.04
-    needs: [check-version, ci-ubuntu-22-04, ci-fedora, ci-debian, ci-ubuntu, ci-windows_amd64-cross, ci-macos, ci-windows]
+    runs-on: ubuntu-24.04
+    needs: [check-version, ci-ubuntu, ci-macos, ci-windows]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
@@ -330,7 +217,7 @@ jobs:
       - name: Rename artifacts to use version tag
         run: |
           cd artifacts
-          for f in gerbv_*; do
+          for f in gerbv_*.zip; do
             os_part=$(echo "$f" | sed 's/gerbv_[0-9-]*_[a-f0-9]*_//')
             mv "$f" "gerbv_${{ github.ref_name }}_${os_part}"
           done

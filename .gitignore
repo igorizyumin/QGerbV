@@ -14,5 +14,6 @@ CMakeUserPresets.json
 # AI
 .claude/
 
-# Package building directory
+# Package building directories
 _packages/
+dist/

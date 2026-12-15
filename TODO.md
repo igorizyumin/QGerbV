@@ -10,14 +10,15 @@ Follow-ups identified during the Qt6 conversion / TinyScheme removal
   64-bit `time_t` transition (`libqt6core6t64` on trixie+), so pin per target
   release or use virtual packages.
 
-- [ ] **Packaging and installer reference a binary name that no longer exists.**
-  The CMake target outputs `gerbv-qt` (`OUTPUT_NAME gerbv-qt`), but these still
-  copy/link `gerbv` / `gerbv.exe`:
-  - `.mc/package-macos.sh:61` (`build-macos-clang/src/Debug/gerbv`)
-  - `.mc/package-msys2.sh:81,91` (`build/src/Debug/gerbv.exe`)
-  - `win32/gerbv.nsi.in:104-109,128` (`$INSTDIR\bin\gerbv.exe`)
-  - `test/README.md:33` (`GERBV=../build/src/Debug/gerbv`)
-  Either rename the target back to `gerbv` or update all of the above.
+- [x] **Packaging referenced a binary name that no longer exists.** Resolved
+  2026-12-14: the executable is `QGerbV` (`qt/Debug/QGerbV[.exe]`).
+  `.mc/package-macos.sh` and `.mc/package-msys2.sh` were rewritten for it
+  (macdeployqt / windeployqt based, output to `dist/`); `win32/gerbv.nsi.in`
+  is gone and `test/README.md` was already updated. The distro
+  (deb/rpm/NSIS-cross) CI jobs and their `.mc` container configs were removed
+  in the same CI simplification (targets are now macOS / Windows / Ubuntu
+  24.04 only); the CPack presets in `cmake/preset/linux-gnu-gcc.json` remain
+  for local distro packaging.
 
 - [ ] **Regenerate the translation catalog.** `locale/locale/gerbv.pot` still
   carries three entries sourced from the deleted

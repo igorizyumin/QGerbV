@@ -79,7 +79,7 @@ set(PROJECT_VERSION "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
 message(STATUS "Version from git: ${GIT_VERSION}")
 message(STATUS "Parsed version: ${PROJECT_VERSION} (suffix: ${VERSION_SUFFIX})")
 
-# Note: config must happen before locale, since locale uses config for authors.c/bugs.c 
+# Note: config must happen before locale, since locale uses config for authors.c
 add_subdirectory(config)
 add_subdirectory(locale)
 add_subdirectory(src)

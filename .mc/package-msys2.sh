@@ -1,114 +1,85 @@
 #!/bin/bash
 #
-# Builds an archive containing a gerbv binary distribution for Windows MSYS2
-# UCRT64 systems
+# Builds a zip containing a QGerbV Windows MSYS2 UCRT64 binary distribution.
 #
-# Uses ldd to discover runtime DLL dependencies from the UCRT64 environment,
-# rather than copying all DLLs (which would include hundreds of unnecessary
-# packages).
+# windeployqt (from the MSYS2 qt6-base package) deploys the Qt DLLs and
+# plugin directories (platforms/, styles/, imageformats/, ...); an ldd
+# pass then discovers the remaining runtime DLL dependencies (MinGW
+# runtime, cairo, gettext, ...) from the UCRT64 environment and copies
+# the ones windeployqt did not already place.  The result is zipped into
+# dist/ with its directory structure intact.
 #
 # @warning Expects working directory to be set to project root
+# @warning Must run inside the MSYS2 UCRT64 environment
 
 
-# Validate arguments
+set -e
+
 RELEASE_OS="Windows MSYS2 UCRT64"
 
 
 # Validate environment
-CP=`command -v cp`
-DATE=`command -v date`
-FIND=`command -v find`
-GIT=`command -v git`
-LDD=`command -v ldd`
-MKDIR=`command -v mkdir`
-MKTEMP=`command -v mktemp`
-ZIP=`command -v zip`
-
-if [ ! -x "${CP}" ]; then
-	(>&2 echo "\`cp' missing")
-	exit 1
-fi
-
-if [ ! -x "${DATE}" ]; then
-	(>&2 echo "\`date' missing")
-	exit 1
-fi
-
-if [ ! -x "${FIND}" ]; then
-	(>&2 echo "\`find' missing")
-	exit 1
-fi
-
-if [ ! -x "${GIT}" ]; then
-	(>&2 echo "\`git' missing")
-	exit 1
-fi
-
-if [ ! -x "${LDD}" ]; then
-	(>&2 echo "\`ldd' missing")
-	exit 1
-fi
-
-if [ ! -x "${MKDIR}" ]; then
-	(>&2 echo "\`mkdir' missing")
-	exit 1
-fi
-
-if [ ! -x "${MKTEMP}" ]; then
-	(>&2 echo "\`mktemp' missing")
-	exit 1
-fi
-
-if [ ! -x "${ZIP}" ]; then
-	(>&2 echo "\`zip' missing")
-	exit 1
-fi
+for tool in cp find git ldd zip windeployqt; do
+	if ! command -v "${tool}" > /dev/null 2>&1; then
+		(>&2 echo "\`${tool}' missing")
+		exit 1
+	fi
+done
 
 
 # Gather information about current build
-set -e
-
-RELEASE_COMMIT=`"${GIT}" rev-parse HEAD`
+RELEASE_COMMIT=`git rev-parse HEAD`
 RELEASE_COMMIT_SHORT="${RELEASE_COMMIT:0:6}"
-RELEASE_DATE=`"${DATE}" --rfc-3339=date`
+RELEASE_DATE=`date --rfc-3339=date`
+
+BUILD_DIRECTORY='build'
+EXECUTABLE="${BUILD_DIRECTORY}/qt/Debug/QGerbV.exe"
+
+if [ ! -f "${EXECUTABLE}" ]; then
+	(>&2 echo "Error: ${EXECUTABLE} not found - build the msys2-ucrt64-gcc preset first")
+	exit 1
+fi
 
 
-# Copy files to be released into temporary directory
-WEBSITE_DIRECTORY='gerbv.github.io/ci'
-TEMPORARY_DIRECTORY=`"${MKTEMP}" --directory`
+# Stage the distribution
+DIST_DIRECTORY='dist'
+mkdir -p "${DIST_DIRECTORY}"
+DIST_DIRECTORY_ABS=`cd "${DIST_DIRECTORY}" && pwd`
+TEMPORARY_DIRECTORY=`mktemp --directory`
+trap 'rm -rf "${TEMPORARY_DIRECTORY}"' EXIT
 
-"${CP}" 'COPYING' "${TEMPORARY_DIRECTORY}"
-"${CP}" 'build/src/Debug/gerbv.exe' "${TEMPORARY_DIRECTORY}"
-"${FIND}" 'build/src/Debug' -name 'libgerbv*.dll' -exec "${CP}" {} "${TEMPORARY_DIRECTORY}" \;
+cp 'COPYING' "${TEMPORARY_DIRECTORY}/"
+cp "${EXECUTABLE}" "${TEMPORARY_DIRECTORY}/"
+cp "${BUILD_DIRECTORY}"/src/Debug/libgerbv*.dll "${TEMPORARY_DIRECTORY}/"
 
-# Discover runtime DLL dependencies using ldd, filtering out Windows system
-# DLLs. ldd in MSYS2 outputs lines like:
-#
-#     libglib-2.0-0.dll => /ucrt64/bin/libglib-2.0-0.dll (0x7ff...)
+cd "${TEMPORARY_DIRECTORY}"
+
+# Deploy Qt DLLs and plugins next to the executable.
+windeployqt --no-translations QGerbV.exe
+
+# Discover the remaining runtime DLL dependencies.  ldd in MSYS2 outputs
+# lines like:
+#     libgcc_s_seh-1.dll => /ucrt64/bin/libgcc_s_seh-1.dll (0x7ff...)
 #     KERNEL32.dll => /c/Windows/System32/KERNEL32.dll (0x7ff...)
-#
-# We keep only DLLs from /ucrt64/ (the MSYS2 UCRT64 runtime libraries).
-BINARIES="${TEMPORARY_DIRECTORY}/gerbv.exe"
-for dll in "${TEMPORARY_DIRECTORY}"/libgerbv*.dll; do
-	[ -f "${dll}" ] && BINARIES="${BINARIES} ${dll}"
-done
-
-"${LDD}" ${BINARIES} \
+# We keep only DLLs from /ucrt64/ (the MSYS2 UCRT64 runtime libraries)
+# and copy the ones not already deployed by windeployqt.  Scanning every
+# staged DLL catches transitive dependencies of the Qt DLLs themselves.
+ldd QGerbV.exe ./*.dll 2>/dev/null \
 	| grep -i '=> /ucrt64/' \
 	| awk '{print $3}' \
 	| sort -u \
 	| while read -r dll_path; do
-		"${CP}" "${dll_path}" "${TEMPORARY_DIRECTORY}"
+		dll_name=`basename "${dll_path}"`
+		if [ ! -f "${dll_name}" ]; then
+			cp "${dll_path}" .
+		fi
 	done
 
 
-# Create archive and auxiliary files
-"${MKDIR}" -p "${WEBSITE_DIRECTORY}"
+# Create the archive (directory structure must be preserved for the Qt
+# plugin subdirectories).
 RELEASE_FILENAME="gerbv_${RELEASE_DATE}_${RELEASE_COMMIT_SHORT}_(${RELEASE_OS}).zip"
 
-"${FIND}" "${TEMPORARY_DIRECTORY}" -type f -exec "${ZIP}" --junk-paths "${WEBSITE_DIRECTORY}/${RELEASE_FILENAME}" {} \;
+zip --recurse-paths --quiet "${DIST_DIRECTORY_ABS}/${RELEASE_FILENAME}" .
 
-echo "${RELEASE_COMMIT}"	> "${WEBSITE_DIRECTORY}/${RELEASE_OS}.RELEASE_COMMIT"
-echo "${RELEASE_COMMIT_SHORT}"	> "${WEBSITE_DIRECTORY}/${RELEASE_OS}.RELEASE_COMMIT_SHORT"
-echo "${RELEASE_DATE}"		> "${WEBSITE_DIRECTORY}/${RELEASE_OS}.RELEASE_DATE"
-echo "${RELEASE_FILENAME}"	> "${WEBSITE_DIRECTORY}/${RELEASE_OS}.RELEASE_FILENAME"
+echo "Package created: ${DIST_DIRECTORY}/${RELEASE_FILENAME}"

@@ -83,8 +83,6 @@ set(GENERATOR_SCRIPT_DIR ${CMAKE_SOURCE_DIR}/cmake/generate)
 # Generate at configure time so xgettext can find them
 execute_process(
     COMMAND ${CMAKE_COMMAND}
-            -DINPUT_BUGS=${CMAKE_SOURCE_DIR}/BUGS
-            -DOUTPUT_BUGS=${CMAKE_CURRENT_BINARY_DIR}/bugs.c
             -DINPUT_AUTHORS=${CMAKE_SOURCE_DIR}/AUTHORS
             -DOUTPUT_AUTHORS=${CMAKE_CURRENT_BINARY_DIR}/authors.c
             -P ${GENERATOR_SCRIPT_DIR}/generate_headers.cmake
@@ -92,16 +90,14 @@ execute_process(
 )
 
 add_custom_command(
-    OUTPUT bugs.c authors.c
+    OUTPUT authors.c
     COMMAND ${CMAKE_COMMAND}
-            -DINPUT_BUGS=${CMAKE_SOURCE_DIR}/BUGS
-            -DOUTPUT_BUGS=${CMAKE_CURRENT_BINARY_DIR}/bugs.c
             -DINPUT_AUTHORS=${CMAKE_SOURCE_DIR}/AUTHORS
             -DOUTPUT_AUTHORS=${CMAKE_CURRENT_BINARY_DIR}/authors.c
              -P ${GENERATOR_SCRIPT_DIR}/generate_headers.cmake
-    DEPENDS ${CMAKE_SOURCE_DIR}/BUGS ${CMAKE_SOURCE_DIR}/AUTHORS
+    DEPENDS ${CMAKE_SOURCE_DIR}/AUTHORS
     VERBATIM)
 
-add_custom_target(generated DEPENDS bugs.c authors.c)
+add_custom_target(generated DEPENDS authors.c)
 set_target_properties(generated PROPERTIES
-                        ADDITIONAL_CLEAN_FILES "bugs.c;authors.c")
+                        ADDITIONAL_CLEAN_FILES "authors.c")

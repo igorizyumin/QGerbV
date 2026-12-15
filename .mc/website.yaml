@@ -1,7 +1,0 @@
----
-base: ubuntu:22.04
-install:
- - doxygen
- - make
----
-
