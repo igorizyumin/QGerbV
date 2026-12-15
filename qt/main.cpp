@@ -161,6 +161,22 @@ void chainedLogHandler(void *userData, int level, const char *message)
 
 int main(int argc, char *argv[])
 {
+    // Export mode never shows a window, but QApplication still requires a
+    // platform plugin, and on a headless machine the default xcb plugin
+    // aborts the process before argument parsing even runs. Select the
+    // offscreen plugin for export invocations unless the caller already
+    // chose a platform explicitly.
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
+        for (int i = 1; i < argc; ++i) {
+            const QString arg = QString::fromLocal8Bit(argv[i]);
+            if (arg == "-x" || arg == "--export" || arg.startsWith("--export=")
+                || (arg.startsWith("-x") && arg.size() > 2)) {
+                qputenv("QT_QPA_PLATFORM", "offscreen");
+                break;
+            }
+        }
+    }
+
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("QGerbV"));
     app.setApplicationDisplayName(QStringLiteral("QGerbV"));
