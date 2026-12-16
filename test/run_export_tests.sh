@@ -5,37 +5,64 @@
 # Each line of exports.list names a test, the export format, the input
 # files (relative to inputs/) and optional extra gerbv arguments. The test
 # runs gerbv headless with -x <format> and compares the result byte for
-# byte with golden_export/. These exports are deterministic, so exact
+# byte with golden_export/.  Most exports are deterministic, so exact
 # comparison is appropriate here (the PNG suite compares Cairo output
-# instead, which varies with the Cairo version).  PDF is the one
-# exception: cairo embeds the creation timestamp inside a FlateDecode
-# object stream (line-based timestamp stripping cannot see it) and the
-# compressed bytes track the cairo/zlib build, so the pdf test runs the
-# export and structure-checks the result instead of byte-comparing it.
+# instead, which varies with the Cairo version).
+#
+# PS is the one byte-compared format whose bytes also track the cairo
+# build: cairo's PS surface coordinate emission differs between point
+# releases (observed: one polygon-flash coordinate, 0.004 pt, between
+# cairo 1.18.4 and 1.18.6 -- visually irrelevant, the PNG suite passes on
+# both, but fatal for byte comparison).  A per-platform overlay
+# golden_export-<os>/ therefore takes precedence per test, exactly like
+# the PNG suite's golden-<os>/; regenerate with
+#   run_export_tests.sh --regen -g golden_export-<os> <testname>
+# (the CI jobs "regen-goldens" / "regen-goldens-windows" do this).
+#
+# PDF is the other exception: cairo embeds the creation timestamp inside a
+# FlateDecode object stream (line-based timestamp stripping cannot see it)
+# and the compressed bytes track the cairo/zlib build, so the pdf test
+# runs the export and structure-checks the result instead of byte-
+# comparing it.
 #
 # Usage:
-#   run_export_tests.sh [-h|--help] [-r|--regen] [testname ...]
+#   run_export_tests.sh [-h|--help] [-r|--regen] [-g|--golden dir]
+#                       [testname ...]
 #
 # Environment:
 #   GERBV      gerbv executable (required)
 #   INDIR      input directory (default: <script dir>/inputs)
-#   GOLDENDIR  golden directory (default: <script dir>/golden_export)
+#   GOLDENDIR  golden directory (default: <script dir>/golden_export;
+#              -g/--golden overrides it and disables the platform overlay)
 #   OUTDIR     scratch directory (default: ./outputs, i.e. inside the build
 #              tree when run via CTest)
 
 srcdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 if test "x$1" = "x-h" -o "x$1" = "x--help" ; then
-    sed -n '2,24p' "$0"
+    sed -n '2,/^srcdir=/p' "$0" | sed '$d'
     exit 0
 fi
 
 regen=no
 names=""
-for arg in "$@" ; do
-    case "$arg" in
-        -r|--regen) regen=yes ;;
-        *) names="${names} ${arg} " ;;
+golden_explicit=no
+while test $# -gt 0 ; do
+    case "$1" in
+        -r|--regen)
+            regen=yes
+            shift ;;
+        -g|--golden)
+            if test $# -lt 2 ; then
+                echo "ERROR: $1 requires a directory argument" >&2
+                exit 1
+            fi
+            GOLDENDIR="$2"
+            golden_explicit=yes
+            shift 2 ;;
+        *)
+            names="${names} $1 "
+            shift ;;
     esac
 done
 
@@ -48,6 +75,19 @@ INDIR=${INDIR:-${srcdir}/inputs}
 GOLDENDIR=${GOLDENDIR:-${srcdir}/golden_export}
 OUTDIR=${OUTDIR:-outputs}
 LIST=${srcdir}/exports.list
+
+# Platform-specific golden overlay, mirroring run_tests.sh: PS coordinate
+# output tracks the platform cairo build, so golden_export-<os>/ (e.g.
+# golden_export-linux/) takes precedence per test when present and no
+# explicit -g was given.  uname -s embeds the NT build number under MSYS2;
+# map to stable platform keys instead.
+case $(uname -s) in
+    Linux*)  _os=linux ;;
+    Darwin*) _os=darwin ;;
+    MINGW*|MSYS*|CYGWIN*) _os=windows ;;
+    *)       _os=$(uname -s | tr 'A-Z' 'a-z') ;;
+esac
+OS_GOLDENDIR="${srcdir}/golden_export-${_os}"
 
 mkdir -p "${OUTDIR}" "${GOLDENDIR}"
 
@@ -117,6 +157,14 @@ while IFS= read -r line || test -n "${line}" ; do
 
     extra_resolved=$(echo "$extra" | sed "s|inputs/|${INDIR}/|g")
 
+    # A platform overlay (golden_export-<os>/) wins over the shared
+    # golden_export/ unless an explicit -g was given; see OS_GOLDENDIR above.
+    if test "x$golden_explicit" != "xyes" && test -f "${OS_GOLDENDIR}/${name}.${format}" ; then
+        golden_ref="${OS_GOLDENDIR}/${name}.${format}"
+    else
+        golden_ref="${GOLDENDIR}/${name}.${format}"
+    fi
+
     if test "x$format" = "xpdf" ; then
         # PDF is structure-checked, not byte-compared (see header), so its
         # golden is not required to exist; --regen still refreshes the
@@ -130,7 +178,7 @@ while IFS= read -r line || test -n "${line}" ; do
         target="${GOLDENDIR}/${name}.${format}"
     else
         target="${OUTDIR}/${name}.${format}"
-        if test ! -f "${GOLDENDIR}/${name}.${format}" ; then
+        if test ! -f "${golden_ref}" ; then
             echo "  SKIPPED: no golden for ${name}"
             skip=$((skip + 1))
             continue
@@ -170,7 +218,7 @@ while IFS= read -r line || test -n "${line}" ; do
         continue
     fi
 
-    if cmp_normalized "${target}" "${GOLDENDIR}/${name}.${format}" "${format}" ; then
+    if cmp_normalized "${target}" "${golden_ref}" "${format}" ; then
         echo "  PASS"
         pass=$((pass + 1))
     else

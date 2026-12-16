@@ -146,8 +146,11 @@ No unit-test framework. Three CTest tests (registered in `test/CMakeLists.txt`):
   error/malformed-input paths, aperture macros (only 3 cases).
 - **Golden caveats**: PNG goldens are Cairo-version/CPU sensitive (a small-MAE "failure" on
   another machine may be a false positive — inspect `test/mismatch/<name>/` before
-  regenerating). Export goldens normalize away version/timestamp lines. Golden PNGs are
-  checked in — never blind-`--regen`. Tests with platform-dependent rasterization (PnP text
+  regenerating). Export goldens normalize away version/timestamp lines; PS additionally
+  tracks the platform cairo build's coordinate emission, so it uses a per-platform
+  `test/golden_export-<os>/` overlay (same mechanism and stable OS keys as the PNG
+  suite's `golden-<os>/`; regenerate via the dispatch-only `regen-goldens*` CI jobs).
+  Golden PNGs are checked in — never blind-`--regen`. Tests with platform-dependent rasterization (PnP text
   labels: CoreText on macOS vs FreeType/fontconfig on Linux, GDI on Windows) use per-OS
   overlays in `test/golden-<os>/` (`golden-linux/`, `golden-windows/`), which `run_tests.sh`
   prefers automatically unless `-g` is given; regenerate via the dispatch-only `regen-goldens`

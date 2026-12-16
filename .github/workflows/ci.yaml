@@ -178,7 +178,7 @@ jobs:
       with:
         msystem: UCRT64
         update: true
-        install: git zip
+        install: git zip diffutils
         pacboy: >-
           toolchain:p
           cmake:p
@@ -243,18 +243,32 @@ jobs:
           GERBV=$PWD/qt/Debug/QGerbV bash ../test/run_tests.sh --regen \
             -g "$PWD/../test/golden-linux" example_pick_and_place_LED
 
-      - name: Upload regenerated goldens
+      - name: Regenerate Linux export goldens
+        working-directory: build
+        run: |
+          mkdir -p ../test/golden_export-linux
+          GERBV=$PWD/qt/Debug/QGerbV bash ../test/run_export_tests.sh --regen \
+            -g "$PWD/../test/golden_export-linux" export-ps-gerber
+
+      - name: Upload regenerated PNG golden
         uses: actions/upload-artifact@v6
         with:
           name: golden-linux
           path: test/golden-linux/
 
+      - name: Upload regenerated export golden
+        uses: actions/upload-artifact@v6
+        with:
+          name: golden-export-linux
+          path: test/golden_export-linux/
+
   # Dispatch-only companion to regen-goldens: regenerate the Windows
-  # golden overlay (cairo text rendering follows each platform's font
-  # stack).  Setup mirrors ci-windows exactly so the goldens match what
-  # that job renders; add test names below as more platform-sensitive
-  # tests surface.  Run from the Actions tab, then commit the uploaded
-  # golden-windows/ files under test/.
+  # golden overlays (cairo text rendering follows each platform's font
+  # stack; PS export coordinates follow the platform cairo build).
+  # Setup mirrors ci-windows exactly so the goldens match what that job
+  # renders; add test names below as more platform-sensitive tests
+  # surface.  Run from the Actions tab, then commit the uploaded
+  # golden-windows/ and golden_export-windows/ files under test/.
   regen-goldens-windows:
     if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
@@ -271,7 +285,7 @@ jobs:
       with:
         msystem: UCRT64
         update: true
-        install: git zip
+        install: git zip diffutils
         pacboy: >-
           toolchain:p
           cmake:p
@@ -300,11 +314,25 @@ jobs:
         GERBV="$PWD/qt/Debug/QGerbV.exe" bash ../test/run_tests.sh --regen \
           -g "$PWD/../test/golden-windows" example_pick_and_place_LED
 
-    - name: Upload regenerated goldens
+    - name: Regenerate Windows export goldens
+      working-directory: build
+      run: |
+        mkdir -p ../test/golden_export-windows
+        export PATH="$PWD/src/Debug:$PATH"
+        GERBV="$PWD/qt/Debug/QGerbV.exe" bash ../test/run_export_tests.sh --regen \
+          -g "$PWD/../test/golden_export-windows" export-ps-gerber
+
+    - name: Upload regenerated PNG golden
       uses: actions/upload-artifact@v6
       with:
         name: golden-windows
         path: test/golden-windows/
+
+    - name: Upload regenerated export golden
+      uses: actions/upload-artifact@v6
+      with:
+        name: golden-export-windows
+        path: test/golden_export-windows/
 
   release:
     runs-on: ubuntu-24.04
