@@ -292,6 +292,11 @@ jobs:
       working-directory: build
       run: |
         mkdir -p ../test/golden-windows
+        # QGerbV.exe imports libgerbv.dll from src/Debug.  Windows has no
+        # rpath, so the DLL directory must be on PATH -- ctest does this via
+        # ENVIRONMENT_MODIFICATION in test/CMakeLists.txt; this step invokes
+        # the script directly, so replicate it here.
+        export PATH="$PWD/src/Debug:$PATH"
         GERBV="$PWD/qt/Debug/QGerbV.exe" bash ../test/run_tests.sh --regen \
           -g "$PWD/../test/golden-windows" example_pick_and_place_LED
 
