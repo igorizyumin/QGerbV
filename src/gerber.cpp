@@ -2041,7 +2041,7 @@ static void
 push(macro_stack_t &s, double val)
 {
     if (s.sp >= s.stack.size()) {
-        GERB_FATAL_ERROR(_("push will overflow stack capacity"));
+        GERB_ERROR(_("push will overflow stack capacity"));
         return;
     }
     s.stack[s.sp++] = val;
@@ -2089,12 +2089,12 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
     gerbv_aperture_type_t type = GERBV_APTYPE_NONE;
 
     if (aperture == nullptr) {
-	GERB_FATAL_ERROR(_("aperture NULL in simplify aperture macro"));
+	GERB_ERROR(_("aperture NULL in simplify aperture macro"));
 	return 0;
     }
 
     if (aperture->amacro == nullptr) {
-	GERB_FATAL_ERROR(_("aperture->amacro NULL in simplify aperture macro"));
+	GERB_ERROR(_("aperture->amacro NULL in simplify aperture macro"));
 	return 0;
     }
 
@@ -2119,7 +2119,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	    ssize_t const idx = std::get<int>(ip.data) - 1;
 	    if ((idx < 0) || (idx >= APERTURE_PARAMETERS_MAX)) {
 		/* The log call does not stop execution: skip the access. */
-		GERB_FATAL_ERROR(_("Tried to access oob aperture"));
+		GERB_ERROR(_("Tried to access oob aperture"));
 		break;
 	    }
 	    /* Zero-fill like the old fixed array did past the parsed range */
@@ -2132,11 +2132,11 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	    ssize_t const idx = std::get<int>(ip.data) - 1;
 	    if ((idx < 0) || (idx >= APERTURE_PARAMETERS_MAX)) {
 		/* The log call does not stop execution: skip the access. */
-		GERB_FATAL_ERROR(_("Tried to access oob aperture"));
+		GERB_ERROR(_("Tried to access oob aperture"));
 		break;
 	    }
 	    if (pop(s, &tmp[0]) < 0) {
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		GERB_ERROR(_("Tried to pop an empty stack"));
 		break;
 	    }
 	    /* Zero-fill like the old fixed array did past the parsed range */
@@ -2148,7 +2148,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	case GERBV_OPCODE_ADD :
 	    if ((pop(s, &tmp[0]) < 0) || (pop(s, &tmp[1]) < 0)) {
 		/* The log call does not stop execution: skip the operation. */
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		GERB_ERROR(_("Tried to pop an empty stack"));
 		break;
 	    }
 	    push(s, tmp[1] + tmp[0]);
@@ -2156,7 +2156,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	case GERBV_OPCODE_SUB :
 	    if ((pop(s, &tmp[0]) < 0) || (pop(s, &tmp[1]) < 0)) {
 		/* The log call does not stop execution: skip the operation. */
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		GERB_ERROR(_("Tried to pop an empty stack"));
 		break;
 	    }
 	    push(s, tmp[1] - tmp[0]);
@@ -2164,7 +2164,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	case GERBV_OPCODE_MUL :
 	    if ((pop(s, &tmp[0]) < 0) || (pop(s, &tmp[1]) < 0)) {
 		/* The log call does not stop execution: skip the operation. */
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		GERB_ERROR(_("Tried to pop an empty stack"));
 		break;
 	    }
 	    push(s, tmp[1] * tmp[0]);
@@ -2172,7 +2172,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 	case GERBV_OPCODE_DIV :
 	    if ((pop(s, &tmp[0]) < 0) || (pop(s, &tmp[1]) < 0)) {
 		/* The log call does not stop execution: skip the operation. */
-		GERB_FATAL_ERROR(_("Tried to pop an empty stack"));
+		GERB_ERROR(_("Tried to pop an empty stack"));
 		break;
 	    }
 	    push(s, tmp[1] / tmp[0]);
@@ -2216,14 +2216,14 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 * instead of storing the count. */
 		if (!isfinite(count) || (count < 0.0)
 			|| (count > OUTLINE_MAX_POINTS)) {
-			GERB_COMPILE_ERROR(_("Outline aperture macro point count %f "
+			GERB_ERROR(_("Outline aperture macro point count %f "
 				"out of range [0, %d]; skipping primitive"), count,
 				OUTLINE_MAX_POINTS);
 			skip_primitive = true;
 		} else {
 			int const sstack = static_cast<int>(count);
 			if ((sstack < 0) || (sstack >= INT_MAX / 4)) {
-				GERB_COMPILE_ERROR(_("Possible signed integer overflow "
+				GERB_ERROR(_("Possible signed integer overflow "
 						"in calculating number of parameters "
 						"to aperture macro, will clamp to "
 						"(%d)"), APERTURE_PARAMETERS_MAX);
@@ -2245,7 +2245,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		 * or absurd values — see OUTLINE_MAX_POINTS above. */
 		double const sides = s.stack[POLYGON_NUMBER_OF_POINTS];
 		if (!isfinite(sides) || (sides < 0.0) || (sides > MACRO_COUNT_MAX)) {
-			GERB_COMPILE_ERROR(_("Polygon aperture macro side count %f "
+			GERB_ERROR(_("Polygon aperture macro side count %f "
 				"out of range [0, %f]; skipping primitive"), sides,
 				MACRO_COUNT_MAX);
 			skip_primitive = true;
@@ -2260,7 +2260,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		/* Circle count: same reasoning as the polygon side count. */
 		double const circles = s.stack[MOIRE_NUMBER_OF_CIRCLES];
 		if (!isfinite(circles) || (circles < 0.0) || (circles > MACRO_COUNT_MAX)) {
-			GERB_COMPILE_ERROR(_("Moire aperture macro circle count %f "
+			GERB_ERROR(_("Moire aperture macro circle count %f "
 				"out of range [0, %f]; skipping primitive"), circles,
 				MACRO_COUNT_MAX);
 			skip_primitive = true;
@@ -2294,7 +2294,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 
 	    if (!skip_primitive && (type != GERBV_APTYPE_NONE)) { 
 		if (nuf_parameters > APERTURE_PARAMETERS_MAX) {
-			GERB_COMPILE_ERROR(_("Number of parameters to aperture macro (%d) "
+			GERB_ERROR(_("Number of parameters to aperture macro (%d) "
 					"are more than gerbv is able to store (%d)"),
 					nuf_parameters, APERTURE_PARAMETERS_MAX);
 			nuf_parameters = APERTURE_PARAMETERS_MAX;
@@ -2318,7 +2318,7 @@ simplify_aperture_macro(gerbv_aperture_t *aperture, double scale)
 		/* CVE-2021-40400
 		 */
 		if (static_cast<size_t>(nuf_parameters) > s.stack.size()) {
-			GERB_COMPILE_ERROR(_("Number of parameters to aperture macro (%d) "
+			GERB_ERROR(_("Number of parameters to aperture macro (%d) "
 					"capped to stack capacity (%llu)"),
 					nuf_parameters,
 					static_cast<unsigned long long>(s.stack.size()));
@@ -2645,7 +2645,7 @@ calc_cirseg_sq(struct gerbv_net *net, int cw,
 	    quadrant = 2;
 	    break;
 	default : 
-	    GERB_COMPILE_ERROR(_("Unknow quadrant value while converting to cw"));
+	    GERB_ERROR(_("Unknow quadrant value while converting to cw"));
 	}
     }
 
@@ -2670,7 +2670,7 @@ calc_cirseg_sq(struct gerbv_net *net, int cw,
 	net->cirseg->cp_y = net->start_y + delta_cp_y;
 	break;
     default :
-	GERB_COMPILE_ERROR(_("Strange quadrant: %d"), quadrant);
+	GERB_ERROR(_("Strange quadrant: %d"), quadrant);
     }
 
     /*
@@ -2715,15 +2715,15 @@ calc_cirseg_sq(struct gerbv_net *net, int cw,
 	net->cirseg->angle2 = 360.0 - RAD2DEG(beta);
 	break;
     default :
-	GERB_COMPILE_ERROR(_("Strange quadrant: %d"), quadrant);
+	GERB_ERROR(_("Strange quadrant: %d"), quadrant);
     }
 
     if (net->cirseg->width < 0.0)
-	GERB_COMPILE_WARNING(_("Negative width [%f] in quadrant %d [%f][%f]"),
+	GERB_WARNING(_("Negative width [%f] in quadrant %d [%f][%f]"),
 			     net->cirseg->width, quadrant, RAD2DEG(alfa), RAD2DEG(beta));
     
     if (net->cirseg->height < 0.0)
-	GERB_COMPILE_WARNING(_("Negative height [%f] in quadrant %d [%f][%f]"),
+	GERB_WARNING(_("Negative height [%f] in quadrant %d [%f][%f]"),
 			     net->cirseg->height, quadrant, RAD2DEG(alfa), RAD2DEG(beta));
 
     return;

@@ -1663,6 +1663,6 @@ export_svg_render_project (const gerbv_project_t &project,
 		svgFile.close ();
 	}
 	if (!writeOk) {
-		GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+		GERB_ERROR (_("Exporting error to file \"%s\""), filename);
 	}
 }

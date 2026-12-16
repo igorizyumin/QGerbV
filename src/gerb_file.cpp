@@ -116,7 +116,7 @@ gerb_file_t::read_int(std::size_t *len)
      * with the consumed length (sign character excluded, as on the
      * success path). */
     if (errno || (result < INT_MIN) || (result > INT_MAX)) {
-	GERB_COMPILE_ERROR(_("Failed to read integer"));
+	GERB_ERROR(_("Failed to read integer"));
 	if (len) {
 	    *len = end - (data_.data() + ptr);
 	    if (result < 0)
@@ -165,7 +165,7 @@ gerb_file_t::read_double(void)
     errno = 0;
     result = strtod(start, &end);
     if (errno) {
-	GERB_COMPILE_ERROR(_("Failed to read double"));
+	GERB_ERROR(_("Failed to read double"));
 	return 0.0;
     }
 

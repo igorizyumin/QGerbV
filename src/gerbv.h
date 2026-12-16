@@ -118,9 +118,16 @@ inline constexpr double DEG2RAD(double d) { return d * std::numbers::pi / 180.0;
 inline constexpr double RAD2DEG(double r) { return r * 180.0 * kInvPi; }
 
 
-#define GERB_FATAL_ERROR(...)  gerbv_log_write(GERBV_LOG_ERROR, __VA_ARGS__)
-#define GERB_COMPILE_ERROR(...)  gerbv_log_write(GERBV_LOG_CRITICAL, __VA_ARGS__)
-#define GERB_COMPILE_WARNING(...)  gerbv_log_write(GERBV_LOG_WARNING, __VA_ARGS__)
+/* Log severity policy: the "fatal: " prefix (CRITICAL) is reserved for
+   conditions that end the program; everything recoverable - parse errors
+   on bad files, skipped operations - logs "error: " via GERB_ERROR.
+   GERB_COMPILE_ERROR/GERB_COMPILE_WARNING were renamed to
+   GERB_ERROR/GERB_WARNING in 2026-12 (their names suggested build-time
+   failures); before that rename the two macros' levels were also
+   crossed, so ordinary parse errors printed "fatal:". */
+#define GERB_FATAL_ERROR(...)  gerbv_log_write(GERBV_LOG_CRITICAL, __VA_ARGS__)
+#define GERB_ERROR(...)  gerbv_log_write(GERBV_LOG_ERROR, __VA_ARGS__)
+#define GERB_WARNING(...)  gerbv_log_write(GERBV_LOG_WARNING, __VA_ARGS__)
 #define GERB_MESSAGE(...)  gerbv_log_write(GERBV_LOG_MESSAGE, __VA_ARGS__)
 #define GERB_NOTE(...)  gerbv_log_write(GERBV_LOG_INFO, __VA_ARGS__)
 

@@ -298,14 +298,14 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 
 	if (trans->mirrorAroundX || trans->mirrorAroundY) {
 		if (sourceImage->layertype != GERBV_LAYERTYPE_DRILL) {
-			GERB_COMPILE_ERROR(_("Exporting mirrored file "
+			GERB_ERROR(_("Exporting mirrored file "
 						"is not supported!"));
 			return;
 		}
 	}
 
 	if (trans->inverted) {
-		GERB_COMPILE_ERROR(_("Exporting inverted file "
+		GERB_ERROR(_("Exporting inverted file "
 					"is not supported!"));
 		return;
 	}
@@ -689,7 +689,7 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 	}
 
 	if (err_rotate_rect)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Can't rotate %u rectangular aperture to %.2f "
 			"degrees (non 90 multiply)!",
 			"Can't rotate %u rectangular apertures to %.2f "
@@ -697,31 +697,31 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 			err_rotate_rect, RAD2DEG(trans->rotation));
 
 	if (err_scale_line_macro)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Can't scale %u line macro!",
 			"Can't scale %u line macros!",
 			err_scale_line_macro), err_scale_line_macro);
 
 	if (err_scale_poly_macro)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Can't scale %u polygon macro!",
 			"Can't scale %u polygon macros!",
 			err_scale_poly_macro), err_scale_poly_macro);
 
 	if (err_scale_thermo_macro)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Can't scale %u thermal macro!",
 			"Can't scale %u thermal macros!",
 			err_scale_thermo_macro), err_scale_thermo_macro);
 
 	if (err_scale_moire_macro)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Can't scale %u moire macro!",
 			"Can't scale %u moire macros!",
 			err_scale_moire_macro), err_scale_moire_macro);
 
 	if (err_rotate_oval)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Can't rotate %u oval aperture to %.2f "
 			"degrees (non 90 multiply)!",
 			"Can't rotate %u oval apertures to %.2f "
@@ -729,32 +729,32 @@ gerbv_image_copy_all_nets (const gerbv_image_t *sourceImage,
 			err_rotate_oval, RAD2DEG(trans->rotation));
 
 	if (err_scale_circle)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Can't scale %u circle aperture to ellipse!",
 			"Can't scale %u circle apertures to ellipse!",
 			err_scale_circle), err_scale_circle);
 
 	if (err_unknown_aperture)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Skipped %u aperture with unknown type!",
 			"Skipped %u apertures with unknown type!",
 			err_unknown_aperture), err_unknown_aperture);
 
 	if (err_unknown_macro_aperture)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Skipped %u macro aperture!",
 			"Skipped %u macro apertures!",
 			err_unknown_macro_aperture),
 				err_unknown_macro_aperture);
 
 	if (err_trans_aper_full)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Skipped %u transformed aperture: aperture table full!",
 			"Skipped %u transformed apertures: aperture table full!",
 			err_trans_aper_full), err_trans_aper_full);
 
 	if (err_no_aperture_slot)
-		GERB_COMPILE_ERROR(ngettext(
+		GERB_ERROR(ngettext(
 			"Skipped %u net: no free aperture slot in destination image!",
 			"Skipped %u nets: no free aperture slot in destination image!",
 			err_no_aperture_slot), err_no_aperture_slot);
@@ -846,7 +846,7 @@ gerbv_image::duplicate_image (const gerbv_user_transformation_t &transform) cons
 	    /* Destination is full: record -1 so that copy_all_nets()
 	       skips the nets using this aperture instead of indexing
 	       with -1. */
-	    GERB_COMPILE_ERROR(_("No free aperture slot in destination image; "
+	    GERB_ERROR(_("No free aperture slot in destination image; "
 		"skipping aperture %d"), i);
 	    gerb_translation_entry_t translationEntry={i,-1};
 	    apertureNumberTable.push_back(translationEntry);
@@ -892,7 +892,7 @@ gerbv_image::copy_image (const gerbv_user_transformation_t &transform, gerbv_ima
 	    /* Destination is full: record -1 so that copy_all_nets()
 	       skips the nets using this aperture instead of indexing
 	       with -1. */
-	    GERB_COMPILE_ERROR(_("No free aperture slot in destination image; "
+	    GERB_ERROR(_("No free aperture slot in destination image; "
 		"skipping aperture %d"), i);
 	    gerb_translation_entry_t translationEntry={i,-1};
 	    apertureNumberTable.push_back(translationEntry);

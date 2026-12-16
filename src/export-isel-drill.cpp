@@ -52,7 +52,7 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, const gerbv_
 	const CLocaleGuard cLocaleGuard;
 
 	if (!fd) {
-		GERB_COMPILE_ERROR(_("Can't open file for writing: %s"),
+		GERB_ERROR(_("Can't open file for writing: %s"),
 				filenameStr.c_str());
 
 		return false;
@@ -141,7 +141,7 @@ gerbv_export_isel_drill_file_from_image (std::string_view filename, const gerbv_
 				break;
 			}
 			default:
-				GERB_COMPILE_WARNING(
+				GERB_WARNING(
 					_("Skipped to export of unsupported state %d "
 					"interpolation \"%s\""),
 					currentNet->aperture_state,

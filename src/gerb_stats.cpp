@@ -171,19 +171,21 @@ gerbv_stats_add_error(std::vector<gerbv_error_list_t> &error_list_in,
                       int layer, const char *error_text,
                       gerbv_message_type_t type) {
 
-    /* Replace embedded error messages */
+    /* Replace embedded error messages.  No stats type means the process
+       is dying, so none logs at "fatal:" level; GERB_FATAL_ERROR is
+       reserved for conditions that end the program. */
     switch (type) {
         case GERBV_MESSAGE_FATAL:
-            GERB_FATAL_ERROR("%s",error_text);
-            break;
         case GERBV_MESSAGE_ERROR:
-            GERB_COMPILE_ERROR("%s",error_text);
+            GERB_ERROR("%s",error_text);
             break;
         case GERBV_MESSAGE_WARNING:
-            GERB_COMPILE_WARNING("%s",error_text);
+            GERB_WARNING("%s",error_text);
             break;
         case GERBV_MESSAGE_NOTE:
             GERB_NOTE("%s", error_text);
+            break;
+        default:
             break;
     }
 

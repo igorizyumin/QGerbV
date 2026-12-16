@@ -157,7 +157,7 @@ exportimage_render_svg_layers_from_project (const gerbv_project_t &gerbvProject,
 			tmplBuf.push_back('\0');
 			tmpFd = mkstemp (tmplBuf.data());
 			if (tmpFd < 0) {
-				GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+				GERB_ERROR (_("Exporting error to file \"%s\""), filename);
 				hadError = true;
 				break;
 			}
@@ -177,7 +177,7 @@ exportimage_render_svg_layers_from_project (const gerbv_project_t &gerbvProject,
 		{
 			std::ifstream svgTmpFile (tmpSvgName, std::ios::in | std::ios::binary);
 			if (!svgTmpFile) {
-				GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+				GERB_ERROR (_("Exporting error to file \"%s\""), filename);
 				hadError = true;
 				break;
 			}
@@ -186,7 +186,7 @@ exportimage_render_svg_layers_from_project (const gerbv_project_t &gerbvProject,
 		}
 
 		if (!exportimage_extract_svg_inner_content (tmpSvgText.c_str (), innerSvg)) {
-			GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+			GERB_ERROR (_("Exporting error to file \"%s\""), filename);
 			hadError = true;
 			break;
 		}
@@ -214,7 +214,7 @@ exportimage_render_svg_layers_from_project (const gerbv_project_t &gerbvProject,
 			svgFile.close ();
 		}
 		if (!writeOk) {
-			GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filename);
+			GERB_ERROR (_("Exporting error to file \"%s\""), filename);
 		}
 	}
 }
@@ -274,7 +274,7 @@ void gerbv_project::export_png(const gerbv_render_info_t &renderInfo, std::strin
 	CairoContextGuard contextGuard {cairoTarget};
 	render_all_layers_to_cairo_target(cairoTarget, renderInfo);
 	if (CAIRO_STATUS_SUCCESS != cairo_surface_write_to_png (cSurface, filenameStr.c_str())) {
-		GERB_COMPILE_ERROR (_("Exporting error to file \"%s\""), filenameStr.c_str());
+		GERB_ERROR (_("Exporting error to file \"%s\""), filenameStr.c_str());
 	}
 }
 

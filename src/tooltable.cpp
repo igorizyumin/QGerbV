@@ -52,13 +52,13 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line,
     }
     
     if (*cp != 'T') {
-        GERB_COMPILE_WARNING(_("Ignored strange tool \"%s\" "
+        GERB_WARNING(_("Ignored strange tool \"%s\" "
 				"at line %ld in file \"%s\""),
 			cp0, file_line, file_name);
         return true;
     }
     if ((!isdigit(static_cast<int>(cp[1]))) || (!isdigit(static_cast<int>(cp[2])))) {
-        GERB_COMPILE_WARNING(_("No tool number in \"%s\" "
+        GERB_WARNING(_("No tool number in \"%s\" "
 				"at line %ld in file \"%s\""),
 			cp0, file_line, file_name);
         return true;
@@ -70,7 +70,7 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line,
         tnb[2] = '\0';
         toolNumber = atoi(tnb);
         if ((toolNumber < ToolTable::kMinToolNumber) || (toolNumber > ToolTable::kMaxToolNumber)) {
-            GERB_COMPILE_WARNING(_("Can't parse tool number in \"%s\" "
+            GERB_WARNING(_("Can't parse tool number in \"%s\" "
 				    "at line %ld in file \"%s\""),
 			    cp0, file_line, file_name);
             return true;
@@ -89,22 +89,22 @@ ProcessToolLine(const char *cp, const char *file_name, long int file_line,
     toolDia = atof(cp);
 
     if (toolDia <= 0) {
-        GERB_COMPILE_ERROR(_("Tool T%02d diameter is impossible "
+        GERB_ERROR(_("Tool T%02d diameter is impossible "
 				"at line %ld in file \"%s\""),
 			toolNumber, file_line, file_name);
         return true;
     }
     if (toolDia < 0.001) {
-        GERB_COMPILE_WARNING(_("Tool T%02d diameter is very small "
+        GERB_WARNING(_("Tool T%02d diameter is very small "
 				"at line %ld in file \"%s\""),
 			toolNumber, file_line, file_name);
     }
     
     if (table.diameters[toolNumber] != 0) {
-        GERB_COMPILE_ERROR(_("Tool T%02d is already defined, occurred "
+        GERB_ERROR(_("Tool T%02d is already defined, occurred "
 				"at line %ld in file \"%s\""),
 			toolNumber, file_line, file_name);
-        GERB_FATAL_ERROR(_("Tool table rejected: a duplicate tool definition is "
+        GERB_ERROR(_("Tool table rejected: a duplicate tool definition is "
 				"a HOLD error at any board house."));
         return false;
     }
@@ -126,7 +126,7 @@ gerbv_process_tools_file(const char *tf)
 
     std::ifstream f(tf);
     if (!f) {
-        GERB_COMPILE_ERROR(_("Failed to open \"%s\" for reading"), tf);
+        GERB_ERROR(_("Failed to open \"%s\" for reading"), tf);
         return std::nullopt;
     }
     std::string line;

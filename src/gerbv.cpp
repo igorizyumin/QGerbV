@@ -235,7 +235,7 @@ gerbv_project::open_layer_from_filename(std::string_view filename)
   DPRINTF("Opening filename = {}", filenameStr.c_str());
   
   if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, nullptr, 0, true) == -1) {
-    GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
+    GERB_WARNING(_("Could not read \"%s\" (loaded %d)"),
 		    filenameStr.c_str(), gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
   } else {
@@ -256,7 +256,7 @@ gerbv_project::open_layer_from_filename_with_color(std::string_view filename,
   DPRINTF("Opening filename = {}", filenameStr.c_str());
   
   if (gerbvProject->open_image(filename, ++gerbvProject->last_loaded, false, nullptr, 0, true) == -1) {
-    GERB_COMPILE_WARNING(_("Could not read \"%s\" (loaded %d)"),
+    GERB_WARNING(_("Could not read \"%s\" (loaded %d)"),
 		    filenameStr.c_str(), gerbvProject->last_loaded);
     gerbvProject->last_loaded--;
   } else {
@@ -281,14 +281,14 @@ gerbv_project::save_layer_from_index(int index, std::string_view filename)
 	case GERBV_LAYERTYPE_RS274X:
 		/* NOTE: mirrored file is not yet supported */
 		if (trans.mirrorAroundX || trans.mirrorAroundY) {
-			GERB_COMPILE_ERROR(_("Exporting mirrored file "
+			GERB_ERROR(_("Exporting mirrored file "
 						"is not supported!"));
 			return false;
 		}
 
 		/* NOTE: inverted file is not yet supported */
 		if (trans.inverted) {
-			GERB_COMPILE_ERROR(_("Exporting inverted file "
+			GERB_ERROR(_("Exporting inverted file "
 						"is not supported!"));
 			return false;
 		}
@@ -303,7 +303,7 @@ gerbv_project::save_layer_from_index(int index, std::string_view filename)
 	case GERBV_LAYERTYPE_DRILL:
 		/* NOTE: inverted file is not yet supported */
 		if (trans.inverted) {
-			GERB_COMPILE_ERROR(_("Exporting inverted file "
+			GERB_ERROR(_("Exporting inverted file "
 						"is not supported!"));
 			return false;
 		}
@@ -422,15 +422,15 @@ gerbv_project::add_parsed_image(std::unique_ptr<gerbv_image_t> parsed_image,
 
     if (error) {
 	if (error & GERB_IMAGE_MISSING_NETLIST) {
-	    GERB_COMPILE_ERROR(_("Missing netlist - aborting file read"));
+	    GERB_ERROR(_("Missing netlist - aborting file read"));
 	    return -1;
 	}
 	/* if the error was one of the following, try to open up the file anyways in case
 	   the file is a poorly formatted RS-274X file */
 	if (error & GERB_IMAGE_MISSING_FORMAT)
-	    GERB_COMPILE_WARNING(_("Missing format in file...trying to load anyways\n"));
+	    GERB_WARNING(_("Missing format in file...trying to load anyways\n"));
 	if (error & GERB_IMAGE_MISSING_APERTURES) {
-	    GERB_COMPILE_WARNING(_("Missing apertures/drill sizes...trying to load anyways\n"));
+	    GERB_WARNING(_("Missing apertures/drill sizes...trying to load anyways\n"));
 	    /* step through the file and check for aperture references. For each one found, create
 	       a dummy aperture holder to visually draw something on the screen */
 	    parsed_image->create_dummy_apertures();
@@ -513,7 +513,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
     
     std::unique_ptr<gerb_file_t> fd = gerb_fopen(filenameStr.c_str());
     if (fd == nullptr) {
-	GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
+	GERB_ERROR(_("Trying to open \"%s\": %s"),
 			filenameStr.c_str(), strerror(errno));
 	return -1;
     }
@@ -560,7 +560,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
 					pick_and_place_parse_file_to_images(*fd, PnpSide::Bottom).bottom);
 				break;
 			default:
-				GERB_COMPILE_ERROR(_("%s: unknown pick-and-place board side to reload"), filenameStr.c_str());
+				GERB_ERROR(_("%s: unknown pick-and-place board side to reload"), filenameStr.c_str());
 			}
 		}
 			
@@ -570,7 +570,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
 	std::string str = gerbv_format(_("Most likely found a RS-274D file "
 			"\"%s\" ... trying to open anyways\n"), filenameStr.c_str());
 	DPRINTF("{}", str.c_str());
-	GERB_COMPILE_WARNING("%s", str.c_str());
+	GERB_WARNING("%s", str.c_str());
 
 	if (!foundBinary || forceLoadFile) {
 		/* figure out the directory path in case parse_gerb needs to
@@ -581,7 +581,7 @@ gerbv_project::open_image(std::string_view filename, int idx, int reload,
     } else {
 	/* This is not a known file */
 	DPRINTF("Unknown filetype");
-	GERB_COMPILE_ERROR(_("%s: Unknown file type."), filenameStr.c_str());
+	GERB_ERROR(_("%s: Unknown file type."), filenameStr.c_str());
     }
     
     if (parsed_image == nullptr) {
@@ -649,7 +649,7 @@ gerbv_create_excellon_image_from_filename (std::string_view filename)
 
     std::unique_ptr<gerb_file_t> fd = gerb_fopen(filenameStr.c_str());
     if (fd == nullptr) {
-        GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
+        GERB_ERROR(_("Trying to open \"%s\": %s"),
                 filenameStr.c_str(), strerror(errno));
         return nullptr;
     }
@@ -663,7 +663,7 @@ gerbv_create_rs274x_image_from_filename (std::string_view filename){
 	
 	std::unique_ptr<gerb_file_t> fd = gerb_fopen(filenameStr.c_str());
 	if (fd == nullptr) {
-		GERB_COMPILE_ERROR(_("Trying to open \"%s\": %s"),
+		GERB_ERROR(_("Trying to open \"%s\": %s"),
 				filenameStr.c_str(), strerror(errno));
 		return nullptr;
 	}

@@ -363,7 +363,7 @@ gerbv_draw_polygon(cairo_t *cairoTarget, double outsideDiameter,
 	/* Cap the side count from file data; this also avoids the
 	 * undefined behavior of casting a huge double to int. */
 	if (numberOfSides > GERBV_DRAW_MAX_FILE_LOOPS) {
-		GERB_COMPILE_WARNING (_("Ignoring polygon with %g sides, "
+		GERB_WARNING (_("Ignoring polygon with %g sides, "
 			"capping to %d"), numberOfSides,
 			GERBV_DRAW_MAX_FILE_LOOPS);
 		numberOfSides = GERBV_DRAW_MAX_FILE_LOOPS;
@@ -612,7 +612,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 			double moireCircles = ls.parameter[
 				MOIRE_NUMBER_OF_CIRCLES];
 			if (moireCircles > GERBV_DRAW_MAX_FILE_LOOPS) {
-				GERB_COMPILE_WARNING (_("Ignoring moire with "
+				GERB_WARNING (_("Ignoring moire with "
 					"%g circles, capping to %d"),
 					moireCircles,
 					GERBV_DRAW_MAX_FILE_LOOPS);
@@ -626,7 +626,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 					diameter - diameterDifference * circle;
 
 				if (dia <= 0) {
-					GERB_COMPILE_WARNING (_("Ignoring %s "
+					GERB_WARNING (_("Ignoring %s "
 						"with non positive diameter"),
 						gerbv_aperture_type_name (
 								ls.type));
@@ -828,7 +828,7 @@ gerbv_draw_amacro(cairo_t *cairoTarget, cairo_operator_t clearOperator,
 			break;
 
 		default:
-			GERB_COMPILE_WARNING(_("Unknown macro type: %s"),
+			GERB_WARNING(_("Unknown macro type: %s"),
 					gerbv_aperture_type_name(ls.type));
 			ret = 0;
 		}
@@ -1459,7 +1459,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
 			GERBV_DRAW_MAX_SR_PER_AXIS : sr->Y;
 		if ((srX != sr->X || srY != sr->Y) && !sr_cap_logged) {
 			sr_cap_logged = true;
-			GERB_COMPILE_WARNING (_("Step and repeat %d x %d "
+			GERB_WARNING (_("Step and repeat %d x %d "
 				"capped to %d x %d"), sr->X, sr->Y,
 				GERBV_DRAW_MAX_SR_PER_AXIS,
 				GERBV_DRAW_MAX_SR_PER_AXIS);
@@ -1646,7 +1646,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
 							break;
 						/* macros can only be flashed, so ignore any that might be here */
 						default:
-							GERB_COMPILE_WARNING(
+							GERB_WARNING(
 								_("Unknown aperture type: %s"),
 								_(gerbv_aperture_type_name(
 									image->aperture[net->aperture]->type)));
@@ -1682,7 +1682,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
 						draw_stroke (cairoTarget, drawMode, selectionInfo, target);
 						break;
 					default :
-						GERB_COMPILE_WARNING(
+						GERB_WARNING(
 							_("Unknown interpolation type: %s"),
 							_(gerbv_interpolation_name(net->interpolation)));
 						break;
@@ -1764,7 +1764,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
 						skip_shared_fill = true;
 						break;
 					default :
-						GERB_COMPILE_WARNING(
+						GERB_WARNING(
 							_("Unknown aperture type: %s"),
 							_(gerbv_aperture_type_name(
 								image->aperture[net->aperture]->type)));
@@ -1788,7 +1788,7 @@ draw_image_to_cairo_target (cairo_t *cairoTarget, const gerbv_image_t *image,
 					cairo_restore (cairoTarget);
 					break;
 				default:
-					GERB_COMPILE_WARNING(
+					GERB_WARNING(
 						_("Unknown aperture state: %s"),
 						_(gerbv_aperture_state_name(
 							net->aperture_state)));

@@ -1971,12 +1971,12 @@ void MainWindow::alignLayers(int secondToFirst)
                 y[i] = net->cirseg->cp_y;
                 break;
             default:
-                GERB_COMPILE_ERROR("Can't align by this type of object");
+                GERB_ERROR("Can't align by this type of object");
                 return;
             }
             break;
         default:
-            GERB_COMPILE_ERROR("Can't align by this type of object");
+            GERB_ERROR("Can't align by this type of object");
             return;
         }
         gerbv_transform_coord(x + i, y + i, &loc[i]->file->transform);

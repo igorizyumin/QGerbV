@@ -306,7 +306,7 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 			case GERBV_APTYPE_MACRO:
 			default:
 /* TODO: other GERBV_APTYPE_ */
-				GERB_COMPILE_WARNING(
+				GERB_WARNING(
 						"%s:%d: aperture type %d is "
 						"not yet supported",
 						__func__, __LINE__,
@@ -371,7 +371,7 @@ gerbv_export_dxf_file_from_image(std::string_view file_name,
 				dxf->writePolylineEnd(*dw);
 				break;
 			default:
-				GERB_COMPILE_WARNING(
+				GERB_WARNING(
 						"%s:%d: aperture type %d is "
 						"not yet supported",
 						__func__, __LINE__,

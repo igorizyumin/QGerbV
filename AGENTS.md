@@ -78,10 +78,12 @@ ctest --test-dir build-macos-clang -C Debug             # run all 3 CTest tests
   removed. Still legacy: `void* next` layer/state chains, raw `new`/`delete` in places,
   mixed `NULL`/`nullptr`, C-style casts, `char buf[MAXL]` + snprintf.
 - **Error handling** (no exceptions in the library): log macros `GERB_FATAL_ERROR` /
-  `GERB_COMPILE_ERROR` / `GERB_COMPILE_WARNING` / `GERB_NOTE` (`src/gerbv.h`) →
-  `gerbv_log_write()`. Parser anomalies are *additionally* recorded via
+  `GERB_ERROR` / `GERB_WARNING` / `GERB_NOTE` (`src/gerbv.h`) → `gerbv_log_write()`.
+  Severity policy: the `fatal: ` prefix is reserved for conditions that end the
+  program; recoverable problems (parse errors on bad files, skipped operations)
+  log `error: `. Parser anomalies are *additionally* recorded via
   `gerbv_stats_printf(error_list, GERBV_MESSAGE_*, layer, …)` so they surface in
-  AnalyzeDialog. Note the two channels: `gerbv_stats_printf` *records*; `GERB_COMPILE_ERROR`
+  AnalyzeDialog. Note the two channels: `gerbv_stats_printf` *records*; `GERB_ERROR`
   only *logs*.
 - **Memory**: prefer `std::make_unique`/`unique_ptr` + RAII destructors (`~gerbv_image`,
   `~gerbv_aperture`, `~gerbv_project`); `FilePtr` (`src/raii.h`) for `FILE*`. Manual
@@ -146,10 +148,10 @@ No unit-test framework. Three CTest tests (registered in `test/CMakeLists.txt`):
   another machine may be a false positive — inspect `test/mismatch/<name>/` before
   regenerating). Export goldens normalize away version/timestamp lines. Golden PNGs are
   checked in — never blind-`--regen`. Tests with platform-dependent rasterization (PnP text
-  labels: CoreText on macOS vs FreeType/fontconfig on Linux) use per-OS overlays in
-  `test/golden-<os>/` (e.g. `golden-linux/`), which `run_tests.sh` prefers automatically
-  unless `-g` is given; regenerate via the dispatch-only `regen-goldens` CI job and commit
-  the result.
+  labels: CoreText on macOS vs FreeType/fontconfig on Linux, GDI on Windows) use per-OS
+  overlays in `test/golden-<os>/` (`golden-linux/`, `golden-windows/`), which `run_tests.sh`
+  prefers automatically unless `-g` is given; regenerate via the dispatch-only `regen-goldens`
+  / `regen-goldens-windows` CI jobs and commit the result.
 - `test/inputs/` holds two committed generated intermediates
   (`test-merge-a+b_temporary.gbx`, `test-image-rotation-1-rotated.gbx`) produced by `!`
   (execute-only) `tests.list` entries — don't delete them as artifacts.

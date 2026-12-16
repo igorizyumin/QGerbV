@@ -249,6 +249,58 @@ jobs:
           name: golden-linux
           path: test/golden-linux/
 
+  # Dispatch-only companion to regen-goldens: regenerate the Windows
+  # golden overlay (cairo text rendering follows each platform's font
+  # stack).  Setup mirrors ci-windows exactly so the goldens match what
+  # that job renders; add test names below as more platform-sensitive
+  # tests surface.  Run from the Actions tab, then commit the uploaded
+  # golden-windows/ files under test/.
+  regen-goldens-windows:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: Setup MSYS2
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: true
+        install: git zip
+        pacboy: >-
+          toolchain:p
+          cmake:p
+          ninja:p
+          pkgconf:p
+          gettext-tools:p
+          imagemagick:p
+          qt6-base:p
+          cairo:p
+
+    - name: Configure
+      run: cmake --preset msys2-ucrt64-gcc
+
+    - name: Build
+      run: cmake --build --preset msys2-ucrt64-gcc --parallel $(nproc)
+
+    - name: Regenerate Windows goldens
+      working-directory: build
+      run: |
+        mkdir -p ../test/golden-windows
+        GERBV="$PWD/qt/Debug/QGerbV.exe" bash ../test/run_tests.sh --regen \
+          -g "$PWD/../test/golden-windows" example_pick_and_place_LED
+
+    - name: Upload regenerated goldens
+      uses: actions/upload-artifact@v6
+      with:
+        name: golden-windows
+        path: test/golden-windows/
+
   release:
     runs-on: ubuntu-24.04
     needs: [check-version, ci-ubuntu, ci-macos, ci-windows]

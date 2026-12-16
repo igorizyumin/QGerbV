@@ -51,11 +51,13 @@ LIST=${srcdir}/exports.list
 
 mkdir -p "${OUTDIR}" "${GOLDENDIR}"
 
-# Cairo embeds creation/modification timestamps in PS output; strip those
-# lines there.  (PDF timestamps live inside compressed streams and cannot
-# be stripped line-wise; the pdf format never reaches this function -- see
-# the file header.)  Every other export is deterministic and compared byte
-# for byte.
+# Cairo embeds environment metadata in PS output: creation/modification
+# timestamps and the %%Creator: cairo X.Y.Z version line, which track the
+# cairo build that produced the file rather than the export itself.  Strip
+# those lines there.  (PDF timestamps live inside compressed streams and
+# cannot be stripped line-wise; the pdf format never reaches this function
+# -- see the file header.)  Every other export is deterministic and
+# compared byte for byte.
 cmp_normalized()
 {
     # The rs274x export embeds "G04 gerbv version <git describe> *", which
@@ -64,8 +66,8 @@ cmp_normalized()
     sed -e 's|^G04 gerbv version.*$|G04 *|' "$2" > "${OUTDIR}/.cmp_fb"
     case "$3" in
         ps)
-            sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' "${OUTDIR}/.cmp_fa" > "${OUTDIR}/.cmp_a"
-            sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' "${OUTDIR}/.cmp_fb" > "${OUTDIR}/.cmp_b" ;;
+            sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' -e '/^%%Creator:/d' "${OUTDIR}/.cmp_fa" > "${OUTDIR}/.cmp_a"
+            sed -e '/^%%CreationDate:/d' -e '/^%%ModDate:/d' -e '/^%%Creator:/d' "${OUTDIR}/.cmp_fb" > "${OUTDIR}/.cmp_b" ;;
         *)
             cp "${OUTDIR}/.cmp_fa" "${OUTDIR}/.cmp_a"
             cp "${OUTDIR}/.cmp_fb" "${OUTDIR}/.cmp_b" ;;
@@ -173,6 +175,9 @@ while IFS= read -r line || test -n "${line}" ; do
         pass=$((pass + 1))
     else
         echo "  FAILED: differs from golden"
+        # The normalized pair is still in OUTDIR; show the actual
+        # difference so CI logs are self-diagnosing without artifacts.
+        diff -u "${OUTDIR}/.cmp_a" "${OUTDIR}/.cmp_b" | head -40
         fail=$((fail + 1))
     fi
 done < "${LIST}"
