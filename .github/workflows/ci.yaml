@@ -227,6 +227,7 @@ jobs:
 
       - name: Install requirements
         run: |
+          sudo apt-get update
           sudo apt-get install cmake ninja-build pkg-config gettext qt6-base-dev libcairo2-dev imagemagick
 
       - name: Configure
