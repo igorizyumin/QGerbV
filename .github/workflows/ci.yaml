@@ -51,12 +51,21 @@ jobs:
       run: cmake --build build -j $(nproc)
 
     # continue-on-error: per-platform golden images are not stable yet
-    # (different Cairo versions).  Make this step blocking again once the
-    # goldens are stable - see the deferred items in TODO.md.  The
-    # ci-sanitizers job is the one that must fail on regressions.
+    # (different Cairo versions).  Font-sensitive tests use the
+    # test/golden-linux/ overlay (see the regen-goldens job); other drift
+    # may remain.  Make this step blocking again once goldens are stable -
+    # see the deferred items in TODO.md.  The ci-sanitizers job is the one
+    # that must fail on regressions.
     - name: Run tests
       continue-on-error: true
       run: ctest --preset linux-gnu-gcc -V
+
+    - name: Upload golden mismatches
+      uses: actions/upload-artifact@v6
+      with:
+        name: golden-mismatches-linux
+        path: build/test/mismatch/
+        if-no-files-found: ignore
 
   ci-sanitizers:
     # Blocking ASan+UBSan job.  The golden-image ctest steps in the native
@@ -202,6 +211,42 @@ jobs:
         name: gerbv-windows-msys2
         path: dist/
         if-no-files-found: error
+
+  # Dispatch-only: regenerate the Linux golden overlay for tests whose
+  # rendering is platform-sensitive (PnP text labels rasterize via
+  # CoreText on macOS and FreeType/fontconfig on Linux, so one reference
+  # image cannot serve both).  Run from the Actions tab, then commit the
+  # uploaded golden-linux/ files under test/.  The dependency list mirrors
+  # ci-ubuntu exactly so the goldens match what that job renders; add
+  # test names below as more platform-sensitive tests surface.
+  regen-goldens:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install requirements
+        run: |
+          sudo apt-get install cmake ninja-build pkg-config gettext qt6-base-dev libcairo2-dev imagemagick
+
+      - name: Configure
+        run: cmake --preset linux-gnu-gcc
+
+      - name: Build
+        run: cmake --build build -j $(nproc)
+
+      - name: Regenerate Linux goldens
+        working-directory: build
+        run: |
+          mkdir -p ../test/golden-linux
+          GERBV=$PWD/qt/Debug/QGerbV bash ../test/run_tests.sh --regen \
+            -g "$PWD/../test/golden-linux" example_pick_and_place_LED
+
+      - name: Upload regenerated goldens
+        uses: actions/upload-artifact@v6
+        with:
+          name: golden-linux
+          path: test/golden-linux/
 
   release:
     runs-on: ubuntu-24.04

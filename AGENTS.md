@@ -145,12 +145,18 @@ No unit-test framework. Three CTest tests (registered in `test/CMakeLists.txt`):
 - **Golden caveats**: PNG goldens are Cairo-version/CPU sensitive (a small-MAE "failure" on
   another machine may be a false positive — inspect `test/mismatch/<name>/` before
   regenerating). Export goldens normalize away version/timestamp lines. Golden PNGs are
-  checked in — never blind-`--regen`.
+  checked in — never blind-`--regen`. Tests with platform-dependent rasterization (PnP text
+  labels: CoreText on macOS vs FreeType/fontconfig on Linux) use per-OS overlays in
+  `test/golden-<os>/` (e.g. `golden-linux/`), which `run_tests.sh` prefers automatically
+  unless `-g` is given; regenerate via the dispatch-only `regen-goldens` CI job and commit
+  the result.
 - `test/inputs/` holds two committed generated intermediates
   (`test-merge-a+b_temporary.gbx`, `test-image-rotation-1-rotated.gbx`) produced by `!`
   (execute-only) `tests.list` entries — don't delete them as artifacts.
-- **CI does not fail on test failures** (`continue-on-error: true` on ctest in all native
-  jobs) — a green badge does not mean tests passed. Run ctest locally.
+- **Test-failure semantics**: the `ci-sanitizers` job runs the same four ctest tests as a
+  blocking check; the ctest steps of `ci-ubuntu`/`ci-macos`/`ci-windows` are
+  `continue-on-error` (per-platform golden drift) and the ubuntu job uploads `test/mismatch/`
+  as an artifact. A green badge does not necessarily mean tests passed — run ctest locally.
 
 ## Gotchas (read before editing)
 
