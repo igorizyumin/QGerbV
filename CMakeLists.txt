@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.28)
 # in the release build to make sure this version and the tag have
 # the same version.
 project(gerbv
-        VERSION 2.13.0
+        VERSION 3.0.0 
         DESCRIPTION "Gerber Viewer"
         LANGUAGES C CXX)
 
