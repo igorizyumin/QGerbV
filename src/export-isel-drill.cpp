@@ -43,7 +43,11 @@ bool
 gerbv_export_isel_drill_file_from_image (std::string_view filename, const gerbv_image_t &inputImage,
 		const gerbv_user_transformation_t &transform) {
 	const std::string filenameStr(filename);
-	std::ofstream fd(filenameStr);
+	// Binary mode: this writer emits explicit \r\n line endings (the IDF
+	// format convention); Windows text-mode conversion would turn each
+	// \n into \r\n and double the CRs (\r\r\n), corrupting the export.
+	// Binary mode writes the bytes verbatim on every platform.
+	std::ofstream fd(filenameStr, std::ios::out | std::ios::binary);
 	std::vector<int> apertureTable;
 
 	/* force gerbv to output decimals as dots (not commas for other locales);
